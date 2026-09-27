@@ -86,6 +86,12 @@
     },
     "%@ · %@校区" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ Campus"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
@@ -189,7 +195,14 @@
       }
     },
     "%@校区" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Campus"
+          }
+        }
+      }
     },
     "%lld" : {
       "localizations" : {
@@ -202,7 +215,14 @@
       }
     },
     "%lld 座" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld seats"
+          }
+        }
+      }
     },
     "%lld 星" : {
       "localizations" : {
@@ -215,7 +235,14 @@
       }
     },
     "%lld 间教室" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld rooms"
+          }
+        }
+      }
     },
     "%lld-%lld 周" : {
       "localizations" : {
@@ -287,7 +314,14 @@
       }
     },
     "12 节中 %lld 节空闲" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of 12 periods free"
+          }
+        }
+      }
     },
     "50米跑" : {
       "localizations" : {
@@ -988,7 +1022,6 @@
       }
     },
     "上课中" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1600,7 +1633,6 @@
       }
     },
     "今天" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3172,7 +3204,14 @@
       }
     },
     "加载校区列表…" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading campuses…"
+          }
+        }
+      }
     },
     "加载校历…" : {
       "localizations" : {
@@ -3658,7 +3697,14 @@
       }
     },
     "受理部门" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Department"
+          }
+        }
+      }
     },
     "可上传 1-%lld 张图片作为请假证明（非必填）" : {
       "localizations" : {
@@ -4093,7 +4139,14 @@
       }
     },
     "回到今天" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to Today"
+          }
+        }
+      }
     },
     "团委" : {
       "extractionState" : "stale",
@@ -5187,7 +5240,6 @@
       }
     },
     "实验中" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5731,7 +5783,14 @@
       }
     },
     "属性" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attributes"
+          }
+        }
+      }
     },
     "川大蓝" : {
       "extractionState" : "stale",
@@ -5842,7 +5901,6 @@
       }
     },
     "已借用" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6395,7 +6453,14 @@
       }
     },
     "座位数" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seats"
+          }
+        }
+      }
     },
     "开发团队" : {
       "extractionState" : "stale",
@@ -6910,7 +6975,6 @@
       }
     },
     "当前空闲" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7804,7 +7868,14 @@
       }
     },
     "报修编号" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticket No."
+          }
+        }
+      }
     },
     "报修详情" : {
       "extractionState" : "stale",
@@ -8071,7 +8142,14 @@
       }
     },
     "描述" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Description"
+          }
+        }
+      }
     },
     "提交失败，请稍后重试" : {
       "extractionState" : "stale",
@@ -8675,7 +8753,14 @@
       }
     },
     "教学周" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teaching Week"
+          }
+        }
+      }
     },
     "教学方式" : {
       "extractionState" : "stale",
@@ -9508,10 +9593,24 @@
       }
     },
     "暂无教学楼" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Buildings"
+          }
+        }
+      }
     },
     "暂无教室数据" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Classroom Data"
+          }
+        }
+      }
     },
     "暂无数据" : {
       "localizations" : {
@@ -10585,7 +10684,14 @@
       }
     },
     "查询失败" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Query Failed"
+          }
+        }
+      }
     },
     "查询年份" : {
       "localizations" : {
@@ -10604,7 +10710,14 @@
       }
     },
     "查询教室占用…" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Querying occupancy…"
+          }
+        }
+      }
     },
     "查询教室空闲、借用和上课信息" : {
       "extractionState" : "stale",
@@ -10624,7 +10737,14 @@
       }
     },
     "查询日期" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Query Date"
+          }
+        }
+      }
     },
     "查询日期: {date}" : {
       "extractionState" : "stale",
@@ -11559,7 +11679,6 @@
       }
     },
     "清除" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11767,7 +11886,14 @@
       }
     },
     "状态" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
     },
     "环境信息" : {
       "extractionState" : "stale",
@@ -11787,7 +11913,14 @@
       }
     },
     "现在" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        }
+      }
     },
     "珊瑚" : {
       "extractionState" : "stale",
@@ -12097,7 +12230,14 @@
       }
     },
     "登录后可一键导入本学期课表" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in to import this semester's schedule in one tap"
+          }
+        }
+      }
     },
     "登录后可使用校园功能" : {
       "localizations" : {
@@ -12178,7 +12318,14 @@
       }
     },
     "登录已过期，请重新登录后查询" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session expired. Please log in again and retry"
+          }
+        }
+      }
     },
     "登录成功" : {
       "extractionState" : "stale",
@@ -12765,7 +12912,6 @@
       }
     },
     "空闲" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12853,10 +12999,24 @@
       }
     },
     "第 %lld 教学周" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teaching Week %lld"
+          }
+        }
+      }
     },
     "第 %lld 节" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period %lld"
+          }
+        }
+      }
     },
     "第 %lld-%lld 节" : {
       "localizations" : {
@@ -13773,7 +13933,6 @@
       }
     },
     "考试中" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14233,11 +14392,35 @@
         }
       }
     },
+    "节次不限" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any Period"
+          }
+        }
+      }
+    },
     "节次状态" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period Status"
+          }
+        }
+      }
     },
     "节次筛选" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter Periods"
+          }
+        }
+      }
     },
     "节气" : {
       "extractionState" : "stale",
@@ -14850,7 +15033,14 @@
       }
     },
     "请先登录统一身份认证后查询教室" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in to SCU unified authentication to query classrooms"
+          }
+        }
+      }
     },
     "请先绑定第二课堂账号" : {
       "localizations" : {
@@ -15954,7 +16144,14 @@
       }
     },
     "起始节次" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Period"
+          }
+        }
+      }
     },
     "趋势按日聚合（每日取最后一次查询结果），记录满 2 天后展示" : {
       "localizations" : {
@@ -16516,7 +16713,14 @@
       }
     },
     "选择教学楼" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select Building"
+          }
+        }
+      }
     },
     "选择日历" : {
       "localizations" : {

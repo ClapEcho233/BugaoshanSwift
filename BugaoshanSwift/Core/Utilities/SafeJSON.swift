@@ -5,12 +5,14 @@ import Foundation
 enum SafeJSON {
 
     static func double(_ value: Any?, fallback: Double = 0) -> Double {
+        if value is NSNull { return fallback }
         if let n = value as? NSNumber { return n.doubleValue }
         if let s = value as? String { return Double(s.trimmingCharacters(in: .whitespaces)) ?? fallback }
         return fallback
     }
 
     static func int(_ value: Any?, fallback: Int = 0) -> Int {
+        if value is NSNull { return fallback }
         if let n = value as? NSNumber {
             // NSNumber 带 bool 类型时 intValue 为 0/1，与 Dart num 行为一致
             return n.intValue
@@ -20,6 +22,7 @@ enum SafeJSON {
     }
 
     static func string(_ value: Any?, fallback: String = "") -> String {
+        if value is NSNull { return fallback }
         if let s = value as? String { return s }
         if let n = value as? NSNumber { return n.stringValue }
         if let v = value { return String(describing: v) }
@@ -27,6 +30,7 @@ enum SafeJSON {
     }
 
     static func bool(_ value: Any?, fallback: Bool = false) -> Bool {
+        if value is NSNull { return fallback }
         if let b = value as? Bool { return b }
         if let n = value as? NSNumber { return n.intValue != 0 }
         if let s = value as? String {

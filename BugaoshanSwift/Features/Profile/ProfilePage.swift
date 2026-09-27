@@ -66,6 +66,8 @@ struct CampusPage: View {
             BalanceQueryPage()
         case "exam_plan":
             ExamPlanPage()
+        case "classroom":
+            ClassroomPage()
         case "fitness_test":
             FitnessTestPage()
         case "plan_completion":
