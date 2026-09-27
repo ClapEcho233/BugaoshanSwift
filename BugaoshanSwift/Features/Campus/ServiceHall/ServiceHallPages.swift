@@ -1086,7 +1086,7 @@ struct MyApplicationsPage: View {
         let status = ServiceFormDefinition.anyToString(item["status"] ?? "")
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(title.isEmpty ? "请假申请" : title)
+                (title.isEmpty ? Text("请假申请") : Text(title))
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
                 Spacer()
@@ -1103,9 +1103,11 @@ struct MyApplicationsPage: View {
 
     /// 优先服务端中文状态（inst_status），兜底数字 status 映射
     private func statusChip(instStatus: String, status: String) -> some View {
-        let text = !instStatus.isEmpty ? instStatus : labelForStatus(status)
+        let text = instStatus.isEmpty
+            ? Text(LocalizedStringKey(labelForStatus(status)))
+            : Text(instStatus)
         let color = colorForStatus(status)
-        return Text(text)
+        return text
             .font(.caption)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

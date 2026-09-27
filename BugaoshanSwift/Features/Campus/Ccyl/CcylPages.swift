@@ -528,7 +528,7 @@ struct CcylActivityLibDetailPage: View {
             ForEach(rows, id: \.0) { label, value in
                 if !value.isEmpty {
                     HStack(alignment: .top) {
-                        Text(label)
+                        Text(LocalizedStringKey(label))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .frame(width: 60, alignment: .leading)
@@ -685,7 +685,7 @@ struct CcylActivityDetailPage: View {
                         .font(.caption)
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 18)
-                    Text(label)
+                    Text(LocalizedStringKey(label))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(width: 52, alignment: .leading)

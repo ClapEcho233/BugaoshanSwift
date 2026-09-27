@@ -54,7 +54,7 @@ struct SetThemeColorPage: View {
     private func checkRow(_ name: String, color: Color, selected: Bool) -> some View {
         HStack {
             Circle().fill(color).frame(width: 22, height: 22)
-            Text(name).foregroundStyle(.primary)
+            Text(LocalizedStringKey(name)).foregroundStyle(.primary)
             Spacer()
             if selected {
                 Image(systemName: "checkmark").foregroundStyle(Color.accentColor)

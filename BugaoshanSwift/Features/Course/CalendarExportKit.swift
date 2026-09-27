@@ -383,7 +383,7 @@ enum CalendarExportAction: Hashable {
 }
 
 struct CalendarExportSheet: View {
-    let title: String
+    let title: LocalizedStringKey
     /// ICS 内容（分享/预览）
     let icsContent: String
     let icsFileName: String

@@ -77,7 +77,7 @@ struct ScuResetPasswordPage: View {
         .padding(.vertical, 14)
     }
 
-    private func stepDot(_ number: Int, label: String) -> some View {
+    private func stepDot(_ number: Int, label: LocalizedStringKey) -> some View {
         VStack(spacing: 4) {
             ZStack {
                 Circle()
@@ -232,7 +232,7 @@ struct ScuResetPasswordPage: View {
         }
     }
 
-    private func channelRow(_ value: String, label: String, detail: String) -> some View {
+    private func channelRow(_ value: String, label: LocalizedStringKey, detail: String) -> some View {
         Button {
             withAnimation(.snappy(duration: 0.2)) {
                 channel = value
@@ -319,7 +319,7 @@ struct ScuResetPasswordPage: View {
         }
     }
 
-    private func rowButton(_ label: String, loading: Bool) -> some View {
+    private func rowButton(_ label: LocalizedStringKey, loading: Bool) -> some View {
         HStack {
             Spacer()
             if loading {
