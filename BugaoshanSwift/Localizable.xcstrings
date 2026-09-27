@@ -84,6 +84,16 @@
         }
       }
     },
+    "%@ / %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ credits"
+          }
+        }
+      }
+    },
     "%@ · %@校区" : {
       "localizations" : {
         "en" : {
@@ -237,6 +247,16 @@
     "%lld 步" : {
 
     },
+    "%lld 门" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
     "%lld 间教室" : {
       "localizations" : {
         "en" : {
@@ -258,6 +278,7 @@
       }
     },
     "%lld/%lld" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -296,6 +317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "*"
+          }
+        }
+      }
+    },
+    "/ %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/ %@ credits"
           }
         }
       }
@@ -2191,6 +2222,16 @@
         }
       }
     },
+    "修读模块" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modules"
+          }
+        }
+      }
+    },
     "假" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2954,7 +2995,6 @@
       }
     },
     "刷新" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2966,6 +3006,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刷新"
+          }
+        }
+      }
+    },
+    "刷新失败，展示的是缓存数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh failed. Showing cached data."
           }
         }
       }
@@ -4800,6 +4850,16 @@
         }
       }
     },
+    "子模块" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submodules"
+          }
+        }
+      }
+    },
     "字体" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4885,6 +4945,7 @@
       }
     },
     "学分: %@/%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6000,6 +6061,16 @@
         }
       }
     },
+    "已及格课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passed Courses"
+          }
+        }
+      }
+    },
     "已发送添加请求，请在系统弹窗中确认添加" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6045,18 +6116,27 @@
       }
     },
     "已完成" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Done"
+            "value" : "Completed"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已完成"
+          }
+        }
+      }
+    },
+    "已完成 %lld/%lld 个模块" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld modules completed"
           }
         }
       }
@@ -6365,6 +6445,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已选 {count} 门"
+          }
+        }
+      }
+    },
+    "已通过 %lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passed %1$lld/%2$lld"
           }
         }
       }
@@ -7173,6 +7263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "必修学分"
+          }
+        }
+      }
+    },
+    "必修课未修读" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Required Not Taken"
           }
         }
       }
@@ -10375,6 +10475,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未发布"
+          }
+        }
+      }
+    },
+    "未完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incomplete"
           }
         }
       }
@@ -15437,7 +15547,6 @@
       }
     },
     "请先在「我的」页面完成统一身份认证登录" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15588,7 +15697,6 @@
       }
     },
     "请勿频繁刷新，请稍后再试" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16028,7 +16136,6 @@
       }
     },
     "课程" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16977,6 +17084,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返校时间"
+          }
+        }
+      }
+    },
+    "还差 %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ credits to go"
           }
         }
       }
