@@ -206,27 +206,44 @@ struct ProfilePage: View {
     }
 }
 
-/// 软件设置页（software_setting_page.dart 全量入口）
+/// 软件设置页（software_setting_page.dart 全量入口）：
+/// 通用（语言/动画）→ 样式（主题色/课程样式/字体）→ Dock → 危险区
 struct SoftwareSettingsPage: View {
     @EnvironmentObject private var config: AppConfig
+    @EnvironmentObject private var environment: AppEnvironment
+
+    @State private var confirmWipe = false
+    @State private var isWiping = false
 
     var body: some View {
         List {
-            Section("外观") {
+            Section("通用") {
+                NavigationLink {
+                    SetLanguagePage()
+                } label: {
+                    Label("语言", systemImage: "globe")
+                }
+                NavigationLink {
+                    SetDurationPage()
+                } label: {
+                    Label("动画", systemImage: "timer")
+                }
+            }
+            Section("样式") {
                 NavigationLink {
                     SetThemeColorPage()
                 } label: {
                     Label("主题色", systemImage: "paintpalette")
                 }
                 NavigationLink {
+                    CourseStyleSettingsPage()
+                } label: {
+                    Label("课程样式", systemImage: "square.grid.3x3")
+                }
+                NavigationLink {
                     SetFontPage()
                 } label: {
                     Label("字体大小", systemImage: "textformat.size")
-                }
-                NavigationLink {
-                    SetLanguagePage()
-                } label: {
-                    Label("语言", systemImage: "globe")
                 }
             }
             Section("Dock") {
@@ -236,12 +253,56 @@ struct SoftwareSettingsPage: View {
                     Label("Dock 设置", systemImage: "square.grid.2x2")
                 }
             }
-            Section("动画") {
-                Toggle("页面切换动画", isOn: $config.enablePageTransitionAnimation)
+            Section {
+                Button(role: .destructive) {
+                    confirmWipe = true
+                } label: {
+                    if isWiping {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text("正在清除…")
+                        }
+                    } else {
+                        Label("清除所有数据", systemImage: "trash")
+                    }
+                }
+                .disabled(isWiping)
+            } footer: {
+                Text("退出登录并删除本机全部课表、账号与个性化设置。")
             }
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("清除所有数据？", isPresented: $confirmWipe, titleVisibility: .visible) {
+            Button("清除所有数据", role: .destructive) {
+                Task { await wipeAllData() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("课表、凭据与设置将被永久删除，且无法恢复。")
+        }
+    }
+
+    /// 危险区（software_setting_page.dart 清除所有数据）：
+    /// 登出全部子系统 → 清登录凭据 → 清课表数据库 → 清全部配置。
+    /// 清配置后首启向导重置，RootView 会自动切回向导流程
+    private func wipeAllData() async {
+        isWiping = true
+        await environment.logout()
+        await environment.scuAuth.clearCredentials()
+        try? await environment.database.clearAllCourseData()
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: StorageKeys.scuUserRealname)
+        defaults.removeObject(forKey: StorageKeys.scuUserNumber)
+        defaults.removeObject(forKey: StorageKeys.scuLoginTimestamp)
+        // 二课自动签配置与记录（对应 Flutter 清空全部 SharedPreferences）
+        defaults.removeObject(forKey: StorageKeys.ccylAutoSignEnabled)
+        defaults.removeObject(forKey: StorageKeys.ccylAutoSignRecords)
+        // 小组件刷新与 isWiping 复位须在 clearAllUserData 之前：
+        // 清配置会把 RootView 切回向导，本页面随即销毁
+        WidgetUpdateService.reloadTimelines()
+        isWiping = false
+        config.clearAllUserData()
     }
 }
 

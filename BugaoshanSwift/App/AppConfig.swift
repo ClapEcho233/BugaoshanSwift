@@ -35,13 +35,83 @@ final class AppConfig: ObservableObject {
         didSet { defaults.set(showWeekend, forKey: "course_show_weekend") }
     }
 
-    /// 行高 48–120，默认 72
+    /// 行高：0 = 自动（整表一屏适应，默认）；>0 = 显式行高（48–120，
+/// 超出可视高时课表网格纵向滚动）。旧默认 72 迁移为 0（视为未设置）
     @Published var courseRowHeight: Double {
         didSet { defaults.set(courseRowHeight, forKey: "course_row_height") }
     }
 
     @Published var enablePageTransitionAnimation: Bool {
         didSet { defaults.set(enablePageTransitionAnimation, forKey: "enable_page_transition_animation") }
+    }
+
+    /// 页面切换动画时长（毫秒，0–1000，50 一档）
+    @Published var pageTransitionDurationMs: Double {
+        didSet { defaults.set(pageTransitionDurationMs, forKey: "page_transition_duration_ms") }
+    }
+
+    // MARK: 课表样式（set_course_style_page.dart 全量）
+
+    /// 课程卡颜色浓度 0.3–1.0
+    @Published var courseColorOpacity: Double {
+        didSet { defaults.set(courseColorOpacity, forKey: "course_color_opacity") }
+    }
+
+    /// 课程卡字号 8–20（iOS 版默认 12，保持既有视觉；Flutter 版默认 14）
+    @Published var courseCardFontSize: Double {
+        didSet { defaults.set(courseCardFontSize, forKey: "course_card_font_size") }
+    }
+
+    /// 显示节次网格线
+    @Published var showCourseGrid: Bool {
+        didSet { defaults.set(showCourseGrid, forKey: "course_show_grid") }
+    }
+
+    /// 课程卡显示教师姓名
+    @Published var showTeacherName: Bool {
+        didSet { defaults.set(showTeacherName, forKey: "course_show_teacher_name") }
+    }
+
+    /// 课程卡显示地点
+    @Published var showLocation: Bool {
+        didSet { defaults.set(showLocation, forKey: "course_show_location") }
+    }
+
+    /// 课程卡显示周次
+    @Published var showCourseWeeks: Bool {
+        didSet { defaults.set(showCourseWeeks, forKey: "course_show_weeks") }
+    }
+
+    /// 显示非本周课程（半透明叠放）；默认关闭——课表只显示本周课程
+    ///（与 Flutter 版默认 true 不同，iOS 版按需求默认不显示非本周课程）
+    @Published var showNonCurrentWeekCourses: Bool {
+        didSet { defaults.set(showNonCurrentWeekCourses, forKey: "course_show_non_current_week") }
+    }
+
+    /// 课表背景图路径（nil = 无）
+    @Published var backgroundImagePath: String? {
+        didSet {
+            if let backgroundImagePath {
+                defaults.set(backgroundImagePath, forKey: "background_image_path")
+            } else {
+                defaults.removeObject(forKey: "background_image_path")
+            }
+        }
+    }
+
+    /// 背景图不透明度 0.05–0.8
+    @Published var backgroundImageOpacity: Double {
+        didSet { defaults.set(backgroundImageOpacity, forKey: "background_image_opacity") }
+    }
+
+    /// 主题色跟随背景图主色
+    @Published var themeColorFromBackground: Bool {
+        didSet { defaults.set(themeColorFromBackground, forKey: "theme_color_from_background") }
+    }
+
+    /// 背景图提取的主色（ARGB；0 = 未提取）
+    @Published var backgroundDominantColorARGB: Int {
+        didSet { defaults.set(backgroundDominantColorARGB, forKey: "background_dominant_color_argb") }
     }
 
     // MARK: 外观
@@ -68,9 +138,19 @@ final class AppConfig: ObservableObject {
         didSet { defaults.set(developerModeEnabled, forKey: "developer_mode_enabled") }
     }
 
+    /// 主题色：背景图取色模式优先，其次显式主题色，0 = 跟随系统
     var themeColor: Color? {
+        if themeColorFromBackground, backgroundDominantColorARGB != 0 {
+            return backgroundDominantColorARGB.argbColor
+        }
         guard themeColorARGB != 0 else { return nil }
         return themeColorARGB.argbColor
+    }
+
+    /// 课表翻页动画（nil = 关闭动画）
+    var pageAnimation: Animation? {
+        guard enablePageTransitionAnimation else { return nil }
+        return .easeOut(duration: max(pageTransitionDurationMs, 1) / 1000)
     }
 
     var dynamicTypeSize: DynamicTypeSize? {
@@ -87,8 +167,25 @@ final class AppConfig: ObservableObject {
         firstLaunchWizardCompleted = defaults.bool(forKey: "first_launch_wizard_completed")
         visibleDockIds = defaults.stringArray(forKey: "visible_dock_ids") ?? Self.defaultVisibleDockIds
         showWeekend = defaults.object(forKey: "course_show_weekend") as? Bool ?? false
-        courseRowHeight = defaults.object(forKey: "course_row_height") as? Double ?? 72
+        // 旧版默认 72 视为未设置 → 迁移为自动（0）；其余显式值保留
+        if let stored = defaults.object(forKey: "course_row_height") as? Double, stored != 72 {
+            courseRowHeight = stored
+        } else {
+            courseRowHeight = 0
+        }
         enablePageTransitionAnimation = defaults.object(forKey: "enable_page_transition_animation") as? Bool ?? true
+        pageTransitionDurationMs = defaults.object(forKey: "page_transition_duration_ms") as? Double ?? 250
+        courseColorOpacity = defaults.object(forKey: "course_color_opacity") as? Double ?? 0.85
+        courseCardFontSize = defaults.object(forKey: "course_card_font_size") as? Double ?? 12
+        showCourseGrid = defaults.object(forKey: "course_show_grid") as? Bool ?? true
+        showTeacherName = defaults.object(forKey: "course_show_teacher_name") as? Bool ?? true
+        showLocation = defaults.object(forKey: "course_show_location") as? Bool ?? true
+        showCourseWeeks = defaults.object(forKey: "course_show_weeks") as? Bool ?? true
+        showNonCurrentWeekCourses = defaults.object(forKey: "course_show_non_current_week") as? Bool ?? false
+        backgroundImagePath = defaults.string(forKey: "background_image_path")
+        backgroundImageOpacity = defaults.object(forKey: "background_image_opacity") as? Double ?? 0.3
+        themeColorFromBackground = defaults.bool(forKey: "theme_color_from_background")
+        backgroundDominantColorARGB = defaults.object(forKey: "background_dominant_color_argb") as? Int ?? 0
         themeColorARGB = defaults.object(forKey: "theme_color_argb") as? Int ?? 0
         fontScale = defaults.string(forKey: "font_scale") ?? ""
         includePrerelease = defaults.bool(forKey: "include_prerelease")
@@ -97,6 +194,55 @@ final class AppConfig: ObservableObject {
 
     func resetDockToDefault() {
         visibleDockIds = Self.defaultVisibleDockIds
+    }
+
+    /// 课表样式恢复默认（对应 set_course_style_page.dart 重置按钮）
+    func resetCourseStyle() {
+        courseColorOpacity = 0.85
+        courseCardFontSize = 12
+        showCourseGrid = true
+        courseRowHeight = 0
+        showTeacherName = true
+        showLocation = true
+        showCourseWeeks = true
+        showWeekend = false
+        showNonCurrentWeekCourses = false
+        backgroundImageOpacity = 0.3
+    }
+
+    /// 危险区：清空全部应用配置（对应 app_config_provider.dart 的 clearAll）。
+    /// 保留 EULA 接受记录（避免清数据后强制重读协议），其余配置含首启向导、
+    /// 语言覆盖全部回落默认；同时删除背景图文件。
+    func clearAllUserData() {
+        // 先取旧背景图路径，重置后再删文件
+        let oldBackgroundPath = backgroundImagePath
+        firstLaunchWizardCompleted = false
+        visibleDockIds = Self.defaultVisibleDockIds
+        showWeekend = false
+        courseRowHeight = 0
+        enablePageTransitionAnimation = true
+        pageTransitionDurationMs = 250
+        themeColorARGB = 0
+        fontScale = ""
+        includePrerelease = false
+        developerModeEnabled = false
+        courseColorOpacity = 0.85
+        courseCardFontSize = 12
+        showCourseGrid = true
+        showTeacherName = true
+        showLocation = true
+        showCourseWeeks = true
+        showNonCurrentWeekCourses = false
+        backgroundImagePath = nil
+        backgroundImageOpacity = 0.3
+        themeColorFromBackground = false
+        backgroundDominantColorARGB = 0
+        // 语言覆盖回落系统（与系统每-App 语言设置保持一致语义）
+        defaults.removeObject(forKey: "AppleLanguages")
+        defaults.removeObject(forKey: "app_language")
+        if let oldBackgroundPath {
+            BackgroundImageStore.deleteImage(atPath: oldBackgroundPath)
+        }
     }
 }
 

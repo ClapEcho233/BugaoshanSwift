@@ -559,6 +559,8 @@ actor ScuAuth {
         await secure.delete(StorageKeys.scuRememberPassword)
         await secure.delete(StorageKeys.scuSavedUsername)
         await secure.delete(StorageKeys.scuSavedPassword)
+        // 自动登录开关一并清除（凭据已删，开关残留只会误导下次首启）
+        await secure.delete(StorageKeys.scuAutoLogin)
     }
 
     /// UI 级自动登录开关（kScuAutoLogin = 'true'/'false'）

@@ -2,6 +2,26 @@ import SwiftUI
 
 // MARK: - 共享组件（周网格 = 表头 + 节次列 + 天列）
 
+/// 课表展示样式（从 AppConfig 组装，供网格各组件消费；
+/// 对应 set_course_style_page.dart 的全部展示开关）
+struct CourseGridStyle {
+    /// 课程卡字号（名称行；详情行 = 字号 - 1.5）
+    var cardFontSize: Double = 12
+    /// 颜色浓度 0.3–1.0 → 卡片背景 alpha 系数
+    var colorOpacity: Double = 0.85
+    /// 显示节次网格线
+    var showGridLines: Bool = true
+    var showTeacherName: Bool = true
+    var showLocation: Bool = true
+    var showWeeks: Bool = true
+    /// 显示非本周课程（半透明）
+    var showNonCurrentWeekCourses: Bool = true
+
+    /// 卡片背景 alpha：浓度滑块线性映射，默认 0.85 → 0.238
+    ///（接近旧版固定 0.16，略加浓；0.3 → 0.084，1.0 → 0.28）
+    var cardBackgroundAlpha: Double { colorOpacity * 0.28 }
+}
+
 /// 表头（星期 + 日期，当天加粗高亮）
 struct CourseGridHeader: View {
     let config: ScheduleConfig
@@ -60,6 +80,7 @@ struct CourseGridGutter: View {
     let week: Int
     let todayWeek: Int
     let rowHeight: Double
+    var showGridLines: Bool = true
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
@@ -90,7 +111,9 @@ struct CourseGridGutter: View {
             }
         }
         .frame(width: 35, height: rowHeight)
-        .overlay(alignment: .bottom) { sectionBoundary(section) }
+        .overlay(alignment: .bottom) {
+            if showGridLines { sectionBoundary(section) }
+        }
     }
 
     /// 节次分隔线：上午/下午结束边界 1.5pt 强调，普通 0.5pt
@@ -115,6 +138,7 @@ struct CourseGridDayColumns: View {
     let showWeekend: Bool
     let todayWeek: Int
     let rowHeight: Double
+    var style: CourseGridStyle = CourseGridStyle()
 
     var onTapCourse: ((Course) -> Void)?
 
@@ -131,14 +155,21 @@ struct CourseGridDayColumns: View {
 
     private var dayCount: Int { showWeekend ? 7 : 5 }
 
-    /// 该天可见课程（同槽合并 + 按节次排序）
+    /// 该天可见课程：本周激活课程（同槽合并 + 按节次排序）在前；
+    /// 开启「显示非本周课程」时，当天不激活本周的课程半透明叠放在后
     private func visibleCourses(dayOfWeek: Int) -> [Course] {
-        let active = courses.filter { $0.dayOfWeek == dayOfWeek && $0.isActive(inWeek: week) }
-        return Self.mergeSameSlotCourses(active.sorted {
+        let ofDay = courses.filter { $0.dayOfWeek == dayOfWeek }
+        let active = ofDay.filter { $0.isActive(inWeek: week) }
+        let merged = Self.mergeSameSlotCourses(active.sorted {
             if $0.startSection != $1.startSection { return $0.startSection < $1.startSection }
             if $0.endSection != $1.endSection { return $0.endSection > $1.endSection }
             return $0.startWeek < $1.startWeek
         })
+        guard style.showNonCurrentWeekCourses else { return merged }
+        let inactive = ofDay.filter { !$0.isActive(inWeek: week) }
+            .sorted { $0.startSection < $1.startSection }
+        // 非本周卡先渲染（底层），本周卡后渲染（上层）：同槽叠放时本周课优先可见
+        return inactive + merged
     }
 
     static func mergeSameSlotCourses(_ sorted: [Course]) -> [Course] {
@@ -189,7 +220,9 @@ struct CourseGridDayColumns: View {
                     Rectangle()
                         .fill(Color.clear)
                         .frame(height: rowHeight)
-                        .overlay(alignment: .bottom) { sectionBoundary(section) }
+                        .overlay(alignment: .bottom) {
+                            if style.showGridLines { sectionBoundary(section) }
+                        }
                 }
             }
             // 课程卡（topLeading 对齐 + offset 定位，不使用液态玻璃，
@@ -199,7 +232,11 @@ struct CourseGridDayColumns: View {
                     course: course,
                     config: config,
                     rowHeight: rowHeight,
-                    currentProgress: courseProgress(course, currentSection: currentSection, now: now),
+                    style: style,
+                    active: course.isActive(inWeek: week),
+                    // 非本周课程不参与「正在上」高亮
+                    currentProgress: course.isActive(inWeek: week)
+                        ? courseProgress(course, currentSection: currentSection, now: now) : nil,
                     onTap: { onTapCourse?(course) }
                 )
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -252,14 +289,15 @@ struct CourseCardView: View {
     let course: Course
     let config: ScheduleConfig
     let rowHeight: Double
+    var style: CourseGridStyle = CourseGridStyle()
+    /// 该课程本周是否激活（非本周课程半透明展示）
+    var active: Bool = true
     /// 当前时刻正上这节课的课程时间进度（0…1，仅今天 + 本周视图生效）；
     /// nil = 非当前。高亮样式：轻微加深底色 + 课程色柔阴影 + 底部进度条
     var currentProgress: Double?
     let onTap: () -> Void
 
     private var isCurrent: Bool { currentProgress != nil }
-
-    private var active: Bool { true }  // 可见课程已按 isActive 过滤
 
     private var cardHeight: Double {
         Double(course.endSection - course.startSection + 1) * rowHeight - 2
@@ -295,19 +333,19 @@ struct CourseCardView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(course.name)
-                        .font(.system(size: 12, weight: isCurrent ? .bold : .semibold))
+                        .font(.system(size: style.cardFontSize, weight: isCurrent ? .bold : .semibold))
                         .foregroundStyle(textColor)
                         .lineLimit(6)
                         .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if detailLineBudget > 0 {
-                        if !course.location.isEmpty, detailLineBudget >= 1 {
+                        if !course.location.isEmpty, detailLineBudget >= 1, style.showLocation {
                             detailText(course.location, lines: 4)
                         }
-                        if !course.teacher.isEmpty, detailLineBudget >= 2 {
+                        if !course.teacher.isEmpty, detailLineBudget >= 2, style.showTeacherName {
                             detailText(course.teacher, lines: 2)
                         }
-                        if detailLineBudget >= 3 {
+                        if detailLineBudget >= 3, style.showWeeks {
                             detailText(weekRangeText, lines: 4)
                         }
                     }
@@ -332,7 +370,7 @@ struct CourseCardView: View {
                             }
                         }
                     } else {
-                        courseColor.opacity(0.16)
+                        courseColor.opacity(style.cardBackgroundAlpha)
                     }
                 }
             }
@@ -347,7 +385,7 @@ struct CourseCardView: View {
     @ViewBuilder
     private func detailText(_ text: String, lines: Int) -> some View {
         Text(text)
-            .font(.system(size: 10.5))
+            .font(.system(size: max(8, style.cardFontSize - 1.5)))
             .lineLimit(lines)
             .foregroundStyle(textColor.opacity(0.85))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -374,5 +412,35 @@ struct CourseCardView: View {
         case .odd: return base + String(localized: "（单）")
         case .even: return base + String(localized: "（双）")
         }
+    }
+}
+
+// MARK: - 课表背景图层（set_course_style_page.dart 背景图）
+
+/// 铺满父容器的背景图（aspectFill + 不透明度），路径为空时透明；
+/// 供课表整页与课程样式设置预览共用
+struct ScheduleBackgroundLayer: View {
+    @EnvironmentObject private var config: AppConfig
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                GeometryReader { geo in
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                }
+                .opacity(config.backgroundImageOpacity)
+            }
+        }
+        .onAppear { reload() }
+        .onChange(of: config.backgroundImagePath) { _, _ in reload() }
+    }
+
+    private func reload() {
+        image = BackgroundImageStore.loadUIImage(atPath: config.backgroundImagePath)
     }
 }

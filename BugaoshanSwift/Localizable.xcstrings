@@ -1494,6 +1494,22 @@
         }
       }
     },
+    "主题色跟随背景图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accent Color Follows Background"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主题色跟随背景图"
+          }
+        }
+      }
+    },
     "主题颜色" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2575,6 +2591,22 @@
         }
       }
     },
+    "关闭后课表翻周等页面切换不再播放动画。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When off, page transitions such as swiping weeks no longer animate."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭后课表翻周等页面切换不再播放动画。"
+          }
+        }
+      }
+    },
     "关闭开发者模式" : {
       "localizations" : {
         "en" : {
@@ -3237,7 +3269,6 @@
       }
     },
     "动画时长" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3422,6 +3453,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Individual Scores"
+          }
+        }
+      }
+    },
+    "卡片字号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card Font Size"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片字号"
           }
         }
       }
@@ -3695,6 +3742,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消预约成功"
+          }
+        }
+      }
+    },
+    "取色失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color Extraction Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取色失败"
           }
         }
       }
@@ -4640,6 +4703,7 @@
       }
     },
     "外观" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7302,6 +7366,22 @@
         }
       }
     },
+    "恢复自动（一屏适应）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset to Auto (Fit Screen)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复自动（一屏适应）"
+          }
+        }
+      }
+    },
     "恢复默认" : {
       "localizations" : {
         "en" : {
@@ -9088,6 +9168,38 @@
         }
       }
     },
+    "无法从背景图提取颜色，请重新设置背景图。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not extract a color from the background image. Please set it again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法从背景图提取颜色，请重新设置背景图。"
+          }
+        }
+      }
+    },
+    "无法读取所选图片，请换一张试试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read the selected image. Please try another one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取所选图片，请换一张试试。"
+          }
+        }
+      }
+    },
     "日" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9166,6 +9278,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time Slot"
+          }
+        }
+      }
+    },
+    "时长" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duration"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时长"
+          }
+        }
+      }
+    },
+    "时长影响课表翻周等页面切换动画的快慢。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controls how fast page transitions such as swiping weeks animate."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时长影响课表翻周等页面切换动画的快慢。"
           }
         }
       }
@@ -9298,8 +9442,23 @@
         }
       }
     },
+    "显示内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示内容"
+          }
+        }
+      }
+    },
     "显示周末" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9311,6 +9470,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示周末"
+          }
+        }
+      }
+    },
+    "显示周次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Course Weeks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示周次"
+          }
+        }
+      }
+    },
+    "显示地点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Location"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示地点"
           }
         }
       }
@@ -9333,7 +9524,6 @@
       }
     },
     "显示教师" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9379,6 +9569,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示标题栏和最多 4 张课程卡片"
+          }
+        }
+      }
+    },
+    "显示网格线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Course Grid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示网格线"
           }
         }
       }
@@ -9435,7 +9641,6 @@
       }
     },
     "显示非本周课程" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9877,6 +10082,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多功能请创建 Issue 交流"
+          }
+        }
+      }
+    },
+    "更换背景图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Background Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换背景图"
           }
         }
       }
@@ -11068,7 +11289,6 @@
       }
     },
     "样式" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11245,6 +11465,22 @@
         }
       }
     },
+    "正在处理图片…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processing image…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在处理图片…"
+          }
+        }
+      }
+    },
     "正在安装..." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11291,6 +11527,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在导入 {current}/{total}..."
+          }
+        }
+      }
+    },
+    "正在清除…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clearing…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在清除…"
           }
         }
       }
@@ -11713,7 +11965,6 @@
       }
     },
     "清除所有数据" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11725,6 +11976,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除所有数据"
+          }
+        }
+      }
+    },
+    "清除所有数据？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear All Data?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除所有数据？"
           }
         }
       }
@@ -12858,6 +13125,22 @@
         }
       }
     },
+    "移除背景图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Background Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除背景图"
+          }
+        }
+      }
+    },
     "移除背景图片" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13824,6 +14107,22 @@
         }
       }
     },
+    "网格" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course Grid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网格"
+          }
+        }
+      }
+    },
     "网格视图" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14068,13 +14367,28 @@
         }
       }
     },
-    "背景图" : {
-      "extractionState" : "stale",
+    "背景不透明度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bg Image"
+            "value" : "Background Opacity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景不透明度"
+          }
+        }
+      }
+    },
+    "背景图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background Image"
           }
         },
         "zh-Hans" : {
@@ -14132,6 +14446,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "背景图片已设置，您可以前往「主题颜色」修改主题色"
+          }
+        }
+      }
+    },
+    "背景图设置失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background Image Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景图设置失败"
+          }
+        }
+      }
+    },
+    "自动" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
           }
         }
       }
@@ -14530,6 +14877,22 @@
         }
       }
     },
+    "行高" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Row Height"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行高"
+          }
+        }
+      }
+    },
     "表单加载失败，请稍后重试" : {
       "localizations" : {
         "en" : {
@@ -14632,6 +14995,22 @@
         }
       }
     },
+    "设为默认（250 ms）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset to Default (250 ms)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设为默认（250 ms）"
+          }
+        }
+      }
+    },
     "设备" : {
       "localizations" : {
         "en" : {
@@ -14686,6 +15065,22 @@
         }
       }
     },
+    "设置背景图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Background Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置背景图"
+          }
+        }
+      }
+    },
     "设置背景图片" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14699,6 +15094,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设置背景图片"
+          }
+        }
+      }
+    },
+    "设置课表背景图后，可从中提取主题色。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a schedule background image to extract the accent color from it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置课表背景图后，可从中提取主题色。"
           }
         }
       }
@@ -15643,6 +16054,22 @@
         }
       }
     },
+    "课程卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "课程卡"
+          }
+        }
+      }
+    },
     "课程卡片" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -15768,6 +16195,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "课程数"
+          }
+        }
+      }
+    },
+    "课程样式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course Style"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "课程样式"
           }
         }
       }
@@ -15920,6 +16363,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "课表 \"{name}\" 已存在，请选择操作："
+          }
+        }
+      }
+    },
+    "课表、凭据与设置将被永久删除，且无法恢复。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedules, credentials and settings will be permanently deleted and cannot be recovered."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "课表、凭据与设置将被永久删除，且无法恢复。"
           }
         }
       }
@@ -16239,6 +16698,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跟随系统"
+          }
+        }
+      }
+    },
+    "跟随背景图主色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Background Dominant Color"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随背景图主色"
           }
         }
       }
@@ -16566,6 +17041,22 @@
         }
       }
     },
+    "退出登录并删除本机全部课表、账号与个性化设置。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out and delete all schedules, account data and settings on this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出登录并删除本机全部课表、账号与个性化设置。"
+          }
+        }
+      }
+    },
     "选修" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -16889,7 +17380,6 @@
       }
     },
     "通用" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17565,6 +18055,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "颜色不透明度"
+          }
+        }
+      }
+    },
+    "颜色浓度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color Opacity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "颜色浓度"
           }
         }
       }

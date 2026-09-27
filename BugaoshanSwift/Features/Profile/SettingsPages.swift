@@ -16,38 +16,117 @@ struct SetThemeColorPage: View {
         ("墨灰", 0xFF536473),
     ]
 
-    @State private var customColor: Color = .accentColor
+    @State private var extractFailed = false
+    @State private var isExtracting = false
 
     var body: some View {
         List {
             Section("预设") {
                 Button {
+                    config.themeColorFromBackground = false
                     config.themeColorARGB = 0
                 } label: {
-                    checkRow("跟随系统", color: Color.accentColor, selected: config.themeColorARGB == 0)
+                    checkRow("跟随系统", color: Color.accentColor, selected: !config.themeColorFromBackground && config.themeColorARGB == 0)
                 }
                 ForEach(Self.presets, id: \.name) { preset in
                     Button {
+                        config.themeColorFromBackground = false
                         config.themeColorARGB = preset.argb
                     } label: {
                         checkRow(LocalizedStringKey(preset.name), color: preset.argb.argbColor,
-                                 selected: config.themeColorARGB == preset.argb)
+                                 selected: !config.themeColorFromBackground && config.themeColorARGB == preset.argb)
                     }
                 }
             }
             Section("自定义") {
-                ColorPicker("选择颜色", selection: $customColor, supportsOpacity: false)
-                    .onChange(of: customColor) { _, newValue in
-                        config.themeColorARGB = newValue.argbValue
-                    }
+                ColorPicker("选择颜色", selection: pickerColor, supportsOpacity: false)
             }
+            backgroundSection
         }
         .navigationTitle("主题色")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if config.themeColorARGB != 0 {
-                customColor = config.themeColorARGB.argbColor
+        .alert("取色失败", isPresented: $extractFailed) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("无法从背景图提取颜色，请重新设置背景图。")
+        }
+    }
+
+    /// ColorPicker 直接绑定当前生效色（含背景图取色分支）：
+/// 不用 @State + onAppear 同步，避免程序赋值触发 onChange 把
+    /// 背景图取色模式静默切换为自定义模式
+    private var pickerColor: Binding<Color> {
+        Binding(
+            get: { config.themeColor ?? Color.accentColor },
+            set: { newValue in
+                config.themeColorFromBackground = false
+                config.themeColorARGB = newValue.argbValue
             }
+        )
+    }
+
+    /// 背景图主色模式（set_theme_color_page.dart 的背景图片模式）：
+    /// 取课表背景图主色为主题色；未设背景图时引导去课程样式页
+    @ViewBuilder
+    private var backgroundSection: some View {
+        Section("背景图") {
+            if config.backgroundImagePath != nil {
+                Button {
+                    applyBackgroundColor()
+                } label: {
+                    HStack {
+                        Circle()
+                            .fill(config.backgroundDominantColorARGB != 0
+                                  ? AnyShapeStyle(config.backgroundDominantColorARGB.argbColor)
+                                  : AnyShapeStyle(Color(.systemGray4)))
+                            .frame(width: 22, height: 22)
+                        Text("跟随背景图主色").foregroundStyle(.primary)
+                        Spacer()
+                        if isExtracting {
+                            ProgressView().controlSize(.small)
+                        } else if config.themeColorFromBackground {
+                            Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                        }
+                    }
+                }
+                .disabled(isExtracting)
+            } else {
+                NavigationLink {
+                    CourseStyleSettingsPage()
+                } label: {
+                    HStack {
+                        Circle()
+                            .fill(Color(.systemGray4))
+                            .frame(width: 22, height: 22)
+                        Text("跟随背景图主色")
+                    }
+                }
+                Text("设置课表背景图后，可从中提取主题色。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func applyBackgroundColor() {
+        guard let path = config.backgroundImagePath else { return }
+        // 已有提取结果直接生效；否则后台提取（解码 + 像素遍历不卡主线程）
+        if config.backgroundDominantColorARGB != 0 {
+            config.themeColorFromBackground = true
+            return
+        }
+        isExtracting = true
+        Task {
+            let extracted = await Task.detached(priority: .userInitiated) {
+                BackgroundColorExtractor.dominantColorARGB(atPath: path)
+            }.value
+            if let extracted {
+                config.backgroundDominantColorARGB = extracted
+                config.themeColorFromBackground = true
+            } else {
+                extractFailed = true
+            }
+            isExtracting = false
         }
     }
 
@@ -133,6 +212,80 @@ struct SetDockPage: View {
                 Text("固定").font(.caption2).foregroundStyle(.tertiary)
             }
         }
+    }
+}
+
+// MARK: - 动画时长（set_duration_page.dart）
+
+/// 页面切换动画开关 + 时长滑块（0–1000ms，50ms 一档）+ 循环预览
+struct SetDurationPage: View {
+    @EnvironmentObject private var config: AppConfig
+
+    /// 预览方块是否处于放大态（按当前时长往复切换）
+    @State private var previewExpanded = false
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("页面切换动画", isOn: $config.enablePageTransitionAnimation)
+            } footer: {
+                Text("关闭后课表翻周等页面切换不再播放动画。")
+            }
+            Section("动画时长") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("时长")
+                        Spacer()
+                        Text(verbatim: "\(Int(config.pageTransitionDurationMs)) ms")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    Slider(value: $config.pageTransitionDurationMs, in: 0...1000, step: 50) {
+                        Text("动画时长")
+                    }
+                    .disabled(!config.enablePageTransitionAnimation)
+                }
+                .padding(.vertical, 2)
+            }
+            Section {
+                previewCard
+                    .frame(maxWidth: .infinity)
+                    .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
+            } footer: {
+                Text("时长影响课表翻周等页面切换动画的快慢。")
+            }
+            Section {
+                Button("设为默认（250 ms）") {
+                    config.pageTransitionDurationMs = 250
+                }
+            }
+        }
+        .navigationTitle("动画")
+        .navigationBarTitleDisplayMode(.inline)
+        // 循环预览：task(id:) 随页面销毁自动取消；时长/开关变化时重启
+        .task(id: "\(Int(config.pageTransitionDurationMs))-\(config.enablePageTransitionAnimation)") {
+            while !Task.isCancelled {
+                let duration = max(config.pageTransitionDurationMs, 1) / 1000
+                withAnimation(config.enablePageTransitionAnimation ? .easeInOut(duration: duration) : nil) {
+                    previewExpanded.toggle()
+                }
+                try? await Task.sleep(for: .seconds(duration + 0.8))
+            }
+        }
+    }
+
+    /// 预览卡：方块按当前时长在两种尺寸/圆角间往复（对应 Flutter 版 AnimatedContainer 预览）
+    private var previewCard: some View {
+        RoundedRectangle(cornerRadius: previewExpanded ? 28 : 10)
+            .fill(previewExpanded ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.35)))
+            .frame(width: previewExpanded ? 120 : 80, height: previewExpanded ? 120 : 80)
+            .overlay {
+                Image(systemName: "mountain.2.fill")
+                    .rotationEffect(.degrees(180))
+                    .foregroundStyle(previewExpanded ? Color.white : Color.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 150)
     }
 }
 
