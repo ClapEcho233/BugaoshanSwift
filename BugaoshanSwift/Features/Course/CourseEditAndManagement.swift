@@ -313,7 +313,7 @@ struct ImportScheduleSheet: View {
                 Button {
                     Task { await importPasted() }
                 } label: {
-                    Text(isImporting ? "导入中…" : "导入")
+                    (isImporting ? Text("导入中…") : Text("导入"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -549,7 +549,7 @@ struct ScheduleManagementPage: View {
                         Image(systemName: schedule.id == provider.currentScheduleId ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(schedule.id == provider.currentScheduleId ? Color.accentColor : Color(.systemGray3))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(schedule.semesterName.isEmpty ? "默认课表" : schedule.semesterName)
+                            (schedule.semesterName.isEmpty ? Text("默认课表") : Text(verbatim: schedule.semesterName))
                                 .foregroundStyle(.primary)
                             Text("共 \(schedule.totalWeeks) 周 · \(ScheduleConfig.formatDate(schedule.semesterStartDate)) 开学")
                                 .font(.caption)

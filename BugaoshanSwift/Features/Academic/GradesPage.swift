@@ -112,7 +112,7 @@ struct GradesPage: View {
                         Section("培养方案") {
                             Picker("方案", selection: $selectedPlanIndex) {
                                 ForEach(summaries.indices, id: \.self) { index in
-                                    Text(summaries[index].planName.isEmpty ? "方案 \(index + 1)" : summaries[index].planName)
+                                    (summaries[index].planName.isEmpty ? Text("方案 \(index + 1)") : Text(verbatim: summaries[index].planName))
                                         .tag(index)
                                 }
                             }

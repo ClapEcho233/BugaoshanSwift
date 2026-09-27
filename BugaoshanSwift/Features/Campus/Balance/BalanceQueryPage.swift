@@ -264,7 +264,7 @@ struct BalanceQueryPage: View {
                                     recordsExpanded.toggle()
                                 }
                             } label: {
-                                Text(recordsExpanded ? "收起" : "展开全部（\(history.count)）")
+                                recordsExpanded ? Text("收起") : Text("展开全部（\(history.count)）")
                             }
                             .font(.caption)
                             .buttonStyle(.borderless)
@@ -278,7 +278,7 @@ struct BalanceQueryPage: View {
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text(String(format: "%.2f 元", record.balance))
+                            Text(String(format: String(localized: "%.2f 元"), record.balance))
                                 .font(.caption.monospacedDigit())
                         }
                         .transition(.opacity)
@@ -471,7 +471,7 @@ private struct BalanceCard: View {
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .foregroundStyle(info.balance < 10 ? .red : .primary)
                 if info.price > 0 {
-                    Text(String(format: "单价 %.4f 元/度", info.price))
+                    Text(String(format: String(localized: "单价 %.4f 元/度"), info.price))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
@@ -575,13 +575,13 @@ private struct BindRoomDialog: View {
                     ForEach(campuses) { Text($0.name).tag($0.code) }
                 }
                 Picker("楼栋", selection: $state.regCode) {
-                    Text(state.regCode.isEmpty ? "请先选校区" : "请选择").tag("")
+                    (state.regCode.isEmpty ? Text("请先选校区") : Text("请选择")).tag("")
                     ForEach(buildings) { Text($0.name).tag($0.code) }
                 }
                 .disabled(state.schoolCode.isEmpty)
                 if unitRequired {
                     Picker("单元", selection: $state.unitCode) {
-                        Text(state.unitCode.isEmpty ? "请先选楼栋" : "请选择").tag("")
+                        (state.unitCode.isEmpty ? Text("请先选楼栋") : Text("请选择")).tag("")
                         ForEach(units) { Text($0.name).tag($0.code) }
                     }
                     .disabled(state.regCode.isEmpty)

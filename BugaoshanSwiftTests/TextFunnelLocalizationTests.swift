@@ -10,8 +10,10 @@ import Foundation
 /// - R1: 函数体内 `Text(<String 参数>)`，且**同文件**调用点向该参数传中文
 ///   （含全角标点）字符串字面量 → 参数应改为 `LocalizedStringKey`
 ///   （调用点为纯字面量时无需改动；混合数据分支用 `Text(LocalizedStringKey(x))`）
-/// - R2: `Text(表达式 + "中文字面量")` 拼接 → 应改用 `String(localized:)`
-///   组合本地化片段
+/// - R2: Text(表达式) 内联含中文界面字面量（三元回退、可选回退、拼接、
+///   格式串等）→ 纯界面分支改 `cond ? Text("…") : Text("…")`；数据回退改
+///   `cond ? Text("…") : Text(verbatim: data)`；格式串改
+///   `String(format: String(localized: "…元"), x)`
 ///
 /// 服务端数据字符串（课名/工单字段/错误信息等）与格式化数值经 String 参数
 /// verbatim 展示是**合法**的——调用点不传字面量即不会触发本检查。
@@ -70,8 +72,8 @@ struct TextFunnelLocalizationTests {
 
     // MARK: - R2
 
-    @Test("R2: Text(...) 内不得拼接中文界面字面量")
-    func noChineseConcatInsideText() throws {
+    @Test("R2: Text(...) 内不得内联中文界面字面量（含三元、可选回退、格式串）")
+    func noChineseLiteralInsideTextExpression() throws {
         var violations: [String] = []
 
         for file in try swiftFiles() {
@@ -80,18 +82,22 @@ struct TextFunnelLocalizationTests {
                 let expr = call.args.trimmingCharacters(in: .whitespacesAndNewlines)
                 // Text("字面量") 走 LocalizedStringKey 自动本地化；Text(verbatim:) 显式放弃
                 guard !expr.hasPrefix("\""), !expr.hasPrefix("verbatim:") else { continue }
-                if concatStringLiteralWithCJK(expr) {
+                // 已显式本地化的表达式不在本规则管辖：String(localized:) /
+                // NSLocalizedString / LocalizedStringKey(...)
+                if expr.contains("String(localized:") || expr.contains("NSLocalizedString(")
+                    || expr.contains("LocalizedStringKey(") { continue }
+                if cjkInsideStringLiteral(expr) {
                     violations.append(
                         "\(file.name):\(line(of: call.offset, in: chars)) " +
-                        "Text(\(String(expr.prefix(50)))) 拼接中文字面量，" +
-                        "应改用 String(localized:) 组合"
+                        "Text(\(String(expr.prefix(50)))) 内联中文界面字面量，" +
+                        "应改分支 Text(\"…\") / Text(verbatim:) 或 String(localized:)"
                     )
                 }
             }
         }
 
         #expect(violations.isEmpty, """
-        发现 Text(...) 内拼接中文界面字面量（英文环境将显示中文）：
+        发现 Text(...) 内联中文界面字面量（英文环境将显示中文）：
         \(violations.joined(separator: "\n"))
         """)
     }
@@ -383,18 +389,17 @@ struct TextFunnelLocalizationTests {
         }
     }
 
-    /// 表达式在字符串字面量之外含 '+'，且其后某字符串字面量含中文
-    private func concatStringLiteralWithCJK(_ expr: String) -> Bool {
-        var inString = false, sawPlus = false
-        for ch in expr {
+    /// 表达式的某个字符串字面量内含中文（仅在引号内检测，避开 CJK 标识符）
+    private func cjkInsideStringLiteral(_ expr: String) -> Bool {
+        var inString = false
+        var iterator = expr.makeIterator()
+        while let ch = iterator.next() {
             if inString {
-                if ch == "\\" { continue }  // 转义字符跳过（下一个字符按普通字符处理即可）
+                if ch == "\\" { _ = iterator.next(); continue }
                 if ch == "\"" { inString = false }
-                else if sawPlus, hasCJK(String(ch)) { return true }
+                else if hasCJK(String(ch)) { return true }
             } else if ch == "\"" {
                 inString = true
-            } else if ch == "+" {
-                sawPlus = true
             }
         }
         return false

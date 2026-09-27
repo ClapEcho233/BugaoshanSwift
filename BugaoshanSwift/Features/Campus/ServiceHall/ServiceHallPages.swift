@@ -685,7 +685,7 @@ struct ServiceSelectField: View {
                 get: { selection },
                 set: { onChanged($0) }
             )) {
-                Text(plugin.hint ?? "请选择").tag("")
+                (plugin.hint.map { Text(verbatim: $0) } ?? Text("请选择")).tag("")
                 ForEach(plugin.options, id: \.value) { opt in
                     Text(opt.label).tag(opt.value)
                 }
@@ -1086,7 +1086,7 @@ struct MyApplicationsPage: View {
         let status = ServiceFormDefinition.anyToString(item["status"] ?? "")
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(title.isEmpty ? "请假申请" : title)
+                (title.isEmpty ? Text("请假申请") : Text(verbatim: title))
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
                 Spacer()

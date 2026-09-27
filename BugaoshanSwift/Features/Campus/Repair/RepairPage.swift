@@ -344,7 +344,7 @@ struct RepairMyTicketsTab: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(ticket.projectName.isEmpty ? "报修工单" : ticket.projectName)
+                                    (ticket.projectName.isEmpty ? Text("报修工单") : Text(verbatim: ticket.projectName))
                                         .font(.subheadline.weight(.semibold))
                                     Spacer()
                                     Text(ticket.status)

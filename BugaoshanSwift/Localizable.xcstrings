@@ -48,6 +48,16 @@
         }
       }
     },
+    "%.2f 元" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¥%.2f"
+          }
+        }
+      }
+    },
     "%@" : {
       "localizations" : {
         "en" : {
@@ -3288,6 +3298,16 @@
         }
       }
     },
+    "单价 %.4f 元/度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¥%.4f/kWh"
+          }
+        }
+      }
+    },
     "单元" : {
       "localizations" : {
         "en" : {
@@ -6069,7 +6089,6 @@
       }
     },
     "已登录" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7718,7 +7737,6 @@
       }
     },
     "报修工单" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8847,6 +8865,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "方案"
+          }
+        }
+      }
+    },
+    "方案 %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan %lld"
           }
         }
       }
@@ -14735,7 +14763,6 @@
       }
     },
     "请假申请" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17456,6 +17483,16 @@
         }
       }
     },
+    "默认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        }
+      }
+    },
     "默认图标" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -17491,7 +17528,6 @@
       }
     },
     "默认课表" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

@@ -288,9 +288,13 @@ struct CourseTopBar: View {
                         onSwitchSchedule(schedule.id)
                     } label: {
                         if schedule.id == currentScheduleId {
-                            Label(schedule.semesterName.isEmpty ? "默认课表" : schedule.semesterName, systemImage: "checkmark")
+                            Label {
+                                schedule.semesterName.isEmpty ? Text("默认课表") : Text(verbatim: schedule.semesterName)
+                            } icon: {
+                                Image(systemName: "checkmark")
+                            }
                         } else {
-                            Text(schedule.semesterName.isEmpty ? "默认课表" : schedule.semesterName)
+                            schedule.semesterName.isEmpty ? Text("默认课表") : Text(verbatim: schedule.semesterName)
                         }
                     }
                 }

@@ -133,7 +133,7 @@ struct ProfilePage: View {
                                 .font(.system(size: 44))
                                 .foregroundStyle(Color.accentColor)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(authBus.realname ?? authBus.username ?? "已登录")
+                                ((authBus.realname ?? authBus.username).map { Text(verbatim: $0) } ?? Text("已登录"))
                                     .font(.headline)
                                 Text(authBus.username ?? "")
                                     .font(.subheadline)

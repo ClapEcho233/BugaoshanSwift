@@ -70,7 +70,7 @@ struct PlanCompletionPage: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text(currentPlan.name.isEmpty ? "培养方案" : currentPlan.name)
+                (currentPlan.name.isEmpty ? Text("培养方案") : Text(verbatim: currentPlan.name))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)

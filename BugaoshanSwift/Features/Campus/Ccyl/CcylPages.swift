@@ -484,7 +484,7 @@ struct CcylActivityLibDetailPage: View {
                             if actionLoading {
                                 ProgressView().controlSize(.small)
                             } else {
-                                Text(detail.subscribed ? "取消预约" : "预约")
+                                detail.subscribed ? Text("取消预约") : Text("预约")
                             }
                             Spacer()
                         }
@@ -644,7 +644,7 @@ struct CcylActivityDetailPage: View {
                     if actionLoading {
                         ProgressView().controlSize(.small).tint(.white)
                     } else {
-                        Text(signedUp ? "取消报名" : "报名")
+                        signedUp ? Text("取消报名") : Text("报名")
                             .font(.subheadline.weight(.semibold))
                     }
                     Spacer()

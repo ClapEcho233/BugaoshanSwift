@@ -161,7 +161,7 @@ struct AcademicCalendarPage: View {
                 Image(systemName: "chevron.left")
             }
             Spacer()
-            Text(BeijingTime.format(displayedMonth, pattern: "yyyy年M月"))
+            Text(monthTitle)
                 .font(.headline)
             Spacer()
             Button {
@@ -172,6 +172,16 @@ struct AcademicCalendarPage: View {
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
+    }
+
+    /// 月份标题随 App 语言本地化（en: Sep 2026；zh: 2026年9月），时区固定北京时间。
+    /// 不用 BeijingTime.format（其 DateFormatter 无 locale，按 pattern 缓存）。
+    private var monthTitle: String {
+        let formatter = DateFormatter()
+        formatter.timeZone = BeijingTime.timeZone
+        formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "zh-Hans")
+        formatter.setLocalizedDateFormatFromTemplate("yyyyMMM")
+        return formatter.string(from: displayedMonth)
     }
 
     private var weekdayHeader: some View {

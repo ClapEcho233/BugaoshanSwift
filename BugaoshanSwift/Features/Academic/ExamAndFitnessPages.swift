@@ -245,7 +245,7 @@ struct IcsPreviewSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(calendar.title).foregroundStyle(.primary)
                             if calendar.isDefault || !calendar.sourceTitle.isEmpty {
-                                Text([calendar.isDefault ? "默认" : nil, calendar.sourceTitle.isEmpty ? nil : calendar.sourceTitle]
+                                Text([calendar.isDefault ? String(localized: "默认") : nil, calendar.sourceTitle.isEmpty ? nil : calendar.sourceTitle]
                                     .compactMap { $0 }.joined(separator: " · "))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
