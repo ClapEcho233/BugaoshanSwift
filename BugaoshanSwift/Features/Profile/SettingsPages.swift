@@ -16,6 +16,10 @@ struct SetThemeColorPage: View {
         ("墨灰", 0xFF536473),
     ]
 
+    /// 「跟随系统」的展示色：AccentColor 资产未配色即系统默认 systemBlue。
+    /// 不能用 Color.accentColor——它在 RootView 的 .tint 之下解析为当前主题色
+    static let systemAccent = Color(uiColor: .systemBlue)
+
     @State private var extractFailed = false
     @State private var isExtracting = false
 
@@ -26,7 +30,7 @@ struct SetThemeColorPage: View {
                     config.themeColorFromBackground = false
                     config.themeColorARGB = 0
                 } label: {
-                    checkRow("跟随系统", color: Color.accentColor, selected: !config.themeColorFromBackground && config.themeColorARGB == 0)
+                    checkRow("跟随系统", color: Self.systemAccent, selected:!config.themeColorFromBackground && config.themeColorARGB == 0)
                 }
                 ForEach(Self.presets, id: \.name) { preset in
                     Button {
@@ -80,7 +84,10 @@ struct SetThemeColorPage: View {
                                   ? AnyShapeStyle(config.backgroundDominantColorARGB.argbColor)
                                   : AnyShapeStyle(Color(.systemGray4)))
                             .frame(width: 22, height: 22)
-                        Text("跟随背景图主色").foregroundStyle(.primary)
+                        Text("跟随背景图主色")
+                            .foregroundStyle(config.backgroundDominantColorARGB != 0
+                                             ? config.backgroundDominantColorARGB.argbColor
+                                             : Color.primary)
                         Spacer()
                         if isExtracting {
                             ProgressView().controlSize(.small)
@@ -130,10 +137,12 @@ struct SetThemeColorPage: View {
         }
     }
 
+    /// 名称文字用该项自身颜色：List 内 Button 的 `.primary` 层级样式会解析为当前 tint，
+    /// 导致所有名称随主题色一起变色
     private func checkRow(_ name: LocalizedStringKey, color: Color, selected: Bool) -> some View {
         HStack {
             Circle().fill(color).frame(width: 22, height: 22)
-            Text(name).foregroundStyle(.primary)
+            Text(name).foregroundStyle(color)
             Spacer()
             if selected {
                 Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
