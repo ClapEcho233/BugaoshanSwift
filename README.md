@@ -1,8 +1,8 @@
 # 不高山下 · BugaoshanSwift
 
-四川大学校园助手 **「不高山下」** 的 iOS 原生重构版。基于 Swift + SwiftUI，采用 iOS 26 液态玻璃（Liquid Glass）设计语言。
+> **本 App 叫「不高山下」**；它重构自的开源项目是 **「不高山上」**（Flutter 版，仓库 [ClapEcho233/Bugaoshan](https://github.com/ClapEcho233/Bugaoshan)）。
 
-> 本仓库是 Flutter 版「不高山上」[Bugaoshan](https://github.com/ClapEcho233/Bugaoshan) 的原生重构 + 改进（本 App 命名为「不高山下」，与官方 Flutter 版不互通数据，无需迁移）。
+四川大学校园助手，基于 Swift + SwiftUI，采用 iOS 26 液态玻璃（Liquid Glass）设计语言，是 Flutter 版「不高山上」的原生重构 + 改进（与原版不互通数据，无需迁移）。
 
 ## 功能
 
@@ -16,9 +16,9 @@
 
 | 项 | 说明 |
 |---|---|
-| 语言 / UI | Swift 6 · SwiftUI，最低部署 iOS 26.0 |
+| 语言 / UI | Swift · SwiftUI，最低部署 iOS 27.0 |
 | 依赖 | SwiftSoup（HTML 解析）· BigInt（SM2 大数运算）· GRDB（SQLite） |
-| 状态管理 | 原生 `ObservableObject` / `@Observable`，无第三方状态库 |
+| 状态管理 | 原生 `ObservableObject`，无第三方状态库 |
 | 依赖注入 | 手动 DI 容器（`AppEnvironment`） |
 | 小组件 | WidgetKit，App Group 直读 SQLite，含锁屏小组件 |
 
@@ -47,7 +47,7 @@ CourseWidget/       # WidgetKit 小组件
 
 ## 构建
 
-- Xcode 27+，iOS 26.0+ 模拟器或真机
+- Xcode 27+，iOS 27.0+ 模拟器或真机
 - 打开 `BugaoshanSwift.xcodeproj`，直接 Cmd+R 运行主 App
 - SPM 依赖由 Xcode 自动解析
 
@@ -71,7 +71,7 @@ BugaoshanSwiftUITests/     # UI 测试
 
 ## 相关仓库
 
-- [Bugaoshan](https://github.com/ClapEcho233/Bugaoshan) — Flutter 多平台版（功能基准）
+- [Bugaoshan「不高山上」](https://github.com/ClapEcho233/Bugaoshan) — Flutter 多平台版，本项目的重构来源与功能基准
 
 ## 声明
 

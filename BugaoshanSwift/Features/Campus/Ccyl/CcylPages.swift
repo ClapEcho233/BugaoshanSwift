@@ -47,19 +47,21 @@ struct CcylPage: View {
         // 原生 TabView：iOS 26 自动液态玻璃胶囊底栏（选中胶囊高亮、
         // 滚动自动最小化/恢复均由系统托管），不用自绘
         TabView(selection: $currentIndex) {
-            CcylActivitiesTab(api: api)
+            CcylActivitiesTab(api: api, signManager: environment.ccylAutoSign)
                 .tabItem { Label("活动搜索", systemImage: "magnifyingglass") }
                 .tag(0)
-            CcylMyActivitiesTab(api: api)
+            CcylMyActivitiesTab(api: api, signManager: environment.ccylAutoSign)
                 .tabItem { Label("我参与的活动", systemImage: "person") }
                 .tag(1)
-            CcylOrderedActivitiesTab(api: api)
+            CcylOrderedActivitiesTab(api: api, signManager: environment.ccylAutoSign)
                 .tabItem { Label("预约的活动", systemImage: "bookmark") }
                 .tag(2)
             CcylCreditListPage(api: api)
                 .tabItem { Label("成绩单", systemImage: "doc.plaintext") }
                 .tag(3)
         }
+        // signManager 显式传参到各级页面：TabView/NavigationStack 的
+        // environmentObject 注入对页内容/push 页均不可靠（曾致崩溃）
     }
 }
 
@@ -141,6 +143,8 @@ struct CcylBindPage: View {
 
 struct CcylActivitiesTab: View {
     let api: CcylApiService
+    /// 传递给活动系列详情页（手动签到用；本页不直接使用）
+    let signManager: CcylAutoSignManager
 
     @State private var activities: [CyclActivity] = []
     @State private var searchText = ""
@@ -209,7 +213,7 @@ struct CcylActivitiesTab: View {
             List {
                 ForEach(activities) { activity in
                     NavigationLink {
-                        CcylActivityLibDetailPage(api: api, activityLibraryId: activity.activityLibraryId)
+                        CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: activity.activityLibraryId)
                     } label: {
                         CcylActivityCard(activity: activity)
                     }
@@ -256,12 +260,21 @@ struct CcylActivitiesTab: View {
 
 struct CcylMyActivitiesTab: View {
     let api: CcylApiService
+    /// 自动签到签退调度器（CcylPage 显式传入；卡片状态徽标同源）
+    @ObservedObject var signManager: CcylAutoSignManager
 
     @State private var activities: [CyclActivity] = []
     @State private var pageNum = 1
     @State private var hasMore = false
     @State private var isLoading = false
     @State private var errorMessage: String?
+
+    private var autoSignBinding: Binding<Bool> {
+        Binding(
+            get: { signManager.enabled },
+            set: { on in Task { await signManager.setEnabled(on) } }
+        )
+    }
 
     var body: some View {
         Group {
@@ -275,11 +288,15 @@ struct CcylMyActivitiesTab: View {
                 }
             } else {
                 List {
+                    autoSignSection
                     ForEach(activities) { activity in
                         NavigationLink {
-                            CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id)
+                            CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id, signManager: signManager)
                         } label: {
-                            CcylActivityCard(activity: activity)
+                            CcylActivityCard(
+                                activity: activity,
+                                signRecord: activity.activityId.flatMap { signManager.records[$0] }
+                            )
                         }
                     }
                     if hasMore {
@@ -295,8 +312,35 @@ struct CcylMyActivitiesTab: View {
             }
         }
         .task {
+            await signManager.startIfNeeded()
             if activities.isEmpty {
                 await load(loadMore: false)
+            }
+        }
+    }
+
+    /// 自动签到签退控制区
+    private var autoSignSection: some View {
+        Section {
+            Toggle(isOn: autoSignBinding) {
+                Label("自动签到签退", systemImage: "checkmark.seal")
+            }
+            if signManager.enabled {
+                HStack(spacing: 8) {
+                    if signManager.isEvaluating {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    (signManager.lastSummary.map { Text(verbatim: $0) } ?? Text("按活动开始/结束时间自动签到、签退已报名的活动"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("立即检查") {
+                        Task { await signManager.evaluateNow() }
+                    }
+                    .font(.caption)
+                    .disabled(signManager.isEvaluating)
+                }
             }
         }
     }
@@ -327,6 +371,8 @@ struct CcylMyActivitiesTab: View {
 
 struct CcylOrderedActivitiesTab: View {
     let api: CcylApiService
+    /// 传递给活动系列详情页（手动签到用；本页不直接使用）
+    let signManager: CcylAutoSignManager
 
     @State private var activities: [CyclActivity] = []
     @State private var isLoading = false
@@ -346,7 +392,7 @@ struct CcylOrderedActivitiesTab: View {
                 List {
                     ForEach(activities) { activity in
                         NavigationLink {
-                            CcylActivityLibDetailPage(api: api, activityLibraryId: activity.activityLibraryId)
+                            CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: activity.activityLibraryId)
                         } label: {
                             CcylActivityCard(activity: activity)
                         }
@@ -380,18 +426,19 @@ struct CcylOrderedActivitiesTab: View {
 
 struct CcylActivityCard: View {
     let activity: CyclActivity
-
+    /// 自动签状态（仅"我参与的活动"传入；其他列表保持 nil）
+    var signRecord: CcylSignRecord? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(activity.activityName.isEmpty ? activity.name : activity.activityName)
                 .font(.subheadline.weight(.medium))
                 .multilineTextAlignment(.leading)
-            HStack(spacing: 8) {
-                Image(systemName: "building.2")
-                    .font(.caption2)
+            // 行1：主办方 + 状态（图标列固定 14pt，与时间/地点行左边界对齐）
+            HStack(spacing: 6) {
+                cardIcon("building.2")
                 Text(activity.orgName)
                     .lineLimit(1)
-                Spacer()
+                Spacer(minLength: 8)
                 Text(activity.statusText)
                     .font(.caption2)
                     .padding(.horizontal, 8)
@@ -404,6 +451,30 @@ struct CcylActivityCard: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            // 时间行（对应 Flutter 卡片 startTime - endTime 行）
+            if !timeText.isEmpty {
+                HStack(spacing: 6) {
+                    cardIcon("clock")
+                    Text(verbatim: timeText)
+                        .lineLimit(1)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            // 地点行（对应 Flutter 卡片 activityAddress 行）
+            if let address = activity.activityAddress, !address.isEmpty {
+                HStack(spacing: 6) {
+                    cardIcon("mappin.and.ellipse")
+                    Text(verbatim: address)
+                        .lineLimit(1)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            if let record = signRecord {
+                signBadges(record)
+            }
+            // 行2：级别胶囊 + 五颗星 + 学时（统一 caption2，垂直居中对齐）
             HStack(spacing: 8) {
                 if let levelName = activity.levelName, !levelName.isEmpty {
                     Text(levelName)
@@ -413,25 +484,153 @@ struct CcylActivityCard: View {
                         .background(Color.accentColor.opacity(0.12), in: Capsule())
                         .foregroundStyle(Color.accentColor)
                 }
-                if let starName = activity.starName, !starName.isEmpty {
-                    Label(starName, systemImage: "star.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
-                }
-                Spacer()
-                Text("\(activity.classHour, specifier: "%.1f") 学时")
-                    .font(.caption)
+                CcylStarRating(starName: activity.starName, rawStar: activity.star)
+                Spacer(minLength: 8)
+                Text(verbatim: hourText)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 2)
     }
+
+    /// 信息行图标：统一尺寸与固定列宽（各行左边界对齐的关键）
+    private func cardIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.caption2)
+            .frame(width: 14, alignment: .center)
+    }
+
+    private var hourText: String {
+        String(format: "%.1f 学时", activity.classHour)
+    }
+
+    /// "startTime ~ endTime"（两侧全空则不显示）
+    private var timeText: String {
+        CcylTimeDisplay.range(activity.startTime, activity.endTime)
+    }
+
+    /// 自动签状态徽标（仅成功态；失败原因不往列表展示，详情页流程区查看）
+    @ViewBuilder
+    private func signBadges(_ record: CcylSignRecord) -> some View {
+        HStack(spacing: 6) {
+            if record.signInDone {
+                Label("已签到", systemImage: "checkmark.circle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.green)
+            }
+            if record.signOutDone {
+                Label("已签退", systemImage: "checkmark.circle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.green)
+            }
+        }
+    }
+}
+
+/// 活动时间短格式：同日 "MM-dd HH:mm~HH:mm"；跨日 "MM-dd HH:mm ~ MM-dd HH:mm"；
+/// 解析失败或单侧缺失回退原文拼接（fallback 用于详情页空值显示"—"）
+enum CcylTimeDisplay {
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm"
+        return f
+    }()
+    private static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    static func range(_ start: String?, _ end: String?, fallback: String = "") -> String {
+        let s = start ?? ""
+        let e = end ?? ""
+        guard !s.isEmpty || !e.isEmpty else { return fallback }
+        guard let sd = CcylSignDate.parse(s), let ed = CcylSignDate.parse(e) else {
+            return s.isEmpty ? e : (e.isEmpty ? s : "\(s) ~ \(e)")
+        }
+        if Calendar.current.isDate(sd, inSameDayAs: ed) {
+            return "\(dayFormatter.string(from: sd))~\(timeFormatter.string(from: ed))"
+        }
+        return "\(dayFormatter.string(from: sd)) ~ \(dayFormatter.string(from: ed))"
+    }
+}
+
+/// 五颗星按填充数显示（三星 → ★★★☆☆）；解析失败回退原文字
+struct CcylStarRating: View {
+    var starName: String?
+    var rawStar: String? = nil
+    /// 与所在行的文字字号匹配（列表卡片 caption2 / 详情行 footnote）
+    var font: Font = .caption2
+
+    var body: some View {
+        if let filled = Self.parse(starName: starName, raw: rawStar) {
+            HStack(spacing: 2) {
+                ForEach(1...5, id: \.self) { i in
+                    Image(systemName: i <= filled ? "star.fill" : "star")
+                        .font(font)
+                        .foregroundStyle(.orange)
+                }
+            }
+        } else if let name = starName, !name.isEmpty {
+            Text(verbatim: name)
+                .font(font)
+                .foregroundStyle(.orange)
+        }
+    }
+
+    /// 解析填充数：优先原始数字字段（"3"），其次名称里的中文/阿拉伯数字（"三星级"/"3星级"）
+    static func parse(starName: String?, raw: String?) -> Int? {
+        if let r = raw?.trimmingCharacters(in: .whitespaces),
+           let n = Int(r), (1...5).contains(n) {
+            return n
+        }
+        let name = starName ?? ""
+        let cn: [Character: Int] = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5]
+        for (k, v) in cn where name.contains(k) { return v }
+        if let d = name.first(where: { $0.isNumber }), let n = d.wholeNumberValue, (1...5).contains(n) {
+            return n
+        }
+        return nil
+    }
+}
+
+/// 手动签到/签退全流程追踪行（详情页展示；均为动态串，Text(verbatim:) 渲染）
+struct CcylSignTraceLine: Identifiable {
+    enum Style {
+        case step, success, warning, error
+
+        var icon: String {
+            switch self {
+            case .step: return "circle.fill"
+            case .success: return "checkmark.circle.fill"
+            case .warning: return "exclamationmark.triangle.fill"
+            case .error: return "xmark.circle.fill"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .step: return .secondary
+            case .success: return .green
+            case .warning: return .orange
+            case .error: return .red
+                       }
+        }
+    }
+
+    let id = UUID()
+    let style: Style
+    let title: String
+    var detail: String?
 }
 
 // MARK: - 活动系列详情（activity_lib_detail_page.dart）
 
 struct CcylActivityLibDetailPage: View {
     let api: CcylApiService
+    let signManager: CcylAutoSignManager
     let activityLibraryId: String
 
     @State private var detail: CcylService.LibDetail?
@@ -499,7 +698,7 @@ struct CcylActivityLibDetailPage: View {
             Section {
                 ForEach(detail.activities) { activity in
                     NavigationLink {
-                        CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id)
+                        CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id, signManager: signManager)
                     } label: {
                         CcylActivityCard(activity: activity)
                     }
@@ -532,8 +731,12 @@ struct CcylActivityLibDetailPage: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .frame(width: 60, alignment: .leading)
-                        Text(value)
-                            .font(.footnote)
+                        if label == "星级" {
+                            CcylStarRating(starName: value, rawStar: lib.star, font: .footnote)
+                        } else {
+                            Text(value)
+                                .font(.footnote)
+                        }
                     }
                 }
             }
@@ -575,6 +778,8 @@ struct CcylActivityLibDetailPage: View {
 struct CcylActivityDetailPage: View {
     let api: CcylApiService
     let activityId: String
+    /// 自动签调度器（调用方显式传入；手动签到/签退与状态展示用）
+    let signManager: CcylAutoSignManager
 
     @State private var detail: CcylService.ActivityDetail?
     @State private var signedUp = false
@@ -583,6 +788,9 @@ struct CcylActivityDetailPage: View {
     @State private var actionLoading = false
     @State private var toastMessage: String?
     @State private var scoreTypePicker: [CyclScoreType]?
+    /// 手动签到/签退全流程追踪（每次点击重置）
+    @State private var signTrace: [CcylSignTraceLine] = []
+    @State private var signRunning: CcylAutoSignPlanner.Kind?
 
     var body: some View {
         Group {
@@ -633,6 +841,7 @@ struct CcylActivityDetailPage: View {
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                    signCard(activity)
                 }
                 .padding()
             }
@@ -661,13 +870,16 @@ struct CcylActivityDetailPage: View {
 
     @ViewBuilder
     private func sectionRows(_ activity: CyclActivity, lib: CyclActivityLib?) -> some View {
+        let libOrgName = lib?.orgName ?? ""
         let rows: [(String, String, String)] = [
-            ("时间", "clock", "\(activity.startTime ?? "—") ~ \(activity.endTime ?? "—")"),
-            ("报名时间", "calendar.badge.plus", "\(activity.enrollStartTime ?? "—") ~ \(activity.enrollEndTime ?? "—")"),
+            ("时间", "clock", CcylTimeDisplay.range(activity.startTime, activity.endTime, fallback: "—")),
+            ("报名时间", "calendar.badge.plus", CcylTimeDisplay.range(activity.enrollStartTime, activity.enrollEndTime, fallback: "—")),
             ("地点", "mappin.and.ellipse", activity.activityAddress ?? "—"),
-            ("主办方", "building.2", activity.orgName),
-            ("星级", "star.fill", activity.starName ?? lib?.starName ?? ""),
-            ("性质", "tag", activity.qualityName ?? ""),
+            // 主办方/性质：详情接口 activity 字段常为空，回退 activityLib
+            // （对齐 Flutter detail 页 lib.orgName 优先、性质用 lib.qualityName）
+            ("主办方", "building.2", !libOrgName.isEmpty ? libOrgName : activity.orgName),
+            ("星级", "star.fill", activity.starName ?? lib?.starName ?? activity.star),
+            ("性质", "tag", lib?.qualityName ?? activity.qualityName ?? ""),
             ("积分类型", "point.3.connected.trianglepath.dotted", lib?.scoreTypeNames ?? ""),
             ("学时", "hourglass", String(format: "%.1f", activity.classHour)),
             ("联系人", "phone", activity.mobile ?? ""),
@@ -689,8 +901,17 @@ struct CcylActivityDetailPage: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(width: 52, alignment: .leading)
-                    Text(value.isEmpty ? "—" : value)
-                        .font(.footnote)
+                    if label == "星级" {
+                        // 五颗空星从左到右填星；解析失败回退原文字
+                        CcylStarRating(
+                            starName: value.isEmpty ? nil : value,
+                            rawStar: activity.star,
+                            font: .footnote
+                        )
+                    } else {
+                        Text(value.isEmpty ? "—" : value)
+                            .font(.footnote)
+                    }
                 }
             }
         }
@@ -726,6 +947,188 @@ struct CcylActivityDetailPage: View {
             }
         }
         .presentationDetents([.medium])
+    }
+
+    // MARK: - 手动签到/签退（模拟活动地点坐标，全流程可视化）
+
+    /// 活动有效坐标（gcj02；组织方建活动时经 chooseLocation 设置）
+    private var signCoords: (lon: Double, lat: Double)? {
+        guard let activity = detail?.activity,
+              let lon = Double(activity.activityLon ?? ""),
+              let lat = Double(activity.activityLat ?? ""),
+              !(lon == 0 && lat == 0) else { return nil }
+        return (lon, lat)
+    }
+
+    @ViewBuilder
+    private func signCard(_ activity: CyclActivity) -> some View {
+        let record = signManager.records[activityId]
+        let showCard = activity.isSignIn == "1" || activity.isSignOut == "1" || record != nil
+        if showCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("签到 / 签退", systemImage: "checkmark.seal")
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
+                    Text(verbatim: signStatusText(record))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if signCoords == nil {
+                    Label("活动未设置地点坐标，无法发起签到/签退", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                } else {
+                    HStack(spacing: 10) {
+                        if activity.isSignIn == "1" {
+                            manualSignButton(.signIn, record: record)
+                        }
+                        if activity.isSignOut == "1" {
+                            manualSignButton(.signOut, record: record)
+                        }
+                    }
+                    if !signedUp {
+                        Label("当前账号未报名此活动，服务端将拒绝签到", systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if !signTrace.isEmpty {
+                    signTraceView(signTrace)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+
+    private func manualSignTitle(kind: CcylAutoSignPlanner.Kind, done: Bool) -> String {
+        switch (kind, done) {
+        case (.signIn, false): return "模拟定位签到"
+        case (.signIn, true): return "已签到，重新发起"
+        case (.signOut, false): return "模拟定位签退"
+        case (.signOut, true): return "已签退，重新发起"
+        }
+    }
+
+    @ViewBuilder
+    private func manualSignButton(_ kind: CcylAutoSignPlanner.Kind, record: CcylSignRecord?) -> some View {
+        let isRunning = signRunning == kind
+        let done = kind == .signIn ? record?.signInDone == true : record?.signOutDone == true
+        Button {
+            Task { await runManualSign(kind) }
+        } label: {
+            HStack(spacing: 6) {
+                if isRunning {
+                    ProgressView().controlSize(.small).tint(.white)
+                } else if done {
+                    Image(systemName: "checkmark.circle.fill")
+                } else {
+                    Image(systemName: "location.fill")
+                }
+                Text(verbatim: manualSignTitle(kind: kind, done: done))
+                    .font(.subheadline.weight(.medium))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(kind == .signIn ? .green : .orange)
+        .disabled(signRunning != nil)
+    }
+
+    private func signStatusText(_ record: CcylSignRecord?) -> String {
+        let f = CcylAutoSignManager.checkTimeFormatter
+        var parts: [String] = []
+        if let r = record {
+            parts.append(r.signInDone ? "已签到\(r.signInAt.map { " " + f.string(from: $0) } ?? "")" : "未签到")
+            parts.append(r.signOutDone ? "已签退\(r.signOutAt.map { " " + f.string(from: $0) } ?? "")" : "未签退")
+        } else {
+            parts.append("未签到")
+            parts.append("未签退")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func runManualSign(_ kind: CcylAutoSignPlanner.Kind) async {
+        guard signRunning == nil else { return }
+        guard let coords = signCoords else {
+            signTrace = [CcylSignTraceLine(style: .error, title: "无法发起", detail: "活动未设置地点坐标（组织方建活动时未选点），服务端签到需要坐标")]
+            return
+        }
+        signRunning = kind
+        defer { signRunning = nil }
+        signTrace = []
+
+        let path = kind == .signIn ? "/app/activity/sign-in-act" : "/app/activity/sign-out-act"
+        appendTrace(.step, "准备", "活动 \(activityId)\n\(detail?.activity.activityName.isEmpty == false ? detail!.activity.activityName : detail?.activity.name ?? "")")
+        appendTrace(.step, "定位（模拟活动地点）",
+                    "不使用设备 GPS，直接采用活动自身坐标（gcj02）：\nlon=\(coords.lon)  lat=\(coords.lat)\n与扫码签到等价：服务端距离校验以活动地点为原点计算，此坐标必然通过")
+        if let account = await signManager.accountLabel() {
+            appendTrace(.step, "账号", account)
+        } else {
+            appendTrace(.step, "账号", "第二课堂未登录，将自动走统一认证重新登录")
+        }
+        appendTrace(.step, "请求",
+                    "POST \(CcylService.apiBase)\(path)\nHeader: token=***\nBody: {\"id\":\"\(activityId)\",\"lon\":\(coords.lon),\"lat\":\(coords.lat)}")
+
+        let outcome = kind == .signIn
+            ? await signManager.manualSignIn(activityId: activityId, lon: coords.lon, lat: coords.lat)
+            : await signManager.manualSignOut(activityId: activityId, lon: coords.lon, lat: coords.lat)
+
+        appendTrace(
+            outcome.success ? .success : .error,
+            "响应（\(outcome.elapsedMs)ms）",
+            "\(outcome.success ? "code=0 成功" : "code≠0 业务失败")\nmsg=\"\(outcome.message)\""
+        )
+        let conclusion: String
+        if outcome.success && outcome.terminal {
+            conclusion = "服务端返回终态文案（\(outcome.message)），视为已\(kind == .signIn ? "签到" : "签退")，状态已同步到「我参与的活动」卡片徽标"
+        } else if outcome.success {
+            conclusion = "\(kind == .signIn ? "签到" : "签退")成功，状态已同步到「我参与的活动」卡片徽标"
+        } else {
+            conclusion = "失败：\(outcome.message)。可稍后重试，或开启「我参与的活动」页的自动签到签退"
+        }
+        appendTrace(outcome.success ? .success : .warning, "结论", conclusion)
+    }
+
+    private func appendTrace(_ style: CcylSignTraceLine.Style, _ title: String, _ detail: String) {
+        signTrace.append(CcylSignTraceLine(style: style, title: title, detail: detail))
+    }
+
+    private func signTraceView(_ lines: [CcylSignTraceLine]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("签到全流程", systemImage: "terminal")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(lines.count) 步")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            ForEach(lines) { line in
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: line.style.icon)
+                        .font(.caption2)
+                        .foregroundStyle(line.style.color)
+                        .frame(width: 14)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: line.title)
+                            .font(.caption.weight(.medium))
+                        if let detail = line.detail {
+                            Text(verbatim: detail)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - 报名流程

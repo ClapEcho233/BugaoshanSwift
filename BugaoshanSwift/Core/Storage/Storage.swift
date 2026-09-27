@@ -20,6 +20,8 @@ enum StorageKeys {
     static let scuUserRealname = "scu_user_realname"
     static let scuUserNumber = "scu_user_number"
     static let cachedAcademicCalendarJson = "cached_academic_calendar_json"
+    static let ccylAutoSignEnabled = "ccyl_auto_sign_enabled"
+    static let ccylAutoSignRecords = "ccyl_auto_sign_records"
 }
 
 /// 安全存储协议（Keychain 抽象，便于测试注入内存实现）

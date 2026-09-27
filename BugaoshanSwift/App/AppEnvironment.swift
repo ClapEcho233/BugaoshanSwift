@@ -25,6 +25,8 @@ final class AppEnvironment: ObservableObject {
     let serviceAuth: SsoRelayAuth
     let newserviceAuth: SsoRelayAuth
     let authCoordinator: AuthCoordinator
+    /// 二课自动签到签退（依赖 ccylAuth；并随 bootstrap 恢复轮询）
+    let ccylAutoSign: CcylAutoSignManager
 
     /// 启动错误（构造/恢复失败时降级页展示）
     @Published var startupError: String?
@@ -91,6 +93,10 @@ final class AppEnvironment: ObservableObject {
         self.serviceAuth = serviceAuth
         self.newserviceAuth = newserviceAuth
         self.authCoordinator = coordinator
+        self.ccylAutoSign = CcylAutoSignManager(
+            api: CcylApiService(auth: ccylAuth),
+            defaults: defaults
+        )
 
         // 会话过期 → AuthBus 供根视图弹提示
         Task {
@@ -117,6 +123,7 @@ final class AppEnvironment: ObservableObject {
             await ccylAuth.restoreFromStorage()
             await zhhqAuth.restoreFromStorage()
             authLogger.i("App", "boot: auth restored")
+            await ccylAutoSign.startIfNeeded()
             if await scuAuth.isReady {
                 // 冷启动恢复后：预热子系统 + 拉取用户资料
                 authCoordinator.warmUpAllInBackground()

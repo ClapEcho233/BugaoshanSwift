@@ -4,7 +4,9 @@ import Foundation
 
 extension CcylService {
 
-    private static var transport: HTTPTransport { URLSessionTransport() }
+    /// 测试注入点（生产恒为 nil → URLSessionTransport；单测里换 StubTransport 打桩）
+    nonisolated(unsafe) static var transportOverride: HTTPTransport?
+    private static var transport: HTTPTransport { transportOverride ?? URLSessionTransport() }
 
     private static func authHeaders(_ token: String) -> [String: String] {
         var headers = baseHeaders
@@ -185,6 +187,29 @@ extension CcylService {
         try checkCode(json, "取消报名失败")
     }
 
+    // MARK: 签到/签退（docs/notes/ccyl-signing.md：H5 signing 页逆向）
+    // body {id, lon, lat}，lon/lat 为 gcj02 明文数字（JSON number）；
+    // 成功 code==0（返回 msg 供展示）；业务失败 code!=0 抛 general(msg)——
+    // msg 由上层做终态判定（"已签到"类文案 → 视为完成，停止重试）。
+
+    static func signInActivity(token: String, activityId: String, lon: Double, lat: Double) async throws -> String {
+        let json = try await httpPost(
+            "sign-in-act", path: "/app/activity/sign-in-act", token: token,
+            body: ["id": activityId, "lon": lon, "lat": lat]
+        )
+        try checkCode(json, "签到失败")
+        return SafeJSON.string(json["msg"], fallback: "签到成功")
+    }
+
+    static func signOutActivity(token: String, activityId: String, lon: Double, lat: Double) async throws -> String {
+        let json = try await httpPost(
+            "sign-out-act", path: "/app/activity/sign-out-act", token: token,
+            body: ["id": activityId, "lon": lon, "lat": lat]
+        )
+        try checkCode(json, "签退失败")
+        return SafeJSON.string(json["msg"], fallback: "签退成功")
+    }
+
     struct ActivityDetail {
         var activity: CyclActivity
         var activityLib: CyclActivityLib?
@@ -319,6 +344,17 @@ struct CcylApiService {
     func cancelSignUp(activityId: String) async throws {
         let userId = await auth.user()?.id ?? ""
         try await run { try await CcylService.cancelSignUp(token: $0, activityId: activityId, userId: userId) }
+    }
+
+    /// 签到（lon/lat：gcj02；成功返回服务端 msg）。
+    /// token 过期由 run 内部恢复并重试一次；普通错误原样上抛（非幂等保护语义同报名）。
+    func signInActivity(activityId: String, lon: Double, lat: Double) async throws -> String {
+        try await run { try await CcylService.signInActivity(token: $0, activityId: activityId, lon: lon, lat: lat) }
+    }
+
+    /// 签退（同上）
+    func signOutActivity(activityId: String, lon: Double, lat: Double) async throws -> String {
+        try await run { try await CcylService.signOutActivity(token: $0, activityId: activityId, lon: lon, lat: lat) }
     }
 
     func getActivityDetail(activityId: String) async throws -> CcylService.ActivityDetail {
