@@ -18,6 +18,26 @@
         }
       }
     },
+    " · 单周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · Odd"
+          }
+        }
+      }
+    },
+    " · 双周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · Even"
+          }
+        }
+      }
+    },
     "%.1f 学时" : {
       "localizations" : {
         "en" : {
@@ -50,6 +70,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ %2$@ %3$@"
+          }
+        }
+      }
+    },
+    "%@ · %@校区" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@校区"
           }
         }
       }
@@ -148,6 +178,9 @@
         }
       }
     },
+    "%@校区" : {
+
+    },
     "%lld" : {
       "localizations" : {
         "en" : {
@@ -158,12 +191,28 @@
         }
       }
     },
+    "%lld 座" : {
+
+    },
     "%lld 星" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld stars"
+          }
+        }
+      }
+    },
+    "%lld 间教室" : {
+
+    },
+    "%lld-%lld 周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld-%lld Weeks"
           }
         }
       }
@@ -227,8 +276,10 @@
         }
       }
     },
+    "12 节中 %lld 节空闲" : {
+
+    },
     "50米跑" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -245,7 +296,6 @@
       }
     },
     "800/1000米跑" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -380,7 +430,6 @@
       }
     },
     "GPA" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -966,7 +1015,6 @@
       }
     },
     "下一步" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1689,7 +1737,6 @@
       }
     },
     "仰卧起坐" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3028,6 +3075,16 @@
         }
       }
     },
+    "加权平均分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weighted Avg"
+          }
+        }
+      }
+    },
     "加载中..." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3103,6 +3160,9 @@
           }
         }
       }
+    },
+    "加载校区列表…" : {
+
     },
     "加载校历…" : {
       "localizations" : {
@@ -3438,7 +3498,6 @@
       }
     },
     "发送验证码" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3609,7 +3668,6 @@
       }
     },
     "可借用" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4014,6 +4072,9 @@
         }
       }
     },
+    "回到今天" : {
+
+    },
     "团委" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4346,7 +4407,6 @@
       }
     },
     "坐位体前屈" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4422,6 +4482,17 @@
         }
       }
     },
+    "墨灰" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slate Gray"
+          }
+        }
+      }
+    },
     "处理进度" : {
       "localizations" : {
         "en" : {
@@ -4433,7 +4504,6 @@
       }
     },
     "备注" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5640,6 +5710,20 @@
         }
       }
     },
+    "属性" : {
+
+    },
+    "川大蓝" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SCU Blue"
+          }
+        }
+      }
+    },
     "工单信息" : {
       "localizations" : {
         "en" : {
@@ -5722,7 +5806,6 @@
       }
     },
     "已修学分" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5834,7 +5917,6 @@
       }
     },
     "已完成模块" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6054,7 +6136,6 @@
       }
     },
     "已获学分" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6293,6 +6374,9 @@
           }
         }
       }
+    },
+    "座位数" : {
+
     },
     "开发团队" : {
       "extractionState" : "stale",
@@ -6602,7 +6686,6 @@
       }
     },
     "引体向上" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6792,7 +6875,6 @@
       }
     },
     "当前没有空闲教室" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6887,7 +6969,6 @@
       }
     },
     "必修 GPA" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8575,6 +8656,9 @@
         }
       }
     },
+    "教学周" : {
+
+    },
     "教学方式" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8610,7 +8694,6 @@
       }
     },
     "教室查询" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9396,6 +9479,12 @@
         }
       }
     },
+    "暂无教学楼" : {
+
+    },
+    "暂无教室数据" : {
+
+    },
     "暂无数据" : {
       "localizations" : {
         "en" : {
@@ -10011,7 +10100,6 @@
       }
     },
     "未通过" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10114,6 +10202,17 @@
         }
       }
     },
+    "朱红" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vermilion"
+          }
+        }
+      }
+    },
     "材质" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10127,6 +10226,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "材质"
+          }
+        }
+      }
+    },
+    "松绿" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pine Green"
           }
         }
       }
@@ -10446,6 +10556,9 @@
         }
       }
     },
+    "查询失败" : {
+
+    },
     "查询年份" : {
       "localizations" : {
         "en" : {
@@ -10461,6 +10574,9 @@
           }
         }
       }
+    },
+    "查询教室占用…" : {
+
     },
     "查询教室空闲、借用和上课信息" : {
       "extractionState" : "stale",
@@ -10478,6 +10594,9 @@
           }
         }
       }
+    },
+    "查询日期" : {
+
     },
     "查询日期: {date}" : {
       "extractionState" : "stale",
@@ -11639,6 +11758,20 @@
         }
       }
     },
+    "现在" : {
+
+    },
+    "珊瑚" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coral"
+          }
+        }
+      }
+    },
     "班级" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11669,6 +11802,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "班级课表"
+          }
+        }
+      }
+    },
+    "琥珀" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amber"
           }
         }
       }
@@ -12005,6 +12149,9 @@
         }
       }
     },
+    "登录已过期，请重新登录后查询" : {
+
+    },
     "登录成功" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12147,6 +12294,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "知道了"
+          }
+        }
+      }
+    },
+    "短信" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SMS"
           }
         }
       }
@@ -12631,7 +12788,6 @@
       }
     },
     "立定跳远" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12647,12 +12803,39 @@
         }
       }
     },
+    "竹青" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bamboo Teal"
+          }
+        }
+      }
+    },
     "第 %lld 周" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Week %lld"
+          }
+        }
+      }
+    },
+    "第 %lld 教学周" : {
+
+    },
+    "第 %lld 节" : {
+
+    },
+    "第 %lld-%lld 节" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periods %lld-%lld"
           }
         }
       }
@@ -12687,6 +12870,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 {week} 周"
+          }
+        }
+      }
+    },
+    "第%lld周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %lld"
           }
         }
       }
@@ -13268,6 +13461,17 @@
         }
       }
     },
+    "绛紫" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violet"
+          }
+        }
+      }
+    },
     "统一调整本设备上的所有不高山课表小组件。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13635,7 +13839,6 @@
       }
     },
     "肺活量" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14002,6 +14205,12 @@
         }
       }
     },
+    "节次状态" : {
+
+    },
+    "节次筛选" : {
+
+    },
     "节气" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14066,6 +14275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "获取授权码失败"
+          }
+        }
+      }
+    },
+    "获取验证码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Code"
           }
         }
       }
@@ -14602,6 +14821,9 @@
           }
         }
       }
+    },
+    "请先登录统一身份认证后查询教室" : {
+
     },
     "请先绑定第二课堂账号" : {
       "localizations" : {
@@ -15704,6 +15926,9 @@
         }
       }
     },
+    "起始节次" : {
+
+    },
     "趋势按日聚合（每日取最后一次查询结果），记录满 2 天后展示" : {
       "localizations" : {
         "en" : {
@@ -15815,7 +16040,6 @@
       }
     },
     "身高/体重" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16264,6 +16488,9 @@
         }
       }
     },
+    "选择教学楼" : {
+
+    },
     "选择日历" : {
       "localizations" : {
         "en" : {
@@ -16275,7 +16502,6 @@
       }
     },
     "选择日期" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16309,7 +16535,6 @@
       }
     },
     "选择校区" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16522,7 +16747,6 @@
       }
     },
     "通过门数" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16539,7 +16763,6 @@
       }
     },
     "邮箱" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16688,7 +16911,6 @@
       }
     },
     "重置密码" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17207,6 +17429,16 @@
         }
       }
     },
+    "验证身份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify Identity"
+          }
+        }
+      }
+    },
     "高级" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -17271,6 +17503,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认课表"
+          }
+        }
+      }
+    },
+    "（单）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Odd)"
+          }
+        }
+      }
+    },
+    "（双）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Even)"
           }
         }
       }

@@ -414,7 +414,7 @@ struct FitnessTestPage: View {
     }
 
     private func scoreItemRow(
-        label: String, item: FitnessApiService.FitnessScoreItem, unit: String?
+        label: LocalizedStringKey, item: FitnessApiService.FitnessScoreItem, unit: String?
     ) -> some View {
         let color = item.isFail ? Color.red : Color.green
         let display = item.rawScore == "-" ? "-" : (unit.map { "\(item.rawScore) \($0)" } ?? item.rawScore)
@@ -443,7 +443,7 @@ struct FitnessTestPage: View {
         return .secondary
     }
 
-    private func loadingRow(_ text: String) -> some View {
+    private func loadingRow(_ text: LocalizedStringKey) -> some View {
         Section {
             HStack(spacing: 10) {
                 Spacer()

@@ -65,19 +65,20 @@ struct CourseDetailSheet: View {
         }
     }
 
+    /// 组合文案逐段用 String(localized:) 取本地化值，避免拼接中文硬编码进 Text(String)
     private var weekText: String {
         let base = course.startWeek == course.endWeek
-            ? "第 \(course.startWeek) 周"
-            : "\(course.startWeek)-\(course.endWeek) 周"
+            ? String(localized: "第 \(course.startWeek) 周")
+            : String(localized: "\(course.startWeek)-\(course.endWeek) 周")
         switch course.weekType {
         case .every: return base
-        case .odd: return base + " · 单周"
-        case .even: return base + " · 双周"
+        case .odd: return base + String(localized: " · 单周")
+        case .even: return base + String(localized: " · 双周")
         }
     }
 
     private var sectionTimeText: String {
-        var text = "第 \(course.startSection)-\(course.endSection) 节"
+        var text = String(localized: "第 \(course.startSection)-\(course.endSection) 节")
         if course.startSection <= config.timeSlots.count,
            course.endSection <= config.timeSlots.count {
             let start = config.timeSlots[course.startSection - 1]

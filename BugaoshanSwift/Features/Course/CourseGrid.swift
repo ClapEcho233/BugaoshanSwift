@@ -367,12 +367,12 @@ struct CourseCardView: View {
 
     private var weekRangeText: String {
         let base = course.startWeek == course.endWeek
-            ? "第\(course.startWeek)周"
-            : "\(course.startWeek)-\(course.endWeek) 周"
+            ? String(localized: "第\(course.startWeek)周")
+            : String(localized: "\(course.startWeek)-\(course.endWeek) 周")
         switch course.weekType {
         case .every: return base
-        case .odd: return base + "（单）"
-        case .even: return base + "（双）"
+        case .odd: return base + String(localized: "（单）")
+        case .even: return base + String(localized: "（双）")
         }
     }
 }

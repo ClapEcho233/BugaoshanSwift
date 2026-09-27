@@ -152,7 +152,7 @@ struct GradesPage: View {
         .padding(.vertical, 4)
     }
 
-    private func statTile(_ title: String, _ value: String) -> some View {
+    private func statTile(_ title: LocalizedStringKey, _ value: String) -> some View {
         VStack(spacing: 4) {
             Text(value)
                 .font(.title3.weight(.bold).monospacedDigit())

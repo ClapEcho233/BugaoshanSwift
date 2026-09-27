@@ -30,7 +30,7 @@ struct SetThemeColorPage: View {
                     Button {
                         config.themeColorARGB = preset.argb
                     } label: {
-                        checkRow(preset.name, color: preset.argb.argbColor,
+                        checkRow(LocalizedStringKey(preset.name), color: preset.argb.argbColor,
                                  selected: config.themeColorARGB == preset.argb)
                     }
                 }
@@ -51,7 +51,7 @@ struct SetThemeColorPage: View {
         }
     }
 
-    private func checkRow(_ name: String, color: Color, selected: Bool) -> some View {
+    private func checkRow(_ name: LocalizedStringKey, color: Color, selected: Bool) -> some View {
         HStack {
             Circle().fill(color).frame(width: 22, height: 22)
             Text(name).foregroundStyle(.primary)
