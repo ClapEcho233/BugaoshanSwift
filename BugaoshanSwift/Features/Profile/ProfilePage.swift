@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// 校园功能聚合页（对应 campus_page.dart）：三节分组网格，
-/// 功能卡玻璃小卡片（GlassEffectContainer 分组）。
-/// 大标题由页面内容承担（根级导航栏隐藏，见 MainTabView 注释），
-/// 与课表页自绘头部模式一致，随内容滚动。
+/// 校园功能聚合页（对应 campus_page.dart）：三节分组图标网格。
+/// 大标题由页面内容承担（根级导航栏隐藏，见 MainTabView），随内容滚动；
+/// 标题、分组头与网格共用系统默认内容边距，功能项只保留图标与名称，不加卡片底。
 struct CampusPage: View {
 
     private var sections: [(title: String, items: [DockItem])] {
@@ -15,42 +14,39 @@ struct CampusPage: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
+            LazyVStack(alignment: .leading, spacing: 28) {
+                // 根级导航栏隐藏（见 MainTabView），大标题由内容承担，随内容滚动
                 Text("校园")
                     .font(.largeTitle.bold())
-                    .padding(.leading, 32)
-                    .padding(.trailing, 16)
-                    .padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
+                    // 与「我的」页（List 首个页眉）标题同一高度，切换 tab 时标题不跳动
+                    .padding(.top, 10)
                 ForEach(sections, id: \.title) { section in
-                    // 分组头与卡片网格共用 32pt 内容边距，同页同节奏；
-                    // 头与网格间距 12、网格行间距 16、组间距 24 的阶梯韵律
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 14) {
                         Text(LocalizedStringKey(section.title))
-                            .font(.headline)
-                            .padding(.leading, 32)
-                            .padding(.trailing, 16)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 12)], spacing: 16) {
+                            .font(.title3.weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 12)], spacing: 20) {
                             ForEach(section.items, id: \.id) { item in
                                 NavigationLink {
-                                    campusDestination(item.id)
+                                    Self.destination(for: item.id)
                                 } label: {
-                                    CampusItemCard(item: item)
+                                    CampusItemCell(item: item)
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(.horizontal, 32)
                     }
                 }
             }
-            .padding(.vertical)
+            .padding(.horizontal)
+            .padding(.bottom)
         }
-        .background(Color(.systemGroupedBackground))
     }
 
     /// 功能路由：已实现的走真页面，其余占位
     @ViewBuilder
-    private func campusDestination(_ id: String) -> some View {
+    static func destination(for id: String) -> some View {
         switch id {
         case "grades":
             GradesPage()
@@ -88,18 +84,19 @@ struct CampusPage: View {
     }
 }
 
-struct CampusItemCard: View {
+/// 网格功能项：彩色图标块 + 名称（与主屏 App 图标同语言，无卡片底）
+struct CampusItemCell: View {
     let item: DockItem
 
     private var accent: Color { item.accent.argbColor }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             Image(systemName: item.icon)
-                .font(.title3.weight(.medium))
+                .font(.title2.weight(.medium))
                 .foregroundStyle(accent)
-                .frame(width: 46, height: 46)
-                .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                .frame(width: 56, height: 56)
+                .background(accent.opacity(0.14), in: .rect(cornerRadius: 16))
             Text(LocalizedStringKey(item.label))
                 .font(.caption)
                 .foregroundStyle(.primary)
@@ -107,48 +104,34 @@ struct CampusItemCard: View {
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        // 可见卡片背景：卡片边缘即网格边缘（32pt），与大字/分组头
-        // 同一左缘节奏（与我的页卡片同语言）
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .contentShape(.rect)
     }
 }
 
-/// 我的页（对应 profile_page.dart）：登录状态卡 + 用户信息 + 菜单
+/// 我的页（对应 profile_page.dart）：账号信息 + 个人标签 + 菜单 + 退出登录
 struct ProfilePage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
 
     @State private var showLogin = false
+    @State private var confirmLogout = false
 
     private var isLoggedIn: Bool { authBus.scuState == .ready }
 
     var body: some View {
         List {
-            // 大标题作为原生 Section header：随内容滚动、天然对齐列表
-            // 内容边距（x=16），与 CampusPage 标题几何一致
             Section {
                 if isLoggedIn {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "person.crop.circle.fill")
-                                .font(.system(size: 44))
-                                .foregroundStyle(Color.accentColor)
-                            VStack(alignment: .leading, spacing: 2) {
-                                ((authBus.realname ?? authBus.username).map { Text(verbatim: $0) } ?? Text("已登录"))
-                                    .font(.headline)
-                                Text(authBus.username ?? "")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button {
-                                Task { await environment.logout() }
-                            } label: {
-                                Text("退出登录")
-                                    .font(.footnote)
-                            }
-                            .buttonStyle(.bordered)
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.crop.circle.fill")
+                            .font(.system(size: 44))
+                            .foregroundStyle(Color.accentColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            ((authBus.realname ?? authBus.username).map { Text(verbatim: $0) } ?? Text("已登录"))
+                                .font(.headline)
+                            Text(authBus.username ?? "")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
@@ -175,17 +158,24 @@ struct ProfilePage: View {
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .padding(.vertical, 4)
                 }
             } header: {
+                // 根级导航栏隐藏（见 MainTabView）：大标题作为首个分组的页眉，
+                // 随内容滚动；清零页眉水平内缩，左缘对齐分组卡片边缘
+                //（与校园页标题、系统大标题同一左缘）
                 Text("我的")
                     .font(.largeTitle.bold())
-                    .padding(.top, 10)
+                    .foregroundStyle(.primary)
+                    .textCase(nil)
                     .accessibilityAddTraits(.isHeader)
+                    .listRowInsets(.horizontal, 0)
             }
             .headerProminence(.increased)
 
@@ -201,10 +191,25 @@ struct ProfilePage: View {
                     Label("关于", systemImage: "info.circle")
                 }
             }
+
+            // 退出登录置于页底独立分组（与系统「设置 → Apple 账户」一致）
+            if isLoggedIn {
+                Section {
+                    Button("退出登录", role: .destructive) {
+                        confirmLogout = true
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
         }
         // 下拉刷新资料与标签（未登录时 fetchUserInfo 直接返回）
         .refreshable {
             await environment.fetchUserInfo()
+        }
+        .confirmationDialog("退出统一身份认证登录？", isPresented: $confirmLogout, titleVisibility: .visible) {
+            Button("退出登录", role: .destructive) {
+                Task { await environment.logout() }
+            }
         }
         .sheet(isPresented: $showLogin) {
             NavigationStack {

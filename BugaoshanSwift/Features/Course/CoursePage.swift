@@ -15,7 +15,8 @@ enum CourseSheet: Identifiable {
 }
 
 /// 课表主页面（对应 course_page.dart）：
-/// 顶栏（周导航/课表切换/导入导出/添加）+ 水平翻页周网格 + 假期页 + 空态。
+/// 页内顶栏（标题=周次，副标题=日期与状态；标题菜单切换课表/回到本周；
+/// 前导翻周、尾随导入导出/添加）+ 水平翻页周网格 + 假期页 + 空态。
 struct CoursePage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var config: AppConfig
@@ -43,9 +44,8 @@ struct CoursePage: View {
                 courseContent(scheduleConfig)
             } else if !provider.hasLoaded {
                 // 首次加载中：中性占位，避免「导入课表」空态闪现
-                Color(.systemGroupedBackground)
-                    .overlay(ProgressView())
-                    .ignoresSafeArea()
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 NoScheduleView(
                     onImport: { showImportSheet = true },
@@ -116,37 +116,13 @@ struct CoursePage: View {
     private func courseContent(_ scheduleConfig: ScheduleConfig) -> some View {
         let pageCount = showVacationPage ? scheduleConfig.totalWeeks + 1 : scheduleConfig.totalWeeks
         let headerWeek = min(pageIndex + 1, scheduleConfig.totalWeeks)
-        // 行高：自动（0）＝整表一屏适应（旧版行为）；显式（>0）直接生效，
-        // 超屏时网格区纵向滚动（顶栏/表头固定）。行高计算不走 GeometryReader：
-        // ScrollView 视口若依赖 geo.size 会形成布局循环，收敛在错误不动点
-        let sections = CGFloat(scheduleConfig.sectionsPerDay)
-        let autoRowHeight = (screenHeight - 240) / sections
-        let rowHeight = config.courseRowHeight > 0 ? config.courseRowHeight : autoRowHeight
-        let gridHeight = sections * rowHeight
-        let needsScroll = rowHeight > autoRowHeight
+        let isViewingVacation = showVacationPage && pageIndex >= scheduleConfig.totalWeeks
         let style = gridStyle
-        return VStack(spacing: 0) {
-            CourseTopBar(
-                config: scheduleConfig,
-                visibleWeek: headerWeek,
-                isViewingVacation: showVacationPage && pageIndex >= scheduleConfig.totalWeeks,
-                canGoPrevious: pageIndex > 0,
-                canGoNext: pageIndex < pageCount - 1,
-                schedules: provider.schedules,
-                currentScheduleId: provider.currentScheduleId,
-                onGoToday: { resetToToday() },
-                onMove: { delta in
-                    movePage(delta, total: pageCount)
-                },
-                onSwitchSchedule: { id in
-                    Task { await provider.switchSchedule(id: id) }
-                },
-                onManage: { showManagement = true },
-                onImport: { showImportSheet = true },
-                onExport: { exportSchedule() },
-                onAddCourse: {
-                    activeSheet = .edit(nil)
-                }
+        VStack(spacing: 0) {
+            headerBar(
+                title: isViewingVacation ? Text("放假中") : Text("第 \(headerWeek) 周"),
+                subtitle: subtitle(scheduleConfig, visibleWeek: headerWeek, isViewingVacation: isViewingVacation),
+                pageCount: pageCount
             )
             CourseGridHeader(
                 config: scheduleConfig,
@@ -155,33 +131,166 @@ struct CoursePage: View {
                 todayWeek: provider.currentWeek
             )
             Divider()
-            if needsScroll {
-                // 显式行高超屏：视口固定为自动态网格高（不依赖内容尺寸，无布局循环），
-                // 网格体纵向滚动、节次列随滚；顶栏/表头固定在外
-                ScrollView(.vertical) {
+            // 网格视口 = 顶栏与 tab bar 之间的剩余空间。GeometryReader 自身尺寸
+            // 只取决于父级提议、不依赖内容，行高由视口推导不会形成布局循环
+            GeometryReader { geo in
+                let sections = CGFloat(scheduleConfig.sectionsPerDay)
+                // 行高：自动（0）＝整表一屏适应；显式（>0）直接生效，超出视口时网格纵向滚动
+                let autoRowHeight = max(geo.size.height / sections, 1)
+                let rowHeight = config.courseRowHeight > 0 ? config.courseRowHeight : autoRowHeight
+                let gridHeight = sections * rowHeight
+                if rowHeight > autoRowHeight {
+                    ScrollView(.vertical) {
+                        gridBody(scheduleConfig, headerWeek: headerWeek, rowHeight: rowHeight,
+                                 gridHeight: gridHeight, style: style)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                } else {
                     gridBody(scheduleConfig, headerWeek: headerWeek, rowHeight: rowHeight,
                              gridHeight: gridHeight, style: style)
                 }
-                .frame(height: sections * autoRowHeight)
-                .scrollBounceBehavior(.basedOnSize)
-            } else {
-                gridBody(scheduleConfig, headerWeek: headerWeek, rowHeight: rowHeight,
-                         gridHeight: gridHeight, style: style)
             }
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // 课表背景图（set_course_style_page.dart）：铺在整页内容之下；
         // ignoresSafeArea 让背景延伸到状态栏/底部安全区，避免上下白条
         .background { ScheduleBackgroundLayer().ignoresSafeArea() }
     }
 
-    /// 真实屏幕逻辑高（UIScreen.main 自 iOS 26.3 起废弃且返回过时值，
-    /// 改从当前窗口场景取）
-    private var screenHeight: CGFloat {
-        (UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first?.screen.bounds.height) ?? UIScreen.main.bounds.height
+    // MARK: - 顶栏
+
+    /// 页内顶栏（根级导航栏隐藏，见 MainTabView）：布局对齐系统导航栏——
+    /// 前导翻周、居中标题菜单（回到本周/切换课表/管理）、尾随更多与添加；
+    /// 按钮用系统液态玻璃按钮样式
+    private func headerBar(title: Text, subtitle: String, pageCount: Int) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                movePage(-1, total: pageCount)
+            } label: {
+                headerIcon("上一周", systemImage: "chevron.left")
+            }
+            .disabled(pageIndex <= 0)
+            Button {
+                movePage(1, total: pageCount)
+            } label: {
+                headerIcon("下一周", systemImage: "chevron.right")
+            }
+            .disabled(pageIndex >= pageCount - 1)
+
+            Spacer(minLength: 0)
+            titleMenu(title: title, subtitle: subtitle)
+            Spacer(minLength: 0)
+
+            Menu {
+                Button {
+                    showImportSheet = true
+                } label: {
+                    Label("导入课表", systemImage: "square.and.arrow.down")
+                }
+                Button {
+                    exportSchedule()
+                } label: {
+                    Label("导出课表", systemImage: "square.and.arrow.up")
+                }
+                Divider()
+                Button {
+                    showManagement = true
+                } label: {
+                    Label("管理课表", systemImage: "list.bullet")
+                }
+            } label: {
+                headerIcon("更多", systemImage: "ellipsis")
+            }
+            Button {
+                activeSheet = .edit(nil)
+            } label: {
+                headerIcon("添加课程", systemImage: "plus")
+            }
+        }
+        .labelStyle(.iconOnly)
+        .font(.title3)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .scenePadding(.horizontal)
+        .padding(.bottom, 8)
+    }
+
+    /// 顶栏图标：统一字形框，使不同符号（… 较扁）的玻璃圆钮等大（约 44pt，同系统栏按钮）
+    private func headerIcon(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: systemImage)
+                .frame(width: 28, height: 28)
+        }
+    }
+
+    /// 标题菜单（对应系统 toolbarTitleMenu 交互）：周次标题 + 日期副标题
+    private func titleMenu(title: Text, subtitle: String) -> some View {
+        Menu {
+            Button {
+                resetToToday()
+            } label: {
+                Label("回到本周", systemImage: "calendar.badge.clock")
+            }
+            Picker(selection: scheduleSelection) {
+                ForEach(provider.schedules, id: \.id) { schedule in
+                    (schedule.semesterName.isEmpty ? Text("默认课表") : Text(verbatim: schedule.semesterName))
+                        .tag(schedule.id)
+                }
+            } label: {
+                Label("切换课表", systemImage: "arrow.left.arrow.right")
+            }
+            .pickerStyle(.menu)
+            Button {
+                showManagement = true
+            } label: {
+                Label("管理课表", systemImage: "list.bullet")
+            }
+        } label: {
+            VStack(spacing: 1) {
+                HStack(spacing: 4) {
+                    title
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Image(systemName: "chevron.down.circle.fill")
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.secondary)
+                        .imageScale(.small)
+                }
+                Text(verbatim: subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 标题菜单的课表选择绑定：选中即切换
+    private var scheduleSelection: Binding<String> {
+        Binding(
+            get: { provider.currentScheduleId },
+            set: { id in
+                guard id != provider.currentScheduleId else { return }
+                Task { await provider.switchSchedule(id: id) }
+            }
+        )
+    }
+
+    /// 导航副标题：今天日期 · 周次状态（未开学/放假中/本周/当前第 N 周）
+    private func subtitle(_ scheduleConfig: ScheduleConfig, visibleWeek: Int, isViewingVacation: Bool) -> String {
+        let today = Date().formatted(.dateTime.month().day().weekday(.abbreviated))
+        let status: String
+        if Date().startOfDay < scheduleConfig.semesterStartDate.startOfDay {
+            status = String(localized: "未开学")
+        } else if isViewingVacation {
+            status = String(localized: "放假中")
+        } else if visibleWeek == scheduleConfig.getCurrentWeek() {
+            status = String(localized: "本周")
+        } else {
+            status = String(localized: "当前第 \(scheduleConfig.getCurrentWeek()) 周")
+        }
+        return "\(today) · \(status)"
     }
 
     /// 网格体：节次列 + 横向翻周 TabView；行高由调用方定
@@ -277,137 +386,6 @@ struct CoursePage: View {
     }
 }
 
-// MARK: - 顶栏
-
-struct CourseTopBar: View {
-    let config: ScheduleConfig
-    let visibleWeek: Int
-    let isViewingVacation: Bool
-    let canGoPrevious: Bool
-    let canGoNext: Bool
-    let schedules: [ScheduleConfig]
-    let currentScheduleId: String
-
-    let onGoToday: () -> Void
-    let onMove: (Int) -> Void
-    let onSwitchSchedule: (String) -> Void
-    let onManage: () -> Void
-    let onImport: () -> Void
-    let onExport: () -> Void
-    let onAddCourse: () -> Void
-
-    private var actualWeek: Int { config.getCurrentWeek() }
-    private var notStarted: Bool {
-        Date().startOfDay < config.semesterStartDate.startOfDay
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onGoToday) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(todayLabel)
-                        .font(.subheadline.bold())
-                    HStack(spacing: 4) {
-                        Button {
-                            onMove(-1)
-                        } label: {
-                            Image(systemName: "chevron.left").font(.footnote)
-                        }
-                        .disabled(!canGoPrevious)
-                        Text(weekLabel)
-                            .font(.caption.weight(.medium))
-                            .frame(minWidth: 44)
-                        Button {
-                            onMove(1)
-                        } label: {
-                            Image(systemName: "chevron.right").font(.footnote)
-                        }
-                        .disabled(!canGoNext)
-                        weekBadge
-                    }
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-            // 课表切换 + 管理（原导航栏工具栏入口，单栈架构下迁入玻璃顶栏）
-            Menu {
-                ForEach(schedules, id: \.id) { schedule in
-                    Button {
-                        onSwitchSchedule(schedule.id)
-                    } label: {
-                        if schedule.id == currentScheduleId {
-                            Label {
-                                schedule.semesterName.isEmpty ? Text("默认课表") : Text(verbatim: schedule.semesterName)
-                            } icon: {
-                                Image(systemName: "checkmark")
-                            }
-                        } else {
-                            schedule.semesterName.isEmpty ? Text("默认课表") : Text(verbatim: schedule.semesterName)
-                        }
-                    }
-                }
-                Divider()
-                Button {
-                    onManage()
-                } label: {
-                    Label("管理课表", systemImage: "list.bullet")
-                }
-            } label: {
-                Image(systemName: "arrow.left.arrow.right")
-            }
-            .disabled(schedules.isEmpty)
-
-            Button(action: onImport) {
-                Image(systemName: "square.and.arrow.down")
-            }
-            Button(action: onExport) {
-                Image(systemName: "square.and.arrow.up")
-            }
-            Button(action: onAddCourse) {
-                Image(systemName: "plus.circle")
-            }
-        }
-        .buttonStyle(.borderless)
-        .padding(.horizontal)
-        .padding(.vertical, 6)
-    }
-
-    private var todayLabel: String {
-        let comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        return "\(comps.year!)/\(comps.month!)/\(comps.day!)"
-    }
-
-    private var weekLabel: LocalizedStringKey {
-        if isViewingVacation { return "放假中" }
-        return "第 \(visibleWeek) 周"
-    }
-
-    @ViewBuilder
-    private var weekBadge: some View {
-        if notStarted {
-            badgeText("未开学", .gray)
-        } else if isViewingVacation {
-            badgeText("放假中", .teal)
-        } else if visibleWeek == actualWeek {
-            badgeText("本周", Color.accentColor)
-        } else {
-            badgeText("当前第 \(actualWeek) 周", .secondary)
-        }
-    }
-
-    private func badgeText(_ text: LocalizedStringKey, _ color: Color) -> some View {
-        Text(text)
-            .font(.system(size: 9, weight: .semibold))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(color.opacity(0.15), in: Capsule())
-            .foregroundStyle(color)
-    }
-}
-
 // MARK: - 空态
 
 struct NoScheduleView: View {
@@ -416,48 +394,16 @@ struct NoScheduleView: View {
     let onCreate: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(Color.accentColor.opacity(0.12))
-                    .frame(width: 96, height: 96)
-                Image(systemName: "calendar")
-                    .font(.system(size: 40))
-                    .foregroundStyle(Color.accentColor)
-            }
-            Text("暂无课表")
-                .font(.title3.weight(.semibold))
+        ContentUnavailableView {
+            Label("暂无课表", systemImage: "calendar")
+        } description: {
             Text("从教务系统导入，或从其他设备分享的文件导入")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            VStack(spacing: 10) {
-                Button {
-                    onImport()
-                } label: {
-                    Label("导入课表", systemImage: "square.and.arrow.down")
-                        .frame(maxWidth: .infinity)
-                }
+        } actions: {
+            Button("导入课表", action: onImport)
                 .buttonStyle(.borderedProminent)
-                Button {
-                    onManage()
-                } label: {
-                    Label("课表管理", systemImage: "list.bullet")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                Button {
-                    onCreate()
-                } label: {
-                    Label("新建课表", systemImage: "plus")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-            }
-            .padding(.horizontal, 32)
+            Button("新建课表", action: onCreate)
+            Button("课表管理", action: onManage)
         }
-        .frame(maxWidth: 360)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -467,18 +413,11 @@ struct VacationView: View {
     let config: ScheduleConfig
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "beach.umbrella.fill")
-                .font(.system(size: 56))
-                .foregroundStyle(.teal)
-            Text("放假中")
-                .font(.title.bold())
-            Text(vacationText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        ContentUnavailableView {
+            Label("放假中", systemImage: "beach.umbrella.fill")
+        } description: {
+            Text(verbatim: vacationText)
         }
-        .frame(maxWidth: 360)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var vacationText: String {
@@ -486,9 +425,9 @@ struct VacationView: View {
         let end = config.semesterEndDate.startOfDay
         if today > end {
             let days = today.days(since: end)
-            return "本学期已结束（\(days) 天前）"
+            return String(localized: "本学期已结束（\(days) 天前）")
         }
         let days = end.days(since: today)
-        return "距离放假还有 \(days) 天"
+        return String(localized: "距离放假还有 \(days) 天")
     }
 }

@@ -31,18 +31,26 @@ struct ScuResetPasswordPage: View {
     @State private var doneMessage: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            stepIndicator
-            Form {
-                switch step {
-                case 1: stepIdentity
-                case 2: stepVerifyCode
-                default: stepNewPassword
-                }
+        Form {
+            switch step {
+            case 1: stepIdentity
+            case 2: stepVerifyCode
+            default: stepNewPassword
             }
         }
         .navigationTitle("忘记密码")
+        // 步骤进度用导航副标题呈现（替代自绘步骤圆点）
+        .navigationSubtitle(stepSubtitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if isWorking {
+                    ProgressView()
+                } else {
+                    primaryButton
+                }
+            }
+        }
         .task {
             if captchaBase64.isEmpty {
                 await reloadCaptcha()
@@ -66,40 +74,42 @@ struct ScuResetPasswordPage: View {
         }
     }
 
-    private var stepIndicator: some View {
-        HStack(spacing: 0) {
-            stepDot(1, label: "验证身份")
-            stepLine(active: step > 1)
-            stepDot(2, label: "获取验证码")
-            stepLine(active: step > 2)
-            stepDot(3, label: "重置密码")
+    private var stepSubtitle: String {
+        switch step {
+        case 1: return String(localized: "第 1 步，共 3 步 · 验证身份")
+        case 2: return String(localized: "第 2 步，共 3 步 · 获取验证码")
+        default: return String(localized: "第 3 步，共 3 步 · 重置密码")
         }
-        .padding(.vertical, 14)
     }
 
-    private func stepDot(_ number: Int, label: LocalizedStringKey) -> some View {
-        VStack(spacing: 4) {
-            ZStack {
-                Circle()
-                    .fill(step >= number ? Color.accentColor : Color(.systemGray4))
-                    .frame(width: 26, height: 26)
-                Text("\(number)")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
+    /// 各步骤的主操作（导航栏确认位）
+    @ViewBuilder
+    private var primaryButton: some View {
+        switch step {
+        case 1:
+            Button("下一步") {
+                Task { await verifyUser() }
             }
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(step >= number ? .primary : .secondary)
+            .disabled(username.isEmpty || captchaText.isEmpty)
+        case 2:
+            Button {
+                Task {
+                    if codeSent {
+                        await verifyCode()
+                    } else {
+                        await sendCode()
+                    }
+                }
+            } label: {
+                codeSent ? Text("下一步") : Text("发送验证码")
+            }
+            .disabled(codeSent && smsCode.isEmpty)
+        default:
+            Button("重置") {
+                Task { await submitNewPassword() }
+            }
+            .disabled(newPassword.count < 8 || newPassword != confirmPassword)
         }
-        .frame(width: 76)
-    }
-
-    private func stepLine(active: Bool) -> some View {
-        Rectangle()
-            .fill(active ? Color.accentColor : Color(.systemGray4))
-            .frame(height: 2)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, -8)
     }
 
     // MARK: - 第 ① 步
@@ -117,16 +127,6 @@ struct ScuResetPasswordPage: View {
                     .textInputAutocapitalization(.characters)
                 captchaImage
             }
-        }
-        Section {
-            Button {
-                Task { await verifyUser() }
-            } label: {
-                rowButton("下一步", loading: isWorking)
-            }
-            .disabled(username.isEmpty || captchaText.isEmpty || isWorking)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
         }
     }
 
@@ -194,12 +194,27 @@ struct ScuResetPasswordPage: View {
     @ViewBuilder
     private var stepVerifyCode: some View {
         Section("接收方式") {
-            if let result = verifyResult, !result.phone.isEmpty {
-                channelRow("phone", label: "短信", detail: ForgotPasswordService.maskedPhone(result.phone))
+            Picker("接收方式", selection: Binding(
+                get: { channel },
+                set: { value in
+                    withAnimation(.snappy(duration: 0.2)) {
+                        channel = value
+                        codeSent = false
+                        smsCode = ""
+                    }
+                }
+            )) {
+                if let result = verifyResult, !result.phone.isEmpty {
+                    channelOption(label: "短信", detail: ForgotPasswordService.maskedPhone(result.phone))
+                        .tag("phone")
+                }
+                if let result = verifyResult, !result.email.isEmpty {
+                    channelOption(label: "邮箱", detail: ForgotPasswordService.maskedEmail(result.email))
+                        .tag("email")
+                }
             }
-            if let result = verifyResult, !result.email.isEmpty {
-                channelRow("email", label: "邮箱", detail: ForgotPasswordService.maskedEmail(result.email))
-            }
+            .pickerStyle(.inline)
+            .labelsHidden()
         }
         Section("验证码") {
             HStack {
@@ -214,43 +229,15 @@ struct ScuResetPasswordPage: View {
                 }
             }
         }
-        Section {
-            Button {
-                Task {
-                    if codeSent {
-                        await verifyCode()
-                    } else {
-                        await sendCode()
-                    }
-                }
-            } label: {
-                rowButton(codeSent ? "下一步" : "发送验证码", loading: isWorking)
-            }
-            .disabled(smsCode.isEmpty && codeSent || isWorking)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
     }
 
-    private func channelRow(_ value: String, label: LocalizedStringKey, detail: String) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.2)) {
-                channel = value
-                codeSent = false
-                smsCode = ""
-            }
-        } label: {
-            HStack {
-                Image(systemName: channel == value ? "circle.inset.filled" : "circle")
-                    .foregroundStyle(channel == value ? Color.accentColor : Color(.systemGray3))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).foregroundStyle(.primary)
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
+    private func channelOption(label: LocalizedStringKey, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+            Text(verbatim: detail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .buttonStyle(.plain)
     }
 
     private func sendCode() async {
@@ -293,16 +280,6 @@ struct ScuResetPasswordPage: View {
         } footer: {
             Text("重置成功后请使用新密码重新登录")
         }
-        Section {
-            Button {
-                Task { await submitNewPassword() }
-            } label: {
-                rowButton("重置密码", loading: isWorking)
-            }
-            .disabled(newPassword.count < 8 || newPassword != confirmPassword || isWorking)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
     }
 
     private func submitNewPassword() async {
@@ -317,21 +294,5 @@ struct ScuResetPasswordPage: View {
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "重置失败"
         }
-    }
-
-    private func rowButton(_ label: LocalizedStringKey, loading: Bool) -> some View {
-        HStack {
-            Spacer()
-            if loading {
-                ProgressView().controlSize(.small)
-            } else {
-                Text(label)
-                    .font(.subheadline.weight(.medium))
-            }
-            Spacer()
-        }
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
-        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
     }
 }

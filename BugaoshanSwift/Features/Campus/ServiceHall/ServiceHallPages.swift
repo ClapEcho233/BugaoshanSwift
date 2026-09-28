@@ -268,48 +268,39 @@ struct ServiceFormPage: View {
         }
     }
 
+    /// 原生 Form：申请人信息分组 + 每个字段一个分组（标题=字段名，必填带红色 *），
+    /// 提交在导航栏确认位
     private var formBody: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                if let controller = holder.controller {
-                    infoCard(controller)
-                    ForEach(controller.displayPlugins, id: \.key) { plugin in
-                        if plugin.type != .dataSource && controller.isFieldVisible(plugin) {
-                            fieldView(controller, plugin)
-                                .id("\(plugin.key)#\(resetCounter)")
-                        }
+        Form {
+            if let controller = holder.controller {
+                infoSection(controller)
+                ForEach(controller.displayPlugins, id: \.key) { plugin in
+                    if plugin.type != .dataSource && controller.isFieldVisible(plugin) {
+                        fieldView(controller, plugin)
+                            .id("\(plugin.key)#\(resetCounter)")
                     }
-                    Button {
-                        Task { await submit(controller) }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if submitting {
-                                ProgressView().controlSize(.small).tint(.white)
-                            } else {
-                                Image(systemName: "paperplane.fill")
-                                Text("提交申请")
-                            }
-                            Spacer()
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(submitting)
-                    .padding(.top, 4)
                 }
             }
-            .padding()
         }
-        .background(Color(.systemGroupedBackground))
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if submitting {
+                    ProgressView()
+                } else if let controller = holder.controller {
+                    Button("提交") {
+                        Task { await submit(controller) }
+                    }
+                }
+            }
+        }
     }
 
-    // MARK: 信息卡
+    // MARK: 申请人信息
 
     /// 服务端带出的 User 身份字段 + 单值 DataSource（如辅导员）。
-    /// setplugin 分发型不在信息卡展示（效果经目标字段呈现）。
+    /// setplugin 分发型不在信息区展示（效果经目标字段呈现）。
     @ViewBuilder
-    private func infoCard(_ controller: ServiceFormController) -> some View {
+    private func infoSection(_ controller: ServiceFormController) -> some View {
         let schema = controller.schema
         let infoPlugins = schema.plugins.filter { p in
             p.type == .user
@@ -320,7 +311,7 @@ struct ServiceFormPage: View {
         }
         let dsPlugins = schema.dataSourcePlugins.filter { $0.dataSource?.isSetPlugin != true }
         if !infoPlugins.isEmpty || !dsPlugins.isEmpty {
-            VStack(spacing: 0) {
+            Section("申请人信息") {
                 ForEach(infoPlugins, id: \.key) { p in
                     infoRow(
                         controller.labelOf(p),
@@ -336,8 +327,6 @@ struct ServiceFormPage: View {
                     )
                 }
             }
-            .padding(.vertical, 6)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -351,18 +340,13 @@ struct ServiceFormPage: View {
         return controller.labelOf(p)
     }
 
+    /// 标签/值均来自服务端表单 schema（数据，非界面文案）
     private func infoRow(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .leading)
-            Text(value.isEmpty ? "—" : value)
-                .font(.subheadline)
-            Spacer()
+        LabeledContent {
+            Text(verbatim: value.isEmpty ? "—" : value)
+        } label: {
+            Text(verbatim: label)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 4)
     }
 
     // MARK: 字段分发
@@ -588,51 +572,29 @@ extension ServiceFormSchema {
 
 // MARK: - 字段组件（service_field_widgets.swift 化）
 
-/// 字段类型图标（服务端不下发图标，按类型给默认 SF Symbol）
-func iconForServiceFieldType(_ type: ServiceFieldType) -> String {
-    switch type {
-    case .input: return "square.and.pencil"
-    case .multiInput: return "square.and.pencil"
-    case .radio: return "circle.inset.filled"
-    case .select, .selectV2: return "arrow.down.circle"
-    case .checkbox: return "checkmark.square"
-    case .calendar: return "calendar"
-    case .region: return "mappin.and.ellipse"
-    case .file: return "paperclip"
-    case .dataSource: return "person.wave.2"
-    case .user: return "person.text.rectangle"
-    default: return "slider.horizontal.3"
-    }
-}
-
-/// 字段卡片外壳：图标 + 标题 + 必填标记 + 内容
+/// 字段分组外壳：分组标题为字段名（服务端 schema 数据），必填加红色星号
 private struct ServiceFieldShell<Content: View>: View {
     let label: String
     let required: Bool
-    let icon: String
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.accentColor)
-                Text(label)
-                    .font(.subheadline.weight(.semibold))
+        Section {
+            content
+        } header: {
+            HStack(spacing: 2) {
+                Text(verbatim: label)
                 if required {
-                    Text("*").foregroundStyle(.red)
+                    Text(verbatim: "*")
+                        .foregroundStyle(.red)
+                        .accessibilityLabel(Text("必填"))
                 }
             }
-            content
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 }
 
-/// 单选字段
+/// 单选字段：系统内联选择列表（选中项打勾）
 struct ServiceRadioField: View {
     let label: String
     let required: Bool
@@ -641,28 +603,19 @@ struct ServiceRadioField: View {
     let onChanged: (String) -> Void
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
-            VStack(spacing: 0) {
+        ServiceFieldShell(label: label, required: required) {
+            Picker(selection: Binding<String?>(
+                get: { value },
+                set: { if let newValue = $0 { onChanged(newValue) } }
+            )) {
                 ForEach(plugin.options, id: \.value) { opt in
-                    Button {
-                        onChanged(opt.value)
-                    } label: {
-                        HStack {
-                            Image(systemName: value == opt.value ? "circle.inset.filled" : "circle")
-                                .foregroundStyle(value == opt.value ? Color.accentColor : Color(.systemGray3))
-                            Text(opt.label)
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                        }
-                        .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.plain)
-                    if opt.value != plugin.options.last?.value {
-                        Divider()
-                    }
+                    Text(verbatim: opt.label).tag(Optional(opt.value))
                 }
+            } label: {
+                Text(verbatim: label)
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
         }
     }
 }
@@ -680,23 +633,24 @@ struct ServiceSelectField: View {
     }
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
-            Picker(plugin.label, selection: Binding(
+        ServiceFieldShell(label: label, required: required) {
+            Picker(selection: Binding(
                 get: { selection },
                 set: { onChanged($0) }
             )) {
                 (plugin.hint.map { Text(verbatim: $0) } ?? Text("请选择")).tag("")
                 ForEach(plugin.options, id: \.value) { opt in
-                    Text(opt.label).tag(opt.value)
+                    Text(verbatim: opt.label).tag(opt.value)
                 }
+            } label: {
+                Text("选择")
             }
             .pickerStyle(.menu)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
 
-/// 多选字段
+/// 多选字段：可多次勾选的列表行（选中项打勾）
 struct ServiceCheckboxField: View {
     let label: String
     let required: Bool
@@ -705,33 +659,30 @@ struct ServiceCheckboxField: View {
     let onChanged: (Set<String>) -> Void
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
-            VStack(spacing: 0) {
-                ForEach(plugin.options, id: \.value) { opt in
-                    Button {
-                        var next = values
+        ServiceFieldShell(label: label, required: required) {
+            ForEach(plugin.options, id: \.value) { opt in
+                Button {
+                    var next = values
+                    if values.contains(opt.value) {
+                        next.remove(opt.value)
+                    } else {
+                        next.insert(opt.value)
+                    }
+                    onChanged(next)
+                } label: {
+                    HStack {
+                        Text(verbatim: opt.label)
+                            .foregroundStyle(Color.primary)
+                        Spacer()
                         if values.contains(opt.value) {
-                            next.remove(opt.value)
-                        } else {
-                            next.insert(opt.value)
+                            Image(systemName: "checkmark")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.tint)
                         }
-                        onChanged(next)
-                    } label: {
-                        HStack {
-                            Image(systemName: values.contains(opt.value) ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(values.contains(opt.value) ? Color.accentColor : Color(.systemGray3))
-                            Text(opt.label)
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                        }
-                        .padding(.vertical, 8)
                     }
-                    .buttonStyle(.plain)
-                    if opt.value != plugin.options.last?.value {
-                        Divider()
-                    }
+                    .contentShape(.rect)
                 }
+                .accessibilityAddTraits(values.contains(opt.value) ? .isSelected : [])
             }
         }
     }
@@ -746,20 +697,18 @@ struct ServiceCalendarField: View {
     let onChanged: (Date) -> Void
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
+        ServiceFieldShell(label: label, required: required) {
             DatePicker(
-                plugin.label,
                 selection: Binding(
                     get: { value ?? Date() },
                     set: { onChanged($0) }
                 ),
                 in: Date().addingTimeInterval(-2 * 365 * 86400)...Date().addingTimeInterval(2 * 365 * 86400),
                 displayedComponents: .date
-            )
+            ) {
+                Text("日期")
+            }
             .environment(\.locale, Locale(identifier: "zh_CN"))
-            .datePickerStyle(.compact)
-            .labelsHidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -773,18 +722,19 @@ struct ServiceInputField: View {
     let onChanged: (String) -> Void
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
-            TextField(plugin.hint ?? "", text: $initialText)
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-                .onChange(of: initialText) { _, newValue in
-                    onChanged(newValue)
-                }
+        ServiceFieldShell(label: label, required: required) {
+            TextField(text: $initialText) {
+                Text(verbatim: plugin.hint ?? label)
+            }
+            .autocorrectionDisabled()
+            .onChange(of: initialText) { _, newValue in
+                onChanged(newValue)
+            }
         }
     }
 }
 
-/// 多行文本（500 字）
+/// 多行文本（500 字）：纵向自增长 TextField
 struct ServiceMultiInputField: View {
     let label: String
     let required: Bool
@@ -793,24 +743,16 @@ struct ServiceMultiInputField: View {
     let onChanged: (String) -> Void
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
-            ZStack(alignment: .topLeading) {
-                if initialText.isEmpty {
-                    Text(plugin.hint ?? "")
-                        .foregroundStyle(.tertiary)
-                        .padding(.top, 8)
-                        .padding(.leading, 4)
-                        .allowsHitTesting(false)
+        ServiceFieldShell(label: label, required: required) {
+            TextField(text: $initialText, axis: .vertical) {
+                Text(verbatim: plugin.hint ?? label)
+            }
+            .lineLimit(3...8)
+            .onChange(of: initialText) { _, newValue in
+                if newValue.count > 500 {
+                    initialText = String(newValue.prefix(500))
                 }
-                TextEditor(text: $initialText)
-                    .frame(minHeight: 72)
-                    .scrollContentBackground(.hidden)
-                    .onChange(of: initialText) { _, newValue in
-                        if newValue.count > 500 {
-                            initialText = String(newValue.prefix(500))
-                        }
-                        onChanged(initialText)
-                    }
+                onChanged(initialText)
             }
         }
     }
@@ -842,41 +784,37 @@ struct ServiceRegionField: View {
     }
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
-            VStack(alignment: .leading, spacing: 8) {
-                if provinces.isEmpty {
+        ServiceFieldShell(label: label, required: required) {
+            if provinces.isEmpty {
+                HStack(spacing: 8) {
+                    ProgressView()
                     Text("地区数据加载中…")
-                        .font(.caption)
                         .foregroundStyle(.secondary)
-                } else {
-                    Picker("省份", selection: provinceBinding) {
-                        Text("选择省份").tag("")
-                        ForEach(provinces) { p in
-                            Text(p.label).tag(p.value)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    if !cityOptions.isEmpty {
-                        Picker("城市", selection: cityBinding) {
-                            Text("选择城市").tag("")
-                            ForEach(cityOptions) { c in
-                                Text(c.label).tag(c.value)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    if !areaOptions.isEmpty {
-                        Picker("区县", selection: areaBinding) {
-                            Text("选择区县").tag("")
-                            ForEach(areaOptions) { a in
-                                Text(a.label).tag(a.value)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    TextField("详细地址（街道、门牌号等）", text: detailBinding)
-                        .textFieldStyle(.roundedBorder)
                 }
+            } else {
+                Picker("省份", selection: provinceBinding) {
+                    Text("请选择").tag("")
+                    ForEach(provinces) { p in
+                        Text(verbatim: p.label).tag(p.value)
+                    }
+                }
+                if !cityOptions.isEmpty {
+                    Picker("城市", selection: cityBinding) {
+                        Text("请选择").tag("")
+                        ForEach(cityOptions) { c in
+                            Text(verbatim: c.label).tag(c.value)
+                        }
+                    }
+                }
+                if !areaOptions.isEmpty {
+                    Picker("区县", selection: areaBinding) {
+                        Text("请选择").tag("")
+                        ForEach(areaOptions) { a in
+                            Text(verbatim: a.label).tag(a.value)
+                        }
+                    }
+                }
+                TextField("详细地址（街道、门牌号等）", text: detailBinding)
             }
         }
     }
@@ -929,7 +867,7 @@ struct ServiceRegionField: View {
     }
 }
 
-/// 附件字段（PhotosPicker 选图，最多 maxCount 张）
+/// 附件字段（PhotosPicker 选图，最多 maxCount 张）：缩略图行（长按可删除）+ 添加按钮行
 struct ServiceFileField: View {
     let label: String
     let required: Bool
@@ -949,79 +887,75 @@ struct ServiceFileField: View {
     }
 
     var body: some View {
-        ServiceFieldShell(label: label, required: required, icon: iconForServiceFieldType(plugin.type)) {
-            VStack(alignment: .leading, spacing: 8) {
-                if localFiles.isEmpty {
-                    Text("可上传 1-\(plugin.maxCount) 张图片作为请假证明（非必填）")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
+        Section {
+            if !localFiles.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
                         ForEach(localFiles) { file in
                             thumb(file)
-                        }
-                        if localFiles.count < plugin.maxCount {
-                            PhotosPicker(selection: $pickerItem, matching: .images) {
-                                Image(systemName: "plus")
-                                    .frame(width: 72, height: 72)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(Color(.systemGray4), lineWidth: 1)
-                                    )
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                if localFiles.isEmpty {
-                    HStack {
-                        Spacer()
-                        PhotosPicker(selection: $pickerItem, matching: .images) {
-                            Label("添加图片", systemImage: "photo.badge.plus")
-                                .font(.footnote)
                         }
                     }
                 }
             }
-            .onChange(of: pickerItem) { _, newValue in
-                guard let newValue else { return }
-                Task {
-                    if let data = try? await newValue.loadTransferable(type: Data.self) {
-                        let fileName = newValue.itemIdentifier ?? "attachment.jpg"
-                        var next: [Any] = files
-                        next.append(ServiceLocalFile(
-                            fileName: fileName,
-                            data: data,
-                            mimeType: mimeType(for: fileName)
-                        ))
-                        onChanged(next)
-                    }
-                    pickerItem = nil
+            if localFiles.count < plugin.maxCount {
+                PhotosPicker(selection: $pickerItem, matching: .images) {
+                    Label("添加图片", systemImage: "photo.badge.plus")
                 }
+            }
+        } header: {
+            HStack(spacing: 2) {
+                Text(verbatim: label)
+                if required {
+                    Text(verbatim: "*")
+                        .foregroundStyle(.red)
+                        .accessibilityLabel(Text("必填"))
+                }
+            }
+        } footer: {
+            Text("可上传 1-\(plugin.maxCount) 张图片作为请假证明（非必填）")
+        }
+        .onChange(of: pickerItem) { _, newValue in
+            guard let newValue else { return }
+            Task {
+                if let data = try? await newValue.loadTransferable(type: Data.self) {
+                    let fileName = newValue.itemIdentifier ?? "attachment.jpg"
+                    var next: [Any] = files
+                    next.append(ServiceLocalFile(
+                        fileName: fileName,
+                        data: data,
+                        mimeType: mimeType(for: fileName)
+                    ))
+                    onChanged(next)
+                }
+                pickerItem = nil
             }
         }
     }
 
+    private func remove(_ file: ServiceLocalFile) {
+        let next = files.filter { !($0 is ServiceLocalFile && ($0 as? ServiceLocalFile)?.id == file.id) }
+        onChanged(next)
+    }
+
     private func thumb(_ file: ServiceLocalFile) -> some View {
-        ZStack(alignment: .topTrailing) {
+        Group {
             if let image = UIImage(data: file.data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            } else {
+                Image(systemName: "photo")
+                    .foregroundStyle(.secondary)
             }
-            Button {
-                let next = files.filter { !($0 is ServiceLocalFile && ($0 as? ServiceLocalFile)?.id == file.id) }
-                onChanged(next)
+        }
+        .frame(width: 72, height: 72)
+        .clipShape(.rect(cornerRadius: 8))
+        .contextMenu {
+            Button(role: .destructive) {
+                remove(file)
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(3)
-                    .background(Color.black.opacity(0.6), in: Circle())
+                Label("删除", systemImage: "trash")
             }
-            .offset(x: 5, y: -5)
         }
     }
 }

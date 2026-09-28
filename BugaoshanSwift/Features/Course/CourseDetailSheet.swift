@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 课程详情弹层（对应 course_detail_sheet.dart）
+/// 课程详情弹层（对应 course_detail_sheet.dart）：原生导航栏（关闭/编辑/删除）+ 信息列表。
+/// 课程名常很长，不放导航栏（会被截断），作为列表页眉完整换行显示
 struct CourseDetailSheet: View {
     let course: Course
     let config: ScheduleConfig
@@ -11,56 +12,49 @@ struct CourseDetailSheet: View {
     @State private var confirmDelete = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                Text(course.name)
-                    .font(.title3.bold())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
-                    confirmDelete = true
-                } label: {
-                    Image(systemName: "trash")
-                        .foregroundStyle(.red)
+        NavigationStack {
+            List {
+                Section {
+                    infoRow(icon: "calendar", tint: .teal, text: weekText)
+                    infoRow(icon: "clock", tint: .orange, text: sectionTimeText)
+                    if !course.teacher.isEmpty {
+                        infoRow(icon: "person", tint: .blue, text: course.teacher)
+                    }
+                    if !course.location.isEmpty {
+                        infoRow(icon: "mappin.and.ellipse", tint: .red, text: course.location)
+                    }
+                } header: {
+                    Text(verbatim: course.name)
+                        .font(.title2.bold())
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
+                        .listRowInsets(.horizontal, 0)
                 }
-                .buttonStyle(.borderless)
-                Button {
-                    onEdit(course)
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                }
-                .buttonStyle(.borderless)
-                Button {
-                    onClose()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.borderless)
+                .headerProminence(.increased)
             }
-            .padding()
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 0) {
-                infoRow(icon: "calendar", tint: .teal, text: weekText)
-                Divider().padding(.leading, 46)
-                infoRow(icon: "clock", tint: .orange, text: sectionTimeText)
-                if !course.teacher.isEmpty {
-                    Divider().padding(.leading, 46)
-                    infoRow(icon: "person", tint: .blue, text: course.teacher)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close, action: onClose)
                 }
-                if !course.location.isEmpty {
-                    Divider().padding(.leading, 46)
-                    infoRow(icon: "mappin.and.ellipse", tint: .red, text: course.location)
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button(role: .destructive) {
+                        confirmDelete = true
+                    } label: {
+                        Label("删除", systemImage: "trash")
+                    }
+                    Button {
+                        onEdit(course)
+                    } label: {
+                        Label("编辑", systemImage: "square.and.pencil")
+                    }
                 }
             }
-            .padding(.vertical, 4)
-            Spacer(minLength: 0)
-        }
-        .padding(.top, 8)
-        .confirmationDialog("删除这门课？", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("删除", role: .destructive) {
-                onDelete(course.id)
+            .confirmationDialog("删除这门课？", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("删除", role: .destructive) {
+                    onDelete(course.id)
+                }
             }
         }
     }
@@ -89,16 +83,11 @@ struct CourseDetailSheet: View {
     }
 
     private func infoRow(icon: String, tint: Color, text: String) -> some View {
-        HStack(alignment: .top, spacing: 16) {
+        Label {
+            Text(verbatim: text)
+        } icon: {
             Image(systemName: icon)
-                .font(.body)
                 .foregroundStyle(tint)
-                .frame(width: 24)
-            Text(text)
-                .font(.body)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal)
     }
 }

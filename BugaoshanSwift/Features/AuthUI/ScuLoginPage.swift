@@ -2,7 +2,8 @@ import SwiftUI
 import Combine
 
 /// 统一身份认证登录页（对应 lib/pages/auth/scu_login_page.dart）：
-/// 验证码行内展示 + 点击刷新 + OCR 自动识别预填、记住密码/自动登录。
+/// 验证码行内展示 + 点击刷新 + OCR 自动识别预填、记住密码/自动登录；
+/// 「登录」在导航栏确认位（键盘「前往」同效）。
 struct ScuLoginPage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
@@ -42,6 +43,10 @@ struct ScuLoginPage: View {
                     TextField("验证码（不区分大小写）", text: $model.captchaText)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit {
+                            Task { await submit() }
+                        }
                     Button {
                         Task { await model.ocrFill(environment: environment) }
                     } label: {
@@ -67,42 +72,11 @@ struct ScuLoginPage: View {
             }
 
             Section {
-                Button {
-                    Task {
-                        await model.login(environment: environment)
-                        if case .success = model.result {
-                            dismiss()
-                        }
-                    }
-                } label: {
-                    HStack {
-                        Spacer()
-                        if model.isLoading {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Text("登录")
-                        }
-                        Spacer()
-                    }
-                }
-                .disabled(!model.canSubmit || model.isLoading)
-                .buttonStyle(.borderedProminent)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-
                 NavigationLink {
                     ScuResetPasswordPage()
                 } label: {
-                    HStack {
-                        Spacer()
-                        Text("忘记密码？")
-                            .font(.footnote)
-                        Spacer()
-                    }
+                    Text("忘记密码？")
                 }
-                .buttonStyle(.bordered)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
             }
         }
         .navigationTitle("统一身份认证")
@@ -111,9 +85,27 @@ struct ScuLoginPage: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("取消") { dismiss() }
             }
+            ToolbarItem(placement: .confirmationAction) {
+                if model.isLoading {
+                    ProgressView()
+                } else {
+                    Button("登录") {
+                        Task { await submit() }
+                    }
+                    .disabled(!model.canSubmit)
+                }
+            }
         }
         .task {
             await model.bootstrap(environment: environment)
+        }
+    }
+
+    private func submit() async {
+        guard model.canSubmit, !model.isLoading else { return }
+        await model.login(environment: environment)
+        if case .success = model.result {
+            dismiss()
         }
     }
 

@@ -7,19 +7,24 @@ struct RepairPage: View {
     @State private var tab = 0
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("模式", selection: $tab) {
-                Text("提交报修").tag(0)
-                Text("我的工单").tag(1)
-            }
-            .pickerStyle(.segmented)
-            .padding()
-
+        // ZStack 而非 Group：Group 会把修饰符分发到各分支，切换 tab 时分段控件随分支
+        // 一起重建，胶囊滑动动画被截断；ZStack 让分段控件挂在稳定的容器上
+        ZStack {
             if tab == 0 {
                 RepairSubmitTab()
             } else {
                 RepairMyTicketsTab()
             }
+        }
+        // 分段控件放在导航栏下方的系统自定义栏，不放进导航栏
+        .safeAreaBar(edge: .top) {
+            Picker("模式", selection: $tab) {
+                Text("提交报修").tag(0)
+                Text("我的工单").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .scenePadding(.horizontal)
+            .padding(.bottom, 8)
         }
         .navigationTitle("宿舍报修")
         .navigationBarTitleDisplayMode(.inline)
@@ -61,7 +66,18 @@ struct RepairSubmitTab: View {
             bookTimeSection
             imageSection
             messageSection
-            submitSection
+        }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if isLoading && !addresses.isEmpty {
+                    ProgressView()
+                } else {
+                    Button("提交") {
+                        Task { await submit() }
+                    }
+                    .disabled(!canSubmit || isLoading)
+                }
+            }
         }
         .refreshable {
             await loadInitial()
@@ -88,7 +104,7 @@ struct RepairSubmitTab: View {
     private var addressSection: some View {
         Section("报修地址") {
             if addresses.isEmpty {
-                Text(addressPlaceholder)
+                addressPlaceholder
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
@@ -98,13 +114,19 @@ struct RepairSubmitTab: View {
                     }
                 }
             }
+            // 联系电话默认取所选地址登记的号码，与地址同组
+            LabeledContent("联系电话") {
+                TextField("联系电话", text: $phone)
+                    .keyboardType(.phonePad)
+                    .multilineTextAlignment(.trailing)
+            }
         }
     }
 
-    private var addressPlaceholder: String {
-        if isLoading { return "加载中…" }
-        if let errorMessage { return errorMessage }
-        return "暂无常用地址，请下拉刷新"
+    private var addressPlaceholder: Text {
+        if isLoading { return Text("加载中…") }
+        if let errorMessage { return Text(verbatim: errorMessage) }
+        return Text("暂无常用地址，请下拉刷新")
     }
 
     private var projectSection: some View {
@@ -127,10 +149,8 @@ struct RepairSubmitTab: View {
 
     private var descriptionSection: some View {
         Section("故障描述") {
-            TextField("联系电话", text: $phone)
-                .keyboardType(.phonePad)
-            TextEditor(text: $description)
-                .frame(minHeight: 90)
+            TextField("请描述故障详细情况，便于维修师傅携带工具", text: $description, axis: .vertical)
+                .lineLimit(4, reservesSpace: true)
         }
     }
 
@@ -178,28 +198,6 @@ struct RepairSubmitTab: View {
                 Label(successMessage, systemImage: "checkmark.circle")
                     .foregroundStyle(.green)
             }
-        }
-    }
-
-    private var submitSection: some View {
-        Section {
-            Button {
-                Task { await submit() }
-            } label: {
-                HStack {
-                    Spacer()
-                    if isLoading {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text("提交报修")
-                    }
-                    Spacer()
-                }
-            }
-            .disabled(!canSubmit || isLoading)
-            .buttonStyle(.borderedProminent)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
         }
     }
 
@@ -334,10 +332,6 @@ struct RepairMyTicketsTab: View {
                 }
             } else {
                 List {
-                    if tickets.isEmpty {
-                        ContentUnavailableView("暂无工单", systemImage: "wrench.and.screwdriver")
-                            .listRowBackground(Color.clear)
-                    }
                     ForEach(tickets) { ticket in
                         NavigationLink {
                             RepairDetailPage(ticketId: ticket.activeId)
@@ -371,6 +365,11 @@ struct RepairMyTicketsTab: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .overlay {
+                    if tickets.isEmpty {
+                        ContentUnavailableView("暂无工单", systemImage: "wrench.and.screwdriver")
+                    }
+                }
             }
         }
         .task {

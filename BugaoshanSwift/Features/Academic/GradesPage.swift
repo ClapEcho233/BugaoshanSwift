@@ -6,6 +6,7 @@ struct GradesPage: View {
 
     @State private var tab = 0
     @State private var isLoading = false
+    @State private var hasLoaded = false
     @State private var errorMessage: String?
     @State private var needsLogin = false
     @State private var passingGroups: [PassingScoreGroup] = []
@@ -22,44 +23,28 @@ struct GradesPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        // 两个视图共用同一个 List（按 tab 切换分组）：内容切换不替换滚动视图，
+        // 分段控件与导航栏不会被重建，切换动画完整播放
+        List {
+            // 刷新中保留旧数据（下拉刷新自带指示器）
+            if !needsLogin && errorMessage == nil {
+                if tab == 0 {
+                    passingSections
+                } else {
+                    schemeSections
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay { stateOverlay }
+        .safeAreaBar(edge: .top) {
             Picker("成绩类型", selection: $tab) {
                 Text("及格成绩").tag(0)
                 Text("方案成绩").tag(1)
             }
             .pickerStyle(.segmented)
-            .padding()
-
-            if isLoading {
-                Spacer()
-                ProgressView("加载中…")
-                Spacer()
-            } else if needsLogin {
-                Spacer()
-                ContentUnavailableView {
-                    Label("未登录", systemImage: "person.badge.key")
-                } description: {
-                    Text("请先登录统一身份认证后查看成绩")
-                }
-                Spacer()
-            } else if let errorMessage {
-                Spacer()
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("重试") {
-                        Task { await load() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                Spacer()
-            } else if tab == 0 {
-                passingList
-            } else {
-                schemeList
-            }
+            .scenePadding(.horizontal)
+            .padding(.bottom, 8)
         }
         .navigationTitle("成绩")
         .navigationBarTitleDisplayMode(.inline)
@@ -74,6 +59,39 @@ struct GradesPage: View {
         }
     }
 
+    /// 加载 / 未登录 / 失败 / 空态：覆盖在列表之上
+    @ViewBuilder
+    private var stateOverlay: some View {
+        if needsLogin {
+            ContentUnavailableView {
+                Label("未登录", systemImage: "person.badge.key")
+            } description: {
+                Text("请先登录统一身份认证后查看成绩")
+            }
+        } else if let errorMessage {
+            ContentUnavailableView {
+                Label("加载失败", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(errorMessage)
+            } actions: {
+                Button("重试") {
+                    Task { await load() }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        } else if !hasLoaded || (isLoading && passingGroups.isEmpty && summaries.isEmpty) {
+            ProgressView("加载中…")
+        } else if tab == 0 && filteredPassingGroups.isEmpty {
+            if searchText.isEmpty {
+                ContentUnavailableView("暂无成绩", systemImage: "chart.bar")
+            } else {
+                ContentUnavailableView.search(text: searchText)
+            }
+        } else if tab == 1 && defaultSummary == nil {
+            ContentUnavailableView("暂无方案成绩", systemImage: "chart.bar.xaxis")
+        }
+    }
+
     private var filteredPassingGroups: [PassingScoreGroup] {
         guard !searchText.isEmpty else { return passingGroups }
         return passingGroups.map { group in
@@ -84,85 +102,80 @@ struct GradesPage: View {
         .filter { !$0.items.isEmpty }
     }
 
-    private var passingList: some View {
-        List {
-            ForEach(filteredPassingGroups) { group in
-                Section(group.label) {
-                    ForEach(group.items) { item in
+    @ViewBuilder
+    private var passingSections: some View {
+        ForEach(filteredPassingGroups) { group in
+            Section(group.label) {
+                ForEach(group.items) { item in
+                    scoreRow(item)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var schemeSections: some View {
+        if let summary = defaultSummary {
+            Section {
+                statsGrid(summary)
+            }
+            if summaries.count > 1 {
+                Section("培养方案") {
+                    Picker("方案", selection: $selectedPlanIndex) {
+                        ForEach(summaries.indices, id: \.self) { index in
+                            (summaries[index].planName.isEmpty ? Text("方案 \(index + 1)") : Text(verbatim: summaries[index].planName))
+                                .tag(index)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
+                let selected = summaries[min(selectedPlanIndex, summaries.count - 1)]
+                Section("\(selected.planName) · \(selected.items.count) 门") {
+                    ForEach(selected.items) { item in
+                        scoreRow(item)
+                    }
+                }
+            } else {
+                Section("\(summary.planName)") {
+                    ForEach(summary.items) { item in
                         scoreRow(item)
                     }
                 }
             }
-            if filteredPassingGroups.isEmpty {
-                ContentUnavailableView("暂无成绩", systemImage: "chart.bar")
-                    .listRowBackground(Color.clear)
-            }
         }
-        .listStyle(.insetGrouped)
     }
 
-    private var schemeList: some View {
-        Group {
-            if let summary = defaultSummary {
-                List {
-                    Section {
-                        statsGrid(summary)
-                    }
-                    if summaries.count > 1 {
-                        Section("培养方案") {
-                            Picker("方案", selection: $selectedPlanIndex) {
-                                ForEach(summaries.indices, id: \.self) { index in
-                                    (summaries[index].planName.isEmpty ? Text("方案 \(index + 1)") : Text(verbatim: summaries[index].planName))
-                                        .tag(index)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                        }
-                        let selected = summaries[min(selectedPlanIndex, summaries.count - 1)]
-                        Section("\(selected.planName) · \(selected.items.count) 门") {
-                            ForEach(selected.items) { item in
-                                scoreRow(item)
-                            }
-                        }
-                    } else {
-                        Section("\(summary.planName)") {
-                            ForEach(summary.items) { item in
-                                scoreRow(item)
-                            }
-                        }
-                    }
-                }
-                .listStyle(.insetGrouped)
-            } else {
-                ContentUnavailableView("暂无方案成绩", systemImage: "chart.bar.xaxis")
-            }
-        }
-        .onChange(of: selectedPlanIndex) { _ in }
-    }
-
+    /// 统计：两行三列数字（与「我的」页个人标签行同一视觉语言）
     private func statsGrid(_ summary: SchemeScoreSummary) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            statTile("GPA", String(format: "%.2f", summary.gpa))
-            statTile("必修 GPA", String(format: "%.2f", summary.requiredGpa))
-            statTile("加权平均分", String(format: "%.1f", summary.weightedAvgScore))
-            statTile("已修学分", String(format: "%.1f", summary.earnedCredits))
-            statTile("通过门数", "\(summary.passedCount)")
-            statTile("未通过", "\(summary.failedCount)")
+        Grid(horizontalSpacing: 8, verticalSpacing: 16) {
+            GridRow {
+                statCell("GPA", String(format: "%.2f", summary.gpa))
+                statCell("必修 GPA", String(format: "%.2f", summary.requiredGpa))
+                statCell("加权平均分", String(format: "%.1f", summary.weightedAvgScore))
+            }
+            GridRow {
+                statCell("已修学分", String(format: "%.1f", summary.earnedCredits))
+                statCell("通过门数", "\(summary.passedCount)")
+                statCell("未通过", "\(summary.failedCount)", highlight: summary.failedCount > 0 ? .red : nil)
+            }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
     }
 
-    private func statTile(_ title: LocalizedStringKey, _ value: String) -> some View {
+    private func statCell(_ title: LocalizedStringKey, _ value: String, highlight: Color? = nil) -> some View {
         VStack(spacing: 4) {
-            Text(value)
-                .font(.title3.weight(.bold).monospacedDigit())
+            Text(verbatim: value)
+                .font(.title3.bold())
+                .monospacedDigit()
+                .foregroundStyle(highlight ?? Color.accentColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -208,7 +221,10 @@ struct GradesPage: View {
         needsLogin = false
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
         do {
             // 并行拉两组成绩
             async let passing = api.fetchScores(kind: .passing)

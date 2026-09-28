@@ -2,10 +2,11 @@ import SwiftUI
 
 /// 主界面：dock 驱动的 TabView（iOS 26+ 自动液态玻璃 tab bar）。
 /// 层级：NavigationStack 为父、TabView 为子——二级页 push 到外层栈，
-/// 与 TabView 平级，转场时从 tab bar 上方整体盖过去（无需隐藏修饰）；
-/// 若栈在 tab 内则页面永远处于 tab bar 之下。
-/// tab 根页面统一隐藏导航栏，标题由页面内容承担（见 body 内注释）；
-/// TabView 子视图的导航偏好不会传到外层共享导航栏。
+/// 与 TabView 平级，转场时连同 tab bar 整体盖过去、返回时随根页面露出
+/// （tab bar 与根页面同层）；若栈在 tab 内则 tab bar 会浮在所有二级页之上。
+/// tab 根页面统一隐藏导航栏，标题/操作由页面内容承担（见 body 内注释）；
+/// TabView 子视图的导航偏好不会传到外层共享导航栏，嵌套 NavigationStack
+/// 也会被外层栈压平，因此根页面无法使用系统导航栏。
 /// visibleDockIds 决定 tab 内容与顺序；少于 2 项时不显示 tab bar。
 struct MainTabView: View {
     @EnvironmentObject private var config: AppConfig
@@ -27,13 +28,10 @@ struct MainTabView: View {
                         .tag(id)
                 }
             }
-            // 根级所有 tab 统一隐藏导航栏：tab 根页面标题由页面内容承担
-            //（课表自绘头部，校园/我的内容内大标题），与课表页模式一致。
-            // 规避 NavigationStack>TabView 单栈架构下共享导航栏大标题的
-            // 滚动跟踪在非课表 tab 间切换不重绑的系统缺陷（第二个访问的
-            // tab 大标题钉死不收起；唯一能触发重扫的导航栏隐藏→重现转换
-            // 又必产生中间帧闪烁，无法两全）。push 二级页自带标题+返回键，
-            // 不受根级隐藏影响。
+            // 根级所有 tab 统一隐藏导航栏：标题由页面内容承担。
+            // 规避单栈架构下共享导航栏大标题的滚动跟踪在 tab 间切换不重绑的
+            // 系统缺陷，以及按 tab 切换导航栏显隐造成的中间帧闪烁。
+            // push 二级页自带系统导航栏（标题+返回键），不受根级隐藏影响。
             .toolbar(.hidden, for: .navigationBar)
         }
     }

@@ -18,12 +18,13 @@ struct CcylPage: View {
             if environment.authBus.scuState != .ready {
                 ContentUnavailableView("未登录", systemImage: "person.badge.key")
             } else if !ccylBound {
-                VStack(spacing: 16) {
-                    ContentUnavailableView("请先绑定第二课堂账号", systemImage: "link.badge.plus")
-                    Button {
+                ContentUnavailableView {
+                    Label("请先绑定第二课堂账号", systemImage: "link.badge.plus")
+                } description: {
+                    Text("绑定第二课堂账号后即可查看活动信息")
+                } actions: {
+                    Button("绑定第二课堂") {
                         showBind = true
-                    } label: {
-                        Label("绑定第二课堂", systemImage: "arrow.right.circle")
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -78,42 +79,31 @@ struct CcylBindPage: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                ContentUnavailableView("绑定第二课堂", systemImage: "link.badge.plus")
-                    .padding(.top, 60)
+            ContentUnavailableView {
+                Label("绑定第二课堂", systemImage: "link.badge.plus")
+            } description: {
                 Text("绑定第二课堂账号后即可查看活动信息")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text("点击按钮自动完成绑定")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                if let errorMessage {
+                    Text(verbatim: errorMessage)
+                        .foregroundStyle(.red)
+                }
+            } actions: {
                 Button {
                     Task { await doBind() }
                 } label: {
-                    HStack {
-                        if isLoading {
-                            ProgressView().controlSize(.small).tint(.white)
-                        } else {
-                            Image(systemName: "arrow.up.right.square")
-                            Text("打开统一认证授权页")
-                        }
+                    if isLoading {
+                        ProgressView()
+                    } else {
+                        Label("打开统一认证授权页", systemImage: "arrow.up.right.square")
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 8)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(isLoading)
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-                Spacer()
             }
             .navigationTitle("绑定第二课堂")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
                 }
             }
@@ -154,31 +144,30 @@ struct CcylActivitiesTab: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        ZStack(alignment: .top) {
-            list
-                // 搜索胶囊（10 顶距 + 约 40 高）+ 18pt 呼吸间距，与导航栏→搜索的 10pt 节奏协调
-                .contentMargins(.top, 68, for: .scrollContent)
-                .scrollEdgeEffectStyle(.hard, for: .top)
-            searchBar
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-        }
-        .autocorrectionDisabled()
-        .task {
-            // 首次进入默认展示全部活动（空关键字即全量首页，与兄弟 tab 一致）
-            if activities.isEmpty {
-                await load(loadMore: false)
+        list
+            // 系统自定义栏：自动让出安全区并延伸滚动边缘效果（不再手算内容边距）。
+            // 二课 TabView 嵌在二级页内，searchable 无处挂载，故页内放搜索框
+            .safeAreaBar(edge: .top) {
+                searchField
+                    .scenePadding(.horizontal)
+                    .padding(.bottom, 8)
             }
-        }
+            .task {
+                // 首次进入默认展示全部活动（空关键字即全量首页，与兄弟 tab 一致）
+                if activities.isEmpty {
+                    await load(loadMore: false)
+                }
+            }
     }
 
-    /// 液态玻璃胶囊悬浮搜索框（不用 interactive：会随滚动边缘联动吸附）
-    private var searchBar: some View {
+    /// 液态玻璃胶囊搜索框（样式对齐系统搜索栏）
+    private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
             TextField("搜索活动名称", text: $searchText)
                 .autocorrectionDisabled()
+                .submitLabel(.search)
                 .onSubmit {
                     Task { await load(loadMore: false) }
                 }
@@ -191,12 +180,12 @@ struct CcylActivitiesTab: View {
                         .foregroundStyle(.tertiary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text("清除"))
             }
         }
-        .font(.subheadline)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: Capsule())
+        .glassEffect(.regular, in: .capsule)
     }
 
     @ViewBuilder
@@ -228,6 +217,11 @@ struct CcylActivitiesTab: View {
             }
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.immediately)
+            .overlay {
+                if activities.isEmpty && !isLoading && !searchText.isEmpty {
+                    ContentUnavailableView.search(text: searchText)
+                }
+            }
             .refreshable {
                 await load(loadMore: false)
             }
@@ -433,30 +427,31 @@ struct CcylActivityCard: View {
             Text(activity.activityName.isEmpty ? activity.name : activity.activityName)
                 .font(.subheadline.weight(.medium))
                 .multilineTextAlignment(.leading)
-            // 行1：主办方 + 状态（图标列固定 14pt，与时间/地点行左边界对齐）
-            HStack(spacing: 6) {
-                cardIcon("building.2")
-                Text(activity.orgName)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(activity.statusText)
-                    .font(.caption2)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(
-                        (activity.doing ? Color.green : Color.gray).opacity(0.12),
-                        in: Capsule()
-                    )
-                    .foregroundStyle(activity.doing ? .green : .secondary)
+            // 行1：主办方 + 状态（图标列固定 14pt，与时间/地点行左边界对齐）。
+            // 系列内活动无主办方：状态挂到时间行；两者皆无时状态独占一行
+            if !activity.orgName.isEmpty || timeText.isEmpty {
+                HStack(spacing: 6) {
+                    if !activity.orgName.isEmpty {
+                        cardIcon("building.2")
+                        Text(activity.orgName)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    statusBadge
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
             // 时间行（对应 Flutter 卡片 startTime - endTime 行）
             if !timeText.isEmpty {
                 HStack(spacing: 6) {
                     cardIcon("clock")
                     Text(verbatim: timeText)
                         .lineLimit(1)
+                    if activity.orgName.isEmpty {
+                        Spacer(minLength: 8)
+                        statusBadge
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -492,6 +487,18 @@ struct CcylActivityCard: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var statusBadge: some View {
+        Text(activity.statusText)
+            .font(.caption2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(
+                (activity.doing ? Color.green : Color.gray).opacity(0.12),
+                in: Capsule()
+            )
+            .foregroundStyle(activity.doing ? .green : .secondary)
     }
 
     /// 信息行图标：统一尺寸与固定列宽（各行左边界对齐的关键）
@@ -671,31 +678,16 @@ struct CcylActivityLibDetailPage: View {
     private func content(_ detail: CcylService.LibDetail) -> some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(detail.activityLib.name)
-                        .font(.headline)
-                    infoRows(detail.activityLib)
-                    Button {
-                        Task { await toggleSubscription(detail) }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if actionLoading {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                detail.subscribed ? Text("取消预约") : Text("预约")
-                            }
-                            Spacer()
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(detail.subscribed ? .red : .accentColor)
-                    .disabled(actionLoading)
+                Text(verbatim: detail.activityLib.name)
+                    .font(.headline)
+                if let describe = detail.activityLib.describe, !describe.isEmpty {
+                    Text(verbatim: describe)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.vertical, 4)
+                infoRows(detail.activityLib)
             }
-            Section {
+            Section("系列活动") {
                 ForEach(detail.activities) { activity in
                     NavigationLink {
                         CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id, signManager: signManager)
@@ -706,40 +698,41 @@ struct CcylActivityLibDetailPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        // 主操作：底部通栏大按钮（系统自定义栏，随内容滚动边缘自动模糊）
+        .safeAreaBar(edge: .bottom) {
+            CcylPrimaryActionButton(
+                isLoading: actionLoading,
+                isDestructive: detail.subscribed
+            ) {
+                Task { await toggleSubscription(detail) }
+            } label: {
+                detail.subscribed ? Text("取消预约") : Text("预约")
+            }
+        }
     }
 
+    /// 系列信息：空值不显示该行
     @ViewBuilder
     private func infoRows(_ lib: CyclActivityLib) -> some View {
-        let rows: [(String, String)] = [
-            ("主办方", lib.orgName),
-            ("学时", String(format: "%.1f", lib.classHour)),
-            ("星级", lib.starName ?? lib.star),
-            ("性质", lib.qualityName ?? lib.quality.joined(separator: "、")),
-            ("积分类型", lib.scoreTypeNames ?? ""),
-            ("负责人", lib.liablePer.isEmpty ? "" : "\(lib.liablePer) \(lib.liablePerPhone)"),
-        ]
-        if let describe = lib.describe, !describe.isEmpty {
-            Text(describe)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        let quality = lib.qualityName ?? lib.quality.joined(separator: "、")
+        let star = lib.starName ?? lib.star
+        if !lib.orgName.isEmpty {
+            CcylInfoRow("主办方", icon: "building.2", value: lib.orgName)
         }
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(rows, id: \.0) { label, value in
-                if !value.isEmpty {
-                    HStack(alignment: .top) {
-                        Text(label)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 60, alignment: .leading)
-                        if label == "星级" {
-                            CcylStarRating(starName: value, rawStar: lib.star, font: .footnote)
-                        } else {
-                            Text(value)
-                                .font(.footnote)
-                        }
-                    }
-                }
+        CcylInfoRow("学时", icon: "hourglass", value: String(format: "%.1f", lib.classHour))
+        if !star.isEmpty {
+            CcylInfoRow("星级", icon: "star") {
+                CcylStarRating(starName: star, rawStar: lib.star, font: .footnote)
             }
+        }
+        if !quality.isEmpty {
+            CcylInfoRow("性质", icon: "tag", value: quality)
+        }
+        if let scoreTypes = lib.scoreTypeNames, !scoreTypes.isEmpty {
+            CcylInfoRow("积分类型", icon: "point.3.connected.trianglepath.dotted", value: scoreTypes)
+        }
+        if !lib.liablePer.isEmpty {
+            CcylInfoRow("负责人", icon: "person", value: "\(lib.liablePer) \(lib.liablePerPhone)")
         }
     }
 
@@ -829,92 +822,55 @@ struct CcylActivityDetailPage: View {
     }
 
     private func content(_ detail: CcylService.ActivityDetail) -> some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 12) {
-                    let activity = detail.activity
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(activity.activityName.isEmpty ? activity.name : activity.activityName)
-                            .font(.headline)
-                        sectionRows(activity, lib: detail.activityLib)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-                    signCard(activity)
+        let activity = detail.activity
+        return List {
+            Section {
+                Text(verbatim: activity.activityName.isEmpty ? activity.name : activity.activityName)
+                    .font(.headline)
+                if let describe = activity.describe ?? detail.activityLib?.describe, !describe.isEmpty {
+                    Text(verbatim: describe)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                .padding()
+                sectionRows(activity, lib: detail.activityLib)
             }
-            Button {
+            signSection(activity)
+            if !signTrace.isEmpty {
+                signTraceSection(signTrace)
+            }
+        }
+        .listStyle(.insetGrouped)
+        // 主操作：底部通栏大按钮（系统自定义栏，随内容滚动边缘自动模糊）
+        .safeAreaBar(edge: .bottom) {
+            CcylPrimaryActionButton(
+                isLoading: actionLoading,
+                isDestructive: signedUp
+            ) {
                 Task { await toggleSignUp() }
             } label: {
-                HStack {
-                    Spacer()
-                    if actionLoading {
-                        ProgressView().controlSize(.small).tint(.white)
-                    } else {
-                        signedUp ? Text("取消报名") : Text("报名")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    Spacer()
-                }
-                .padding(.vertical, 10)
+                signedUp ? Text("取消报名") : Text("报名")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(signedUp ? .red : .accentColor)
-            .disabled(actionLoading)
-            .padding()
         }
-        .background(Color(.systemGroupedBackground))
     }
 
     @ViewBuilder
     private func sectionRows(_ activity: CyclActivity, lib: CyclActivityLib?) -> some View {
         let libOrgName = lib?.orgName ?? ""
-        let rows: [(String, String, String)] = [
-            ("时间", "clock", CcylTimeDisplay.range(activity.startTime, activity.endTime, fallback: "—")),
-            ("报名时间", "calendar.badge.plus", CcylTimeDisplay.range(activity.enrollStartTime, activity.enrollEndTime, fallback: "—")),
-            ("地点", "mappin.and.ellipse", activity.activityAddress ?? "—"),
-            // 主办方/性质：详情接口 activity 字段常为空，回退 activityLib
-            // （对齐 Flutter detail 页 lib.orgName 优先、性质用 lib.qualityName）
-            ("主办方", "building.2", !libOrgName.isEmpty ? libOrgName : activity.orgName),
-            ("星级", "star.fill", activity.starName ?? lib?.starName ?? activity.star),
-            ("性质", "tag", lib?.qualityName ?? activity.qualityName ?? ""),
-            ("积分类型", "point.3.connected.trianglepath.dotted", lib?.scoreTypeNames ?? ""),
-            ("学时", "hourglass", String(format: "%.1f", activity.classHour)),
-            ("联系人", "phone", activity.mobile ?? ""),
-        ]
-        if let describe = activity.describe ?? lib?.describe, !describe.isEmpty {
-            Text(describe)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.vertical, 2)
+        CcylInfoRow("时间", icon: "clock", value: CcylTimeDisplay.range(activity.startTime, activity.endTime, fallback: "—"))
+        CcylInfoRow("报名时间", icon: "calendar.badge.plus", value: CcylTimeDisplay.range(activity.enrollStartTime, activity.enrollEndTime, fallback: "—"))
+        CcylInfoRow("地点", icon: "mappin.and.ellipse", value: activity.activityAddress ?? "")
+        // 主办方/性质：详情接口 activity 字段常为空，回退 activityLib
+        // （对齐 Flutter detail 页 lib.orgName 优先、性质用 lib.qualityName）
+        CcylInfoRow("主办方", icon: "building.2", value: !libOrgName.isEmpty ? libOrgName : activity.orgName)
+        let star = activity.starName ?? lib?.starName ?? activity.star
+        CcylInfoRow("星级", icon: "star") {
+            // 五颗空星从左到右填星；解析失败回退原文字
+            CcylStarRating(starName: star.isEmpty ? nil : star, rawStar: activity.star, font: .footnote)
         }
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(rows, id: \.0) { label, icon, value in
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: icon)
-                        .font(.caption)
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 18)
-                    Text(label)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 52, alignment: .leading)
-                    if label == "星级" {
-                        // 五颗空星从左到右填星；解析失败回退原文字
-                        CcylStarRating(
-                            starName: value.isEmpty ? nil : value,
-                            rawStar: activity.star,
-                            font: .footnote
-                        )
-                    } else {
-                        Text(value.isEmpty ? "—" : value)
-                            .font(.footnote)
-                    }
-                }
-            }
-        }
+        CcylInfoRow("性质", icon: "tag", value: lib?.qualityName ?? activity.qualityName ?? "")
+        CcylInfoRow("积分类型", icon: "point.3.connected.trianglepath.dotted", value: lib?.scoreTypeNames ?? "")
+        CcylInfoRow("学时", icon: "hourglass", value: String(format: "%.1f", activity.classHour))
+        CcylInfoRow("联系人", icon: "phone", value: activity.mobile ?? "")
     }
 
     private func scoreTypeSheet(_ scoreTypes: [CyclScoreType]) -> some View {
@@ -961,25 +917,21 @@ struct CcylActivityDetailPage: View {
     }
 
     @ViewBuilder
-    private func signCard(_ activity: CyclActivity) -> some View {
+    private func signSection(_ activity: CyclActivity) -> some View {
         let record = signManager.records[activityId]
-        let showCard = activity.isSignIn == "1" || activity.isSignOut == "1" || record != nil
-        if showCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Label("签到 / 签退", systemImage: "checkmark.seal")
-                        .font(.subheadline.weight(.medium))
-                    Spacer()
+        let showSection = activity.isSignIn == "1" || activity.isSignOut == "1" || record != nil
+        if showSection {
+            Section {
+                LabeledContent("状态") {
                     Text(verbatim: signStatusText(record))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
                 if signCoords == nil {
                     Label("活动未设置地点坐标，无法发起签到/签退", systemImage: "exclamationmark.triangle")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.orange)
-                } else {
-                    HStack(spacing: 10) {
+                } else if activity.isSignIn == "1" || activity.isSignOut == "1" {
+                    // 签到 / 签退并排一行（各自独立点击）
+                    HStack(spacing: 12) {
                         if activity.isSignIn == "1" {
                             manualSignButton(.signIn, record: record)
                         }
@@ -987,19 +939,16 @@ struct CcylActivityDetailPage: View {
                             manualSignButton(.signOut, record: record)
                         }
                     }
-                    if !signedUp {
-                        Label("当前账号未报名此活动，服务端将拒绝签到", systemImage: "info.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.vertical, 4)
                 }
-                if !signTrace.isEmpty {
-                    signTraceView(signTrace)
+            } header: {
+                Text("签到 / 签退")
+            } footer: {
+                if signCoords != nil && !signedUp {
+                    Text("当前账号未报名此活动，服务端将拒绝签到")
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -1021,19 +970,20 @@ struct CcylActivityDetailPage: View {
         } label: {
             HStack(spacing: 6) {
                 if isRunning {
-                    ProgressView().controlSize(.small).tint(.white)
-                } else if done {
-                    Image(systemName: "checkmark.circle.fill")
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(.white)
                 } else {
-                    Image(systemName: "location.fill")
+                    Image(systemName: done ? "checkmark.circle.fill" : "location.fill")
                 }
                 Text(verbatim: manualSignTitle(kind: kind, done: done))
-                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .font(.subheadline.weight(.medium))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .padding(.vertical, 4)
         }
-        .buttonStyle(.borderedProminent)
         .tint(kind == .signIn ? .green : .orange)
         .disabled(signRunning != nil)
     }
@@ -1097,38 +1047,28 @@ struct CcylActivityDetailPage: View {
         signTrace.append(CcylSignTraceLine(style: style, title: title, detail: detail))
     }
 
-    private func signTraceView(_ lines: [CcylSignTraceLine]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("签到全流程", systemImage: "terminal")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("\(lines.count) 步")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
+    private func signTraceSection(_ lines: [CcylSignTraceLine]) -> some View {
+        Section {
             ForEach(lines) { line in
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: line.style.icon)
-                        .font(.caption2)
-                        .foregroundStyle(line.style.color)
-                        .frame(width: 14)
+                Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: line.title)
-                            .font(.caption.weight(.medium))
+                            .font(.subheadline.weight(.medium))
                         if let detail = line.detail {
                             Text(verbatim: detail)
-                                .font(.caption2)
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .textSelection(.enabled)
                         }
                     }
+                } icon: {
+                    Image(systemName: line.style.icon)
+                        .foregroundStyle(line.style.color)
                 }
             }
+        } header: {
+            Text("签到全流程（\(lines.count) 步）")
         }
-        .padding(10)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - 报名流程
@@ -1249,46 +1189,48 @@ struct CcylCreditListPage: View {
     }
 
     private var list: some View {
-        List {
+        // 原生多选：选择模式下进入编辑态，系统在行首绘制勾选圈
+        List(selection: $selectedIds) {
             if !statsByType.isEmpty {
                 Section("学时统计") {
                     ForEach(statsByType, id: \.0) { name, hours in
-                        HStack {
-                            Text(name)
-                            Spacer()
+                        LabeledContent {
                             Text("\(hours, specifier: "%.1f") 学时")
-                                .foregroundStyle(.secondary)
+                        } label: {
+                            Text(verbatim: name)
                         }
-                        .font(.subheadline)
                     }
                 }
             }
-            Section {
-                if !credits.isEmpty {
+            if !credits.isEmpty {
+                Section {
                     Button(selecting ? "取消选择" : "选择") {
-                        selecting.toggle()
-                        if !selecting { selectedIds.removeAll() }
-                    }
-                }
-                if selecting, !credits.isEmpty {
-                    Button(credits.count == selectedIds.count ? "取消全选" : "全选") {
-                        if credits.count == selectedIds.count {
-                            selectedIds.removeAll()
-                        } else {
-                            selectedIds = Set(credits.map(\.id))
+                        withAnimation {
+                            selecting.toggle()
+                            if !selecting { selectedIds.removeAll() }
                         }
                     }
-                    Button {
-                        showEmailDialog = true
-                    } label: {
-                        Label("导出到邮箱", systemImage: "envelope")
+                    if selecting {
+                        Button(credits.count == selectedIds.count ? "取消全选" : "全选") {
+                            if credits.count == selectedIds.count {
+                                selectedIds.removeAll()
+                            } else {
+                                selectedIds = Set(credits.map(\.id))
+                            }
+                        }
+                        Button {
+                            showEmailDialog = true
+                        } label: {
+                            Label("导出到邮箱", systemImage: "envelope")
+                        }
+                        .disabled(selectedIds.isEmpty || exporting)
                     }
-                    .disabled(selectedIds.isEmpty || exporting)
                 }
             }
             Section {
                 ForEach(credits) { credit in
                     creditRow(credit)
+                        .tag(credit.id)
                 }
                 if hasMore {
                     Button("加载更多") {
@@ -1300,46 +1242,27 @@ struct CcylCreditListPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .environment(\.editMode, .constant(selecting ? .active : .inactive))
         .refreshable { await load(loadMore: false) }
     }
 
     private func creditRow(_ credit: CyclCredit) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            if selecting {
-                Image(systemName: selectedIds.contains(credit.id) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selectedIds.contains(credit.id) ? Color.accentColor : Color(.systemGray3))
-                    .onTapGesture { toggleSelection(credit.id) }
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: credit.activityName)
+                .font(.subheadline.weight(.medium))
+                .multilineTextAlignment(.leading)
+            HStack(spacing: 8) {
+                Text(verbatim: credit.scoreTypeName)
+                Text("\(credit.classHour, specifier: "%.1f") 学时")
+                Text(verbatim: credit.creditStatusName)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(credit.activityName)
-                    .font(.subheadline.weight(.medium))
-                    .multilineTextAlignment(.leading)
-                HStack(spacing: 8) {
-                    Text(credit.scoreTypeName)
-                    Text("\(credit.classHour, specifier: "%.1f") 学时")
-                    Text(credit.creditStatusName)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                Text(credit.createTime)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-            Spacer()
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            Text(verbatim: credit.createTime)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
         }
         .padding(.vertical, 2)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if selecting { toggleSelection(credit.id) }
-        }
-    }
-
-    private func toggleSelection(_ id: String) {
-        if selectedIds.contains(id) {
-            selectedIds.remove(id)
-        } else {
-            selectedIds.insert(id)
-        }
     }
 
     private var emailSheet: some View {
@@ -1353,27 +1276,21 @@ struct CcylCreditListPage: View {
                 } header: {
                     Text("QQ邮箱")
                 }
-                Section {
-                    Button {
-                        let email = emailText.trimmingCharacters(in: .whitespaces)
-                        guard !email.isEmpty else { return }
-                        showEmailDialog = false
-                        Task { await exportTo(email) }
-                    } label: {
-                        if exporting {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Text("确定")
-                        }
-                    }
-                    .disabled(exporting || emailText.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
             }
             .navigationTitle("导出到邮箱")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { showEmailDialog = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("导出") {
+                        let email = emailText.trimmingCharacters(in: .whitespaces)
+                        guard !email.isEmpty else { return }
+                        showEmailDialog = false
+                        Task { await exportTo(email) }
+                    }
+                    .disabled(exporting || emailText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -1412,5 +1329,75 @@ struct CcylCreditListPage: View {
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
+    }
+}
+
+// MARK: - 详情页共用组件
+
+/// 信息行：图标 + 标签固定在左，值占据剩余宽度右对齐；值过长时在右侧列内
+/// 换行（不整体折到标签下方）
+struct CcylInfoRow<Value: View>: View {
+    let title: LocalizedStringKey
+    let icon: String
+    @ViewBuilder let value: Value
+
+    init(_ title: LocalizedStringKey, icon: String, @ViewBuilder value: () -> Value) {
+        self.title = title
+        self.icon = icon
+        self.value = value()
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            // 不用 Label：List 行内的 Label 样式在 HStack 中会吞掉标题文字
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: icon)
+                    .foregroundStyle(.tint)
+                    .frame(width: 24)
+                Text(title)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            }
+            .fixedSize()
+            value
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+}
+
+extension CcylInfoRow where Value == Text {
+    /// 文本值为服务端数据（verbatim），空值显示「—」
+    init(_ title: LocalizedStringKey, icon: String, value: String) {
+        self.init(title, icon: icon) {
+            Text(verbatim: value.isEmpty ? "—" : value)
+        }
+    }
+}
+
+/// 详情页底部主操作按钮：通栏、系统液态玻璃强调样式；进行中显示转圈
+struct CcylPrimaryActionButton<Label: View>: View {
+    let isLoading: Bool
+    let isDestructive: Bool
+    let action: () -> Void
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                label.opacity(isLoading ? 0 : 1)
+                if isLoading {
+                    ProgressView()
+                }
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(isDestructive ? .red : Color.accentColor)
+        .disabled(isLoading)
+        .scenePadding(.horizontal)
+        .padding(.bottom, 8)
     }
 }

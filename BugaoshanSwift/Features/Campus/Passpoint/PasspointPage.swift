@@ -31,30 +31,7 @@ struct PasspointPage: View {
         }
         .navigationTitle("无感认证")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Task { await load(force: true) }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .disabled(isLoading)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if hasLoaded && devices.isEmpty && loadErrorMessage == nil && !isLoading {
-                Button {
-                    showAddSheet = true
-                } label: {
-                    Label("添加无感设备", systemImage: "plus")
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                }
-                .buttonStyle(.borderedProminent)
-                .padding(.bottom, 20)
-            }
-        }
+        // 添加入口在「我的设备」分组末行，刷新走下拉刷新
         .sheet(isPresented: $showAddSheet) {
             PasspointAddSheet(api: api) {
                 Task { await load(force: true) }
@@ -115,10 +92,13 @@ struct PasspointPage: View {
                         LabeledContent("用户组", value: userInfo.userGroupName)
                     }
                     LabeledContent("账户状态") {
-                        Label(userInfo.isOnline ? "在线" : "离线",
-                              systemImage: userInfo.isOnline ? "circle.fill" : "circle")
-                            .font(.subheadline)
-                            .foregroundStyle(userInfo.isOnline ? Color.green : .secondary)
+                        // 不用 Label：列表行内 Label 图标按行图标尺寸放大，圆点过大
+                        HStack(spacing: 6) {
+                            Circle()
+                                .frame(width: 8, height: 8)
+                            userInfo.isOnline ? Text("在线") : Text("离线")
+                        }
+                        .foregroundStyle(userInfo.isOnline ? Color.green : .secondary)
                     }
                 }
             }
@@ -126,12 +106,8 @@ struct PasspointPage: View {
             Section("我的设备") {
                 if devices.isEmpty {
                     if isLoading && !hasLoaded {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
-                        .padding(.vertical, 8)
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
                     } else {
                         Text("暂无数据")
                             .foregroundStyle(.secondary)
@@ -379,29 +355,22 @@ private struct PasspointAddSheet: View {
                             .foregroundStyle(.red)
                     }
                 }
-
-                Section {
-                    Button {
-                        Task { await submit() }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if submitting {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Text("确定")
-                            }
-                            Spacer()
-                        }
-                    }
-                    .disabled(!canSubmit)
-                }
             }
             .navigationTitle("添加无感设备")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if submitting {
+                        ProgressView()
+                    } else {
+                        Button("添加") {
+                            Task { await submit() }
+                        }
+                        .disabled(!canSubmit)
+                    }
                 }
             }
         }

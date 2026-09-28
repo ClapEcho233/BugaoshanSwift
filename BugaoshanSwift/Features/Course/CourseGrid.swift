@@ -32,7 +32,8 @@ struct CourseGridHeader: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: 35)
+            // 节次列占位：高度 0，避免 Color.clear 纵向弹性把表头撑高
+            Color.clear.frame(width: 35, height: 0)
             ForEach(0..<dayCount, id: \.self) { index in
                 let day = dayOfWeek(for: index)
                 let date = config.dateForCourseDay(week: week, dayOfWeek: day)

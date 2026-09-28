@@ -6,6 +6,7 @@ struct ExamPlanPage: View {
 
     @State private var exams: [ExamInfo] = []
     @State private var isLoading = false
+    @State private var hasLoaded = false
     @State private var needsLogin = false
     @State private var errorMessage: String?
     @State private var showExportSheet = false
@@ -15,59 +16,58 @@ struct ExamPlanPage: View {
     }
 
     var body: some View {
-        Group {
-            if isLoading && exams.isEmpty {
-                ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if needsLogin {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
-            } else if let errorMessage, exams.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("重试") {
-                        Task { await load() }
+        // 单一稳定列表 + 状态覆盖层：加载前后不替换视图，导航栏按钮不被重建
+        examList
+            .overlay {
+                if needsLogin {
+                    ContentUnavailableView("未登录", systemImage: "person.badge.key")
+                } else if let errorMessage, exams.isEmpty {
+                    ContentUnavailableView {
+                        Label("加载失败", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(errorMessage)
+                    } actions: {
+                        Button("重试") {
+                            Task { await load() }
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(.borderedProminent)
+                } else if exams.isEmpty && (isLoading || !hasLoaded) {
+                    ProgressView("加载中…")
+                } else if exams.isEmpty {
+                    ContentUnavailableView(
+                        "暂无考试安排",
+                        systemImage: "doc.text.magnifyingglass",
+                        description: Text("考试周临近时会在这里显示"))
                 }
-            } else if exams.isEmpty {
-                ContentUnavailableView(
-                    "暂无考试安排",
-                    systemImage: "doc.text.magnifyingglass",
-                    description: Text("考试周临近时会在这里显示"))
-            } else {
-                examList
             }
-        }
-        .navigationTitle("考表")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    exportIcs()
-                } label: {
-                    Image(systemName: "calendar.badge.plus")
+            .navigationTitle("考表")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        exportIcs()
+                    } label: {
+                        Label("导出到日历", systemImage: "calendar.badge.plus")
+                    }
+                    .disabled(exams.isEmpty)
                 }
-                .disabled(exams.isEmpty)
             }
-        }
-        .task {
-            if exams.isEmpty {
+            .task {
+                if exams.isEmpty {
+                    await load()
+                }
+            }
+            .refreshable {
                 await load()
             }
-        }
-        .refreshable {
-            await load()
-        }
-        .sheet(isPresented: $showExportSheet) {
-            IcsPreviewSheet(
-                title: "考表日历",
-                fileName: "SCU_Exams.ics",
-                content: icsContent
-            )
-        }
+            .sheet(isPresented: $showExportSheet) {
+                IcsPreviewSheet(
+                    title: "考表日历",
+                    fileName: "SCU_Exams.ics",
+                    content: icsContent
+                )
+            }
     }
 
     private var examList: some View {
@@ -127,7 +127,10 @@ struct ExamPlanPage: View {
         }
         needsLogin = false
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
         do {
             exams = try await api.fetchExamPlan()
             errorMessage = nil
@@ -182,16 +185,17 @@ struct IcsPreviewSheet: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .toolbar {
                 if !events.isEmpty {
-                    Button {
-                        Task { await startImport() }
-                    } label: {
-                        Label("添加到系统日历", systemImage: "calendar.badge.plus")
-                            .frame(maxWidth: .infinity)
+                    ToolbarItem(placement: .bottomBar) {
+                        Button {
+                            Task { await startImport() }
+                        } label: {
+                            Label("添加到系统日历", systemImage: "calendar.badge.plus")
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .padding()
                 }
             }
             .sheet(isPresented: $showCalendarPicker) {
@@ -267,13 +271,14 @@ struct IcsPreviewSheet: View {
     }
 }
 
-/// 体测页（成绩单页）：胶囊年份条（入学学年 → 当前学年）+ 成绩卡
+/// 体测页（成绩单页）：右上角菜单切换年份（入学学年 → 当前学年）+ 成绩列表
 struct FitnessTestPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
     @State private var score: FitnessApiService.FitnessScore?
     @State private var year = String(Calendar.current.component(.year, from: Date()))
-    @State private var isScoreLoading = false
+    /// 初值 true：首次查询前显示加载中而非空态
+    @State private var isScoreLoading = true
     @State private var needsLogin = false
     @State private var scoreError: String?
     @State private var scoreGeneration = 0
@@ -304,13 +309,37 @@ struct FitnessTestPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            yearBar
-                .padding(.bottom, 8)
-            scoreContent
+        // 单一稳定列表 + 状态覆盖层：切换年份重新查询时不替换视图，导航栏不被重建
+        List {
+            if let score, !needsLogin {
+                totalScoreSection(score)
+                itemsSection(score)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay { stateOverlay }
+        .refreshable {
+            await loadScore(allowFallback: false)
         }
         .navigationTitle("体测")
+        .navigationSubtitle(needsLogin ? "" : String(localized: "\(year) 年"))
         .navigationBarTitleDisplayMode(.inline)
+        // 年份经右上角菜单切换（与考表导出按钮同一位置）；未登录时不显示
+        .toolbar {
+            if !needsLogin {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("查询年份", selection: $year) {
+                            ForEach(availableYears.reversed(), id: \.self) { year in
+                                Text(verbatim: year).tag(year)
+                            }
+                        }
+                    } label: {
+                        Label("切换年份", systemImage: "calendar")
+                    }
+                }
+            }
+        }
         .task {
             await load()
         }
@@ -319,83 +348,55 @@ struct FitnessTestPage: View {
         }
     }
 
-    /// 液态玻璃胶囊年份条：入学学年 → 当前学年横向陈列（各状态同一位置同一样式）
-    private var yearBar: some View {
-        Picker("查询年份", selection: $year) {
-            ForEach(availableYears, id: \.self) { y in
-                Text(y).tag(y)
-            }
-        }
-        .pickerStyle(.segmented)
-        .padding(.horizontal, 16)
-        .disabled(needsLogin)
-    }
-
     @ViewBuilder
-    private var scoreContent: some View {
+    private var stateOverlay: some View {
         if needsLogin {
             loginPrompt
-        } else {
-            List {
-                if isScoreLoading {
-                    loadingRow("查询中…")
-                } else if let score {
-                    totalScoreSection(score)
-                    itemsSection(score)
-                } else if let scoreError {
-                    Section {
-                        errorRow(scoreError) {
-                            Task { await loadScore(allowFallback: false) }
-                        }
-                    }
-                } else {
-                    Section {
-                        VStack(spacing: 10) {
-                            Image(systemName: "figure.run")
-                                .font(.largeTitle)
-                                .foregroundStyle(.secondary)
-                            Text("\(year) 年暂无体测成绩")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
-                    }
+        } else if isScoreLoading {
+            ProgressView("查询中…")
+        } else if let scoreError, score == nil {
+            ContentUnavailableView {
+                Label("加载失败", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(scoreError)
+            } actions: {
+                Button("重试") {
+                    Task { await loadScore(allowFallback: false) }
                 }
+                .buttonStyle(.borderedProminent)
             }
-            .listStyle(.insetGrouped)
-            .refreshable {
-                await loadScore(allowFallback: false)
+        } else if score == nil {
+            ContentUnavailableView {
+                Label("\(year) 年暂无体测成绩", systemImage: "figure.run")
+            } description: {
+                Text("点击右上角可切换查询年份")
             }
         }
     }
 
     private func totalScoreSection(_ score: FitnessApiService.FitnessScore) -> some View {
-        Section {
-            HStack(spacing: 20) {
-                ZStack {
-                    Circle()
-                        .strokeBorder(gradeColor(score.totalGrade), lineWidth: 4)
-                    Text(score.totalScore)
-                        .font(.title3.weight(.bold))
-                        .monospacedDigit()
-                        .foregroundStyle(gradeColor(score.totalGrade))
-                        .minimumScaleFactor(0.6)
-                }
-                .frame(width: 72, height: 72)
-                VStack(alignment: .leading, spacing: 6) {
+        let color = gradeColor(score.totalGrade)
+        return Section {
+            HStack(spacing: 16) {
+                Gauge(value: min(max(Double(score.totalScore) ?? 0, 0), 100), in: 0...100) {
                     Text("总分")
-                        .font(.subheadline.weight(.semibold))
-                    Text(score.totalGrade)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(gradeColor(score.totalGrade))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .background(gradeColor(score.totalGrade).opacity(0.12), in: Capsule())
+                } currentValueLabel: {
+                    Text(verbatim: score.totalScore)
+                        .monospacedDigit()
                 }
-                Spacer()
+                .gaugeStyle(.accessoryCircularCapacity)
+                .tint(color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("总分")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: score.totalGrade)
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(color)
+                }
             }
             .padding(.vertical, 6)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -441,35 +442,6 @@ struct FitnessTestPage: View {
         if grade.contains("不及格") { return .red }
         if grade.contains("及格") { return .orange }
         return .secondary
-    }
-
-    private func loadingRow(_ text: LocalizedStringKey) -> some View {
-        Section {
-            HStack(spacing: 10) {
-                Spacer()
-                ProgressView()
-                Text(text)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .padding(.vertical, 48)
-        }
-    }
-
-    private func errorRow(_ message: String, retry: @escaping () -> Void) -> some View {
-        VStack(spacing: 10) {
-            Label("加载失败", systemImage: "exclamationmark.triangle")
-                .font(.subheadline.weight(.medium))
-            Text(message)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("重试", action: retry)
-                .buttonStyle(.bordered)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
     }
 
     private var loginPrompt: some View {

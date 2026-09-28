@@ -36,24 +36,16 @@ struct StartupErrorView: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 48))
-                .foregroundStyle(.orange)
-            Text("Bugaoshan 启动失败")
-                .font(.title2.bold())
-            ScrollView {
-                Text(message)
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
-            }
-            .frame(maxHeight: 200)
+        ContentUnavailableView {
+            Label("Bugaoshan 启动失败", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(verbatim: message)
+                .font(.footnote.monospaced())
+                .textSelection(.enabled)
+        } actions: {
             Button("重试", action: onRetry)
                 .buttonStyle(.borderedProminent)
         }
-        .padding(24)
     }
 }
 

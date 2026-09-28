@@ -86,19 +86,14 @@ struct BalanceQueryPage: View {
     var body: some View {
         Group {
             if !isBound {
-                VStack(spacing: 16) {
-                    Image(systemName: "bolt.badge.clock")
-                        .font(.system(size: 56))
-                        .foregroundStyle(.orange)
-                    Text("尚未绑定房间")
-                        .font(.headline)
+                ContentUnavailableView {
+                    Label("尚未绑定房间", systemImage: "bolt.badge.clock")
+                } description: {
                     Text("绑定后可查看电费余额与用量趋势")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                } actions: {
                     Button("绑定房间") { showBindSheet = true }
                         .buttonStyle(.borderedProminent)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if needsLogin {
                 ContentUnavailableView("未登录", systemImage: "person.badge.key")
             } else if isInitialLoading {
@@ -111,20 +106,9 @@ struct BalanceQueryPage: View {
         .navigationTitle("电费查询")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Section {
-                        Text(binding.displayName)
-                        Text("户名 \(cusName)")
-                    }
-                    Button("重新绑定") { showBindSheet = true }
-                    Button(role: .destructive) {
-                        Task { await unbind() }
-                    } label: {
-                        Text("解绑房间")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
+            if isBound {
+                ToolbarItem(placement: .topBarTrailing) {
+                    roomMenu
                 }
             }
         }
@@ -157,51 +141,80 @@ struct BalanceQueryPage: View {
 
     // MARK: - 内容
 
-    private var balanceContent: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                BalanceCard(
-                    title: "照明", icon: "bolt.fill", tint: .orange,
-                    info: infos[BalanceType.electric],
-                    isLoading: loadingTypes.contains(BalanceType.electric),
-                    errorMessage: errors[BalanceType.electric]
-                ) {
-                    Task { await refresh(type: BalanceType.electric) }
-                }
-
-                BalanceCard(
-                    title: "空调", icon: "snowflake", tint: .blue,
-                    info: infos[BalanceType.ac],
-                    isLoading: loadingTypes.contains(BalanceType.ac),
-                    errorMessage: errors[BalanceType.ac]
-                ) {
-                    Task { await refresh(type: BalanceType.ac) }
-                }
-
-                trendSection
+    /// 房间菜单：显示绑定信息 + 重新绑定 / 解绑
+    private var roomMenu: some View {
+        Menu {
+            Section {
+                Text(binding.displayName)
+                Text("户名 \(cusName)")
             }
-            .padding()
+            Button("重新绑定") { showBindSheet = true }
+            Button(role: .destructive) {
+                Task { await unbind() }
+            } label: {
+                Text("解绑房间")
+            }
+        } label: {
+            Label("房间", systemImage: "ellipsis")
         }
-        .background(Color(.systemGroupedBackground))
     }
 
+    private var balanceContent: some View {
+        List {
+            Section {
+                // 照明 / 空调余额并排大数字（与「我的」页标签行同一视觉语言）
+                HStack(alignment: .top, spacing: 12) {
+                    BalanceFigure(
+                        title: "照明", icon: "bolt.fill", tint: .orange,
+                        info: infos[BalanceType.electric],
+                        isLoading: loadingTypes.contains(BalanceType.electric),
+                        errorMessage: errors[BalanceType.electric]
+                    ) {
+                        Task { await refresh(type: BalanceType.electric) }
+                    }
+                    Divider()
+                    BalanceFigure(
+                        title: "空调", icon: "snowflake", tint: .blue,
+                        info: infos[BalanceType.ac],
+                        isLoading: loadingTypes.contains(BalanceType.ac),
+                        errorMessage: errors[BalanceType.ac]
+                    ) {
+                        Task { await refresh(type: BalanceType.ac) }
+                    }
+                }
+                .padding(.vertical, 8)
+            } header: {
+                Text("余额")
+            } footer: {
+                Text(verbatim: binding.displayName)
+            }
+
+            trendSection
+
+            if !history.isEmpty {
+                recordsSection
+            }
+        }
+        .listStyle(.insetGrouped)
+        .onChange(of: trendType) { _ in
+            recordsExpanded = false
+            Task { await loadHistory() }
+        }
+    }
+
+    @ViewBuilder
     private var trendSection: some View {
         // 一次算齐全部绘图派生数据：SwiftUI 计算属性每次访问都会重算，
         // 若在 body 多处直接访问 chartData，同一帧内日聚合会重复执行多次，
         // 切换照明/空调时主线程阻塞导致掉帧。
         let data = trendDisplayData
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("余额趋势")
-                    .font(.headline)
-                Spacer()
-                Picker("类型", selection: $trendType) {
-                    Text("照明").tag(BalanceType.electric)
-                    Text("空调").tag(BalanceType.ac)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 120)
+        Section {
+            Picker("类型", selection: $trendType) {
+                Text("照明").tag(BalanceType.electric)
+                Text("空调").tag(BalanceType.ac)
             }
+            .pickerStyle(.segmented)
+            .listRowSeparator(.hidden)
 
             if data.points.count >= 2 {
                 Chart(data.points, id: \.timestamp) { record in
@@ -236,62 +249,57 @@ struct BalanceQueryPage: View {
                     AxisMarks(position: .leading)
                 }
                 .frame(height: 180)
+                .padding(.vertical, 8)
 
                 if let first = data.points.first, let last = data.points.last,
                    last.balance < first.balance {
                     let consumed = first.balance - last.balance
                     let price = infos[trendType]?.price ?? 0
-                    HStack {
-                        statBlock("期间用量", price > 0 ? String(format: "%.2f 度", consumed / price) : "—")
-                        statBlock("期间电费", String(format: "%.2f 元", consumed))
+                    LabeledContent("期间用量") {
+                        Text(verbatim: price > 0 ? String(format: String(localized: "%.2f 度"), consumed / price) : "—")
+                            .monospacedDigit()
+                    }
+                    LabeledContent("期间电费") {
+                        Text(verbatim: String(format: String(localized: "%.2f 元"), consumed))
+                            .monospacedDigit()
                     }
                 }
             } else {
-                Text("趋势按日聚合（每日取最后一次查询结果），记录满 2 天后展示")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if !history.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("采样记录（\(history.count)）")
-                            .font(.headline)
-                        Spacer()
-                        if history.count > collapsedRecordCount {
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.25)) {
-                                    recordsExpanded.toggle()
-                                }
-                            } label: {
-                                recordsExpanded ? Text("收起") : Text("展开全部（\(history.count)）")
-                            }
-                            .font(.caption)
-                            .buttonStyle(.borderless)
-                            // 文字宽度变化不参与动画，避免按钮被弹性压缩回弹
-                            .transaction { $0.animation = nil }
-                        }
-                    }
-                    ForEach(visibleRecords, id: \.timestamp) { record in
-                        HStack {
-                            Text(BeijingTime.format(record.date, pattern: "MM-dd HH:mm"))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(String(format: String(localized: "%.2f 元"), record.balance))
-                                .font(.caption.monospacedDigit())
-                        }
-                        .transition(.opacity)
-                    }
+                // 占住图表位置，避免分区只剩一个分段控件
+                ContentUnavailableView {
+                    Label("暂无数据", systemImage: "chart.line.uptrend.xyaxis")
+                } description: {
+                    Text("趋势按日聚合（每日取最后一次查询结果），记录满 2 天后展示")
                 }
-                .padding(.top, 4)
             }
+        } header: {
+            Text("余额趋势")
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .onChange(of: trendType) { _ in
-            recordsExpanded = false
-            Task { await loadHistory() }
+    }
+
+    /// 采样记录：默认最近几条，可展开全部（新→旧）
+    private var recordsSection: some View {
+        Section {
+            ForEach(visibleRecords, id: \.timestamp) { record in
+                LabeledContent {
+                    Text(verbatim: String(format: String(localized: "%.2f 元"), record.balance))
+                        .monospacedDigit()
+                } label: {
+                    Text(verbatim: BeijingTime.format(record.date, pattern: "MM-dd HH:mm"))
+                        .monospacedDigit()
+                }
+            }
+            if history.count > collapsedRecordCount {
+                Button {
+                    withAnimation {
+                        recordsExpanded.toggle()
+                    }
+                } label: {
+                    recordsExpanded ? Text("收起") : Text("展开全部（\(history.count)）")
+                }
+            }
+        } header: {
+            Text("采样记录（\(history.count)）")
         }
     }
 
@@ -327,19 +335,6 @@ struct BalanceQueryPage: View {
     private var visibleRecords: [BalanceRecord] {
         let newestFirst = history.reversed()
         return recordsExpanded ? Array(newestFirst) : Array(newestFirst.prefix(collapsedRecordCount))
-    }
-
-    private func statBlock(_ title: LocalizedStringKey, _ value: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.headline.monospacedDigit())
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(Color(.systemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - 查询与采样（对应 balance_query_provider.dart _loadBalanceFor/_recordHistory）
@@ -435,65 +430,62 @@ struct BalanceQueryPage: View {
     }
 }
 
-// MARK: - 余额卡（对应 balance_card.dart）
+// MARK: - 余额数字（对应 balance_card.dart）
 
-private struct BalanceCard: View {
-    let title: String
+/// 单类余额：类型标签 + 圆体大数字（低于 10 元标红）+ 单价；
+/// 首次加载转圈，失败显示原因与重试（有旧值时保留旧值）
+private struct BalanceFigure: View {
+    let title: LocalizedStringKey
     let icon: String
     let tint: Color
     let info: PayAppApiService.RoomInfo?
     let isLoading: Bool
     let errorMessage: String?
-    let onRefresh: () -> Void
+    let onRetry: () -> Void
+
+    /// 标题行固定高度：闪电与雪花图标高度不同，不固定会让两列数字上下错位
+    @ScaledMetric(relativeTo: .subheadline) private var titleHeight: CGFloat = 22
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Label(title, systemImage: icon)
-                    .font(.headline)
-                    .foregroundStyle(tint)
-                Spacer()
-                if isLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Button(action: onRefresh) {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                }
+        VStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                Text(title)
             }
-            .frame(maxWidth: .infinity)
-
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(tint)
+            .frame(height: titleHeight)
             if let info {
-                Text(String(format: "%.2f", info.balance))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                Text(verbatim: String(format: "%.2f", info.balance))
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .monospacedDigit()
                     .foregroundStyle(info.balance < 10 ? .red : .primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 if info.price > 0 {
-                    Text(String(format: String(localized: "单价 %.4f 元/度"), info.price))
+                    Text(verbatim: String(format: String(localized: "单价 %.4f 元/度"), info.price))
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-            } else if let errorMessage {
-                VStack(spacing: 6) {
-                    Text("—")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.secondary)
-                    Label(errorMessage, systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
                 }
+            } else if isLoading {
+                ProgressView()
+                    .frame(minHeight: 40)
+            } else if let errorMessage {
+                Text(verbatim: errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                Button("重试", action: onRetry)
+                    .font(.footnote)
+                    .buttonStyle(.borderless)
             } else {
-                Text("—")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                Text(verbatim: "—")
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding()
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 
@@ -598,32 +590,22 @@ private struct BindRoomDialog: View {
                         .foregroundStyle(.red)
                 }
             }
-
-            Section {
-                Button {
-                    Task { await verify() }
-                } label: {
-                    HStack {
-                        Spacer()
-                        if isLoading {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Text("验证并绑定")
-                        }
-                        Spacer()
-                    }
-                }
-                .disabled(!canSubmit || isLoading)
-                .buttonStyle(.borderedProminent)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
         }
         .navigationTitle("绑定房间")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("取消") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                if isLoading {
+                    ProgressView()
+                } else {
+                    Button("绑定") {
+                        Task { await verify() }
+                    }
+                    .disabled(!canSubmit)
+                }
             }
         }
         .task {

@@ -146,7 +146,7 @@ struct ClassroomBuildingsPage: View {
     }
 }
 
-// MARK: - 教室列表页（对应 room 视图：日期/节次筛选 + 占用条）
+// MARK: - 教室列表页（对应 room 视图：日期行 + 导航栏节次筛选菜单 + 占用条）
 
 struct ClassroomRoomsPage: View {
     let campus: ClassroomCampus
@@ -156,7 +156,6 @@ struct ClassroomRoomsPage: View {
     @State private var selectedDate = Date()
     @State private var filterPeriodStart: Int?
     @State private var filterPeriodEnd: Int?
-    @State private var showDateSheet = false
     @State private var showPeriodSheet = false
 
     private var isToday: Bool { Calendar.current.isDateInToday(selectedDate) }
@@ -182,10 +181,10 @@ struct ClassroomRoomsPage: View {
                 minuteOfDay: ClassroomTimeMath.minuteOfDay(of: timeline.date)
             )
             content(currentPeriod: currentPeriod)
-                .sheet(isPresented: $showDateSheet) {
-                    ClassroomDateSheet(initial: selectedDate, range: dateRange) { picked in
-                        selectedDate = picked
-                    }
+                // 日期与节次筛选并排固定在导航栏下方（系统自定义栏，
+                // 自动让出安全区并模糊滚动边缘）
+                .safeAreaBar(edge: .top) {
+                    filterBar(currentPeriod: currentPeriod)
                 }
                 .sheet(isPresented: $showPeriodSheet) {
                     ClassroomPeriodSheet(
@@ -239,24 +238,21 @@ struct ClassroomRoomsPage: View {
     @ViewBuilder
     private func roomList(_ result: ClassroomQueryResult, currentPeriod: Int?) -> some View {
         let rooms = visibleRooms(in: result)
-        if rooms.isEmpty {
-            VStack(spacing: 0) {
-                filterBar(result, roomsCount: 0, currentPeriod: currentPeriod)
+        List {
+            if let error = store.queryError, store.queryResult != nil {
+                Section {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if rooms.isEmpty {
                 ContentUnavailableView(
                     hasFilter ? "当前没有空闲教室" : "暂无教室数据",
                     systemImage: "door.left.hand.open"
                 )
-                Spacer()
-            }
-        } else {
-            List {
-                if let error = store.queryError, store.queryResult != nil {
-                    Section {
-                        Label(error, systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                .listRowBackground(Color.clear)
+            } else {
                 Section {
                     ForEach(rooms) { room in
                         NavigationLink {
@@ -273,16 +269,21 @@ struct ClassroomRoomsPage: View {
                         }
                     }
                 } header: {
-                    legend
+                    VStack(alignment: .leading, spacing: 6) {
+                        if isToday && result.jxzc > 0 {
+                            Text("第 \(result.jxzc) 教学周 · \(rooms.count) 间教室")
+                        } else {
+                            Text("\(rooms.count) 间教室")
+                        }
+                        legend
+                    }
+                    .textCase(nil)
                 }
             }
-            .listStyle(.insetGrouped)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                filterBar(result, roomsCount: rooms.count, currentPeriod: currentPeriod)
-            }
-            .refreshable {
-                store.query(campus: campus, building: building, date: selectedDate, forceRefresh: true)
-            }
+        }
+        .listStyle(.insetGrouped)
+        .refreshable {
+            store.query(campus: campus, building: building, date: selectedDate, forceRefresh: true)
         }
     }
 
@@ -324,70 +325,70 @@ struct ClassroomRoomsPage: View {
         .textCase(nil)
     }
 
-    // MARK: 筛选栏（材质底 pinned 在列表上方）
+    // MARK: 筛选栏（日期 + 节次；节次筛选仅对当天生效）
 
-    private func filterBar(
-        _ result: ClassroomQueryResult,
-        roomsCount: Int,
-        currentPeriod: Int?
-    ) -> some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                if isToday && result.jxzc > 0 {
-                    Text("第 \(result.jxzc) 教学周")
-                        .font(.caption2.weight(.medium))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.accentColor.opacity(0.12), in: Capsule())
-                        .foregroundStyle(Color.accentColor)
-                }
-                Spacer()
-                Text("\(roomsCount) 间教室")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    FilterChip(icon: "calendar", title: Self.displayDate(selectedDate)) {
-                        showDateSheet = true
-                    }
-                    if !isToday {
-                        FilterChip(title: String(localized: "今天")) {
-                            selectedDate = Date()
-                        }
-                    }
-                    if isToday, let currentPeriod {
-                        FilterChip(
-                            icon: "clock",
-                            title: String(localized: "当前空闲"),
-                            selected: filterPeriodStart == currentPeriod
-                                && filterPeriodEnd == currentPeriod
-                        ) {
-                            if filterPeriodStart == currentPeriod && filterPeriodEnd == currentPeriod {
-                                clearFilter()
-                            } else {
-                                filterPeriodStart = currentPeriod
-                                filterPeriodEnd = currentPeriod
-                            }
-                        }
-                    }
-                    if isToday {
-                        FilterChip(icon: "list.number", title: periodFilterLabel) {
-                            showPeriodSheet = true
-                        }
-                    }
-                    if hasFilter {
-                        FilterChip(title: String(localized: "清除")) {
-                            clearFilter()
-                        }
-                    }
-                }
-            }
+    private func filterBar(currentPeriod: Int?) -> some View {
+        HStack(spacing: 8) {
+            DatePicker("查询日期", selection: $selectedDate, in: dateRange, displayedComponents: .date)
+                .labelsHidden()
+            Spacer(minLength: 0)
+            periodMenu(currentPeriod: currentPeriod)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 20)
+        .scenePadding(.horizontal)
         .padding(.bottom, 8)
-        .background(.regularMaterial)
+    }
+
+    private func periodMenu(currentPeriod: Int?) -> some View {
+        let isCurrentFilter = currentPeriod != nil
+            && filterPeriodStart == currentPeriod && filterPeriodEnd == currentPeriod
+        let active = isToday && hasFilter
+        return Menu {
+            if isToday {
+                Button {
+                    clearFilter()
+                } label: {
+                    checkLabel("节次不限", selected: !hasFilter)
+                }
+                if let currentPeriod {
+                    Button {
+                        filterPeriodStart = currentPeriod
+                        filterPeriodEnd = currentPeriod
+                    } label: {
+                        checkLabel("当前空闲（第 \(currentPeriod) 节）", selected: isCurrentFilter)
+                    }
+                }
+                Button {
+                    showPeriodSheet = true
+                } label: {
+                    checkLabel("自定义节次…", selected: hasFilter && !isCurrentFilter)
+                    if hasFilter && !isCurrentFilter {
+                        Text(verbatim: periodFilterLabel)
+                    }
+                }
+            } else {
+                Text("空闲筛选仅对当天生效")
+            }
+        } label: {
+            Label {
+                Text(verbatim: active ? periodFilterLabel : String(localized: "节次不限"))
+            } icon: {
+                Image(systemName: "line.3.horizontal.decrease")
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(active ? Color.accentColor : .primary)
+    }
+
+    /// 菜单单选项：选中项前置勾号
+    @ViewBuilder
+    private func checkLabel(_ title: LocalizedStringKey, selected: Bool) -> some View {
+        if selected {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
+        }
     }
 
     private func clearFilter() {
@@ -415,12 +416,6 @@ struct ClassroomRoomsPage: View {
             return result.classrooms
         }
         return result.rooms(freeBetween: start, end)
-    }
-
-    /// 显示用 MM-dd
-    static func displayDate(_ date: Date) -> String {
-        let comps = Calendar.current.dateComponents([.month, .day], from: date)
-        return String(format: "%02d-%02d", comps.month ?? 0, comps.day ?? 0)
     }
 }
 
@@ -454,93 +449,6 @@ struct PeriodStatusStrip: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "12 节中 \(freeCount) 节空闲"))
-    }
-}
-
-// MARK: - 筛选 chip
-
-private struct FilterChip: View {
-    let icon: String?
-    let title: String
-    var selected = false
-    let action: () -> Void
-
-    init(icon: String? = nil, title: String, selected: Bool = false, action: @escaping () -> Void) {
-        self.icon = icon
-        self.title = title
-        self.selected = selected
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.caption2)
-                }
-                Text(title)
-                    .font(.caption.weight(.medium))
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                selected ? Color.accentColor.opacity(0.16) : Color(.secondarySystemBackground),
-                in: Capsule()
-            )
-            .foregroundStyle(selected ? Color.accentColor : .primary)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-// MARK: - 日期选择 sheet（图形日历 + 回到今天）
-
-private struct ClassroomDateSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var draft: Date
-    private let range: ClosedRange<Date>
-    private let onConfirm: (Date) -> Void
-
-    init(initial: Date, range: ClosedRange<Date>, onConfirm: @escaping (Date) -> Void) {
-        _draft = State(initialValue: initial)
-        self.range = range
-        self.onConfirm = onConfirm
-    }
-
-    var body: some View {
-        NavigationStack {
-            // ScrollView：短 detent 下内容随浮动玻璃工具栏正确内缩并可滚动
-            ScrollView {
-                DatePicker(
-                    "查询日期",
-                    selection: $draft,
-                    in: range,
-                    displayedComponents: .date
-                )
-                .datePickerStyle(.graphical)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-            }
-            .navigationTitle("选择日期")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // 唯一的前导项，独占胶囊；关闭靠下拉手势（标准 sheet 交互）
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("回到今天") {
-                        draft = min(max(Date(), range.lowerBound), range.upperBound)
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("确定") {
-                        onConfirm(draft)
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -639,7 +547,7 @@ struct ClassroomDetailPage: View {
     private func detailList(currentPeriod: Int?) -> some View {
         List {
             Section {
-                summaryCard
+                statusCounts
             }
             Section("属性") {
                 attributeRows
@@ -653,49 +561,12 @@ struct ClassroomDetailPage: View {
         .listStyle(.insetGrouped)
     }
 
-    private var summaryCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(room.classroomName)
-                .font(.title3.weight(.semibold))
-            Text("\(building.teachingBuildingName) · \(campus.campusName)校区")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            statusCounts
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 6)
-    }
-
-    /// 五状态计数瓦片（全天 12 节统计）
-    private var statusCounts: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 82), spacing: 8)],
-            spacing: 8
-        ) {
-            ForEach(ClassroomPeriodStatus.allCases, id: \.self) { status in
-                let count = (1...12).filter { (statusMap[$0] ?? .free) == status }.count
-                VStack(spacing: 2) {
-                    Text("\(count)")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                    Text(status.label)
-                        .font(.caption2)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .background(status.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                .foregroundStyle(status.color)
-            }
-        }
-        .padding(.top, 2)
-    }
-
     @ViewBuilder
     private var attributeRows: some View {
+        LabeledContent("位置", value: String(localized: "\(building.teachingBuildingName) · \(campus.campusName)校区"))
         LabeledContent("座位数", value: "\(room.placeNum)")
         if room.sfkjy == "是" {
-            HStack {
-                Text("可借用")
-                Spacer()
+            LabeledContent("可借用") {
                 Image(systemName: "checkmark.seal.fill")
                     .foregroundStyle(.green)
             }
@@ -711,6 +582,30 @@ struct ClassroomDetailPage: View {
         }
     }
 
+    /// 全天 12 节五状态计数：数字用状态色，等分一行
+    private var statusCounts: some View {
+        HStack(alignment: .top, spacing: 4) {
+            ForEach(ClassroomPeriodStatus.allCases, id: \.self) { status in
+                let count = (1...12).filter { (statusMap[$0] ?? .free) == status }.count
+                VStack(spacing: 4) {
+                    Text(verbatim: "\(count)")
+                        .font(.title3.bold())
+                        .monospacedDigit()
+                        .foregroundStyle(count > 0 ? status.color : Color.secondary)
+                    Text(status.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    /// 节次行：节次 + 上下课时间两行在左，状态在右；当前节次加「现在」
     private func periodRow(_ period: Int, currentPeriod: Int?) -> some View {
         let status = statusMap[period] ?? .free
         let timeText: String? = campusSlots.flatMap {
@@ -719,29 +614,31 @@ struct ClassroomDetailPage: View {
                 : nil
         }
         return HStack(spacing: 12) {
-            Text("第 \(period) 节")
-                .font(.subheadline.weight(.medium).monospacedDigit())
-                .frame(width: 56, alignment: .leading)
-            if let timeText {
-                Text(timeText)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text("第 \(period) 节")
+                        .font(.body.monospacedDigit())
+                    if period == currentPeriod {
+                        Text("现在")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+                if let timeText {
+                    Text(verbatim: timeText)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
             }
-            Spacer()
-            if period == currentPeriod {
-                Text("现在")
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.accentColor.opacity(0.14), in: Capsule())
-                    .foregroundStyle(Color.accentColor)
+            Spacer(minLength: 8)
+            HStack(spacing: 4) {
+                Image(systemName: status.icon)
+                Text(status.label)
             }
-            Label(status.label, systemImage: status.icon)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(status.color)
-                .labelStyle(.titleAndIcon)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(status.color)
         }
-        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }
 

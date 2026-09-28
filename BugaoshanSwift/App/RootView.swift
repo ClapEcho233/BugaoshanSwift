@@ -49,44 +49,39 @@ struct RootView: View {
 
 // MARK: - EULA 门（不能返回；不同意即退出）
 
+/// 系统条款页样式：正文分组列表 + 同意开关，底部工具栏「不同意 / 同意」
 struct EulaGatePage: View {
     @EnvironmentObject private var config: AppConfig
     @State private var agreed = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                EulaContent()
-                    .padding()
-            }
-            Divider()
-            HStack {
-                Button("不同意") {
-                    exit(0)
+        NavigationStack {
+            List {
+                Section {
+                    EulaContent()
+                        .padding(.vertical, 4)
                 }
-                .buttonStyle(.bordered)
-                Spacer()
-                Button("同意") {
-                    config.acceptedEulaVersion = AppConfig.currentEulaVersion
+                Section {
+                    Toggle("我已阅读并同意以上协议", isOn: $agreed)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(!agreed)
             }
-            .padding()
-        }
-        .navigationBarHidden(true)
-        .safeAreaInset(edge: .top) {
-            // EULA 正文上方固定标题
-            VStack(spacing: 4) {
-                Text("最终用户许可协议")
-                    .font(.headline)
-                Toggle("我已阅读并同意以上协议", isOn: $agreed)
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal)
-                    .padding(.bottom, 4)
+            .navigationTitle("最终用户许可协议")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .bottomBar) {
+                    Button("不同意") {
+                        exit(0)
+                    }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    Button("同意") {
+                        config.acceptedEulaVersion = AppConfig.currentEulaVersion
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!agreed)
+                }
             }
-            .background(.bar)
         }
     }
 }
@@ -103,14 +98,11 @@ struct EulaContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach(Array(Self.paragraphs.enumerated()), id: \.offset) { index, paragraph in
-                Text(paragraph)
+            ForEach(Array(Self.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                Text(verbatim: paragraph)
                     .font(.subheadline)
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
-                if index == 0 {
-                    Divider()
-                }
             }
         }
     }
@@ -127,22 +119,14 @@ struct WizardPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // 系统分页指示器（页点由 TabView page 样式原生绘制）
             TabView(selection: $page) {
                 WizardWelcomePage().tag(0)
                 WizardLoginImportPage(onLogin: { showLogin = true }).tag(1)
                 WizardFeaturesPage().tag(2)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-
-            // 底部控制：页点 + 按钮
-            HStack(spacing: 6) {
-                ForEach(0..<3, id: \.self) { index in
-                    Capsule()
-                        .fill(index == page ? Color.accentColor : Color(.systemGray4))
-                        .frame(width: index == page ? 24 : 8, height: 8)
-                }
-            }
-            .padding(.bottom, 12)
+            .tabViewStyle(.page(indexDisplayMode: .always))
+            .indexViewStyle(.page(backgroundDisplayMode: .interactive))
 
             HStack {
                 if page == 0 {
@@ -164,8 +148,8 @@ struct WizardPage: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
-            .padding(.horizontal)
-            .padding(.bottom)
+            .controlSize(.large)
+            .scenePadding()
         }
         .sheet(isPresented: $showLogin) {
             NavigationStack {
@@ -178,28 +162,70 @@ struct WizardPage: View {
 
 struct WizardWelcomePage: View {
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
+        VStack(spacing: 16) {
             Image(systemName: "mountain.2.fill")
-                .font(.system(size: 72))
+                .font(.system(size: 80))
                 .rotationEffect(.degrees(180))
                 .foregroundStyle(Color.accentColor)
-                .frame(width: 96, height: 96)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 20))
-                .shadow(color: Color.accentColor.opacity(0.2), radius: 24, y: 8)
+                .accessibilityHidden(true)
             Text("不高山下")
                 .font(.largeTitle.bold())
             Text("四川大学校园助手 · 原生重制版")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Spacer()
-            Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// 向导页通用骨架（系统「新功能」页样式）：大标题 + 图标行列表，整体垂直居中
+private struct WizardSectionPage<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 32) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: 24) {
+                content
+            }
+        }
+        .scenePadding()
+        .frame(maxWidth: 480, maxHeight: .infinity)
         .frame(maxWidth: .infinity)
     }
 }
 
-/// 向导第 2 页：两步卡（登录 → 导入）
+/// 向导图标行：左侧彩色 SF Symbol + 标题/说明（无卡片底）
+private struct WizardFeatureRow: View {
+    let icon: String
+    let tint: Color
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16) {
+            Image(systemName: icon)
+                .font(.title)
+                .foregroundStyle(tint)
+                .frame(width: 44)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// 向导第 2 页：两步（登录 → 导入）
 struct WizardLoginImportPage: View {
     @EnvironmentObject private var authBus: AuthBus
 
@@ -208,121 +234,46 @@ struct WizardLoginImportPage: View {
     private var isLoggedIn: Bool { authBus.scuState == .ready }
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text("开始之前")
-                .font(.title2.bold())
-                .padding(.top, 32)
-            WizardStepCard(
-                step: 1,
-                title: "完成统一身份认证登录",
-                subtitle: "使用学号与统一身份认证密码登录",
-                done: isLoggedIn
-            ) {
-                onLogin()
+        WizardSectionPage(title: "开始之前") {
+            Button(action: onLogin) {
+                HStack(spacing: 8) {
+                    WizardFeatureRow(
+                        icon: isLoggedIn ? "checkmark.circle.fill" : "1.circle.fill",
+                        tint: isLoggedIn ? .green : Color.accentColor,
+                        title: isLoggedIn ? "已完成统一身份认证登录" : "完成统一身份认证登录",
+                        subtitle: "使用学号与统一身份认证密码登录"
+                    )
+                    if !isLoggedIn {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .contentShape(.rect)
             }
-            WizardStepCard(
-                step: 2,
+            .buttonStyle(.plain)
+            .disabled(isLoggedIn)
+            // 导入入口在课表页（标题菜单 / 更多菜单）
+            WizardFeatureRow(
+                icon: "2.circle.fill",
+                tint: .secondary,
                 title: "从教务系统导入课表",
-                subtitle: "登录后可一键导入本学期课表",
-                done: false
-            ) {
-                // 导入入口在课表页（导入功能后续阶段接入）
-            }
-            .disabled(true)
-            .opacity(0.5)
-            Spacer()
+                subtitle: "登录后可在课表页一键导入本学期课表"
+            )
         }
-        .padding(.horizontal)
-    }
-}
-
-struct WizardStepCard: View {
-    let step: Int
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
-    let done: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.accentColor.opacity(0.15))
-                        .frame(width: 40, height: 40)
-                    if done {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(.green)
-                            .bold()
-                    } else {
-                        Text("\(step)")
-                            .font(.headline)
-                            .foregroundStyle(Color.accentColor)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(title)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        if done {
-                            Text("完成")
-                                .font(.caption)
-                                .foregroundStyle(.green)
-                        }
-                    }
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if !done {
-                    Image(systemName: "chevron.right")
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .padding()
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        }
-        .buttonStyle(.plain)
     }
 }
 
 struct WizardFeaturesPage: View {
-    private let features: [(icon: String, title: String, desc: String)] = [
-        ("book", "课表", "多课表管理、教务导入、日历导出、桌面小组件"),
-        ("graduationcap", "校园", "成绩、电费、报修等 12 项校园服务"),
-        ("person.crop.circle", "我的", "账号信息与个性化设置"),
-    ]
-
     var body: some View {
-        VStack(spacing: 16) {
-            Text("功能一览")
-                .font(.title2.bold())
-                .padding(.top, 32)
-            ForEach(features, id: \.title) { feature in
-                HStack(spacing: 14) {
-                    Image(systemName: feature.icon)
-                        .font(.title2)
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 44, height: 44)
-                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(feature.title)
-                            .font(.headline)
-                        Text(feature.desc)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-                .padding()
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-            }
-            Spacer()
-            Spacer()
+        WizardSectionPage(title: "功能一览") {
+            WizardFeatureRow(icon: "book", tint: Color.accentColor, title: "课表",
+                             subtitle: "多课表管理、教务导入、日历导出、桌面小组件")
+            WizardFeatureRow(icon: "graduationcap", tint: Color.accentColor, title: "校园",
+                             subtitle: "成绩、电费、报修等 12 项校园服务")
+            WizardFeatureRow(icon: "person.crop.circle", tint: Color.accentColor, title: "我的",
+                             subtitle: "账号信息与个性化设置")
         }
-        .padding(.horizontal)
     }
 }
 

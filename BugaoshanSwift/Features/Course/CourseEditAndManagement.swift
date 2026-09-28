@@ -297,34 +297,37 @@ struct ImportScheduleSheet: View {
 
     private var pasteSheet: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                TextEditor(text: $pastedJson)
-                    .font(.body.monospaced())
-                    .frame(maxHeight: .infinity)
-                    .padding(8)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
-                    .padding(.horizontal)
-                if let importError {
-                    Label(importError, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
-                        .font(.footnote)
-                        .padding(.horizontal)
+            Form {
+                Section {
+                    TextField("粘贴分享文件或教务导出的 JSON", text: $pastedJson, axis: .vertical)
+                        .font(.body.monospaced())
+                        .lineLimit(8...24)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                } footer: {
+                    if let importError {
+                        Label(importError, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                    } else {
+                        Text("自动识别分享文件与教务原始 JSON")
+                    }
                 }
-                Button {
-                    Task { await importPasted() }
-                } label: {
-                    (isImporting ? Text("导入中…") : Text("导入"))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(pastedJson.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isImporting)
-                .padding()
             }
             .navigationTitle("粘贴 JSON")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { showPaste = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if isImporting {
+                        ProgressView()
+                    } else {
+                        Button("导入") {
+                            Task { await importPasted() }
+                        }
+                        .disabled(pastedJson.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
                 }
             }
         }
@@ -404,61 +407,59 @@ struct OnlineImportPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 20) {
+        Group {
             switch phase {
             case .idle:
-                Image(systemName: "cloud")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Color.accentColor)
-                Text("从教务系统导入课表")
-                    .font(.headline)
-                Text("需要先完成统一身份认证登录")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Button {
-                    Task { await loadSemesters() }
-                } label: {
-                    Text("开始导入")
-                        .frame(minWidth: 160)
+                ContentUnavailableView {
+                    Label("从教务系统导入课表", systemImage: "cloud")
+                } description: {
+                    Text("需要先完成统一身份认证登录")
+                    if let errorMessage {
+                        Text(verbatim: errorMessage)
+                            .foregroundStyle(.red)
+                    }
+                } actions: {
+                    Button("开始导入") {
+                        Task { await loadSemesters() }
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.borderedProminent)
             case .loadingSemesters:
                 ProgressView("正在获取学期列表…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .picking:
                 List {
-                    ForEach(semesters, id: \.value) { semester in
-                        Button {
-                            Task { await importSemesters([semester]) }
-                        } label: {
-                            Text(JwxtParser.cleanSemesterLabel(semester.label))
-                                .foregroundStyle(.primary)
+                    Section {
+                        ForEach(semesters, id: \.value) { semester in
+                            Button {
+                                Task { await importSemesters([semester]) }
+                            } label: {
+                                Text(JwxtParser.cleanSemesterLabel(semester.label))
+                                    .foregroundStyle(.primary)
+                            }
                         }
+                    } footer: {
+                        Text("点击要导入的学期")
                     }
                 }
                 .listStyle(.insetGrouped)
-                Text("点击要导入的学期")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             case .importing(let current, let total):
-                ProgressView(value: Double(current), total: Double(total))
-                Text("正在导入 \(current)/\(total)…")
-                    .font(.subheadline)
+                ProgressView(value: Double(current), total: Double(total)) {
+                    Text("正在导入 \(current)/\(total)…")
+                }
+                .scenePadding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .done:
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(.green)
-                Text("导入完成")
-                    .font(.headline)
+                ContentUnavailableView {
+                    Label("导入完成", systemImage: "checkmark.circle.fill")
+                } description: {
+                    if let errorMessage {
+                        Text(verbatim: errorMessage)
+                            .foregroundStyle(.red)
+                    }
+                }
             }
-            if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-                    .font(.footnote)
-                    .padding(.horizontal)
-            }
-            Spacer()
         }
-        .padding(.top, 48)
         .navigationTitle("在线导入")
         .navigationBarTitleDisplayMode(.inline)
     }

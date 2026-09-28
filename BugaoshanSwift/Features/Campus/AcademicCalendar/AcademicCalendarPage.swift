@@ -13,7 +13,8 @@ extension AcademicCalendarEvent {
     }
 }
 
-/// 校历页（对应 academic_calendar_page.dart）：交互式月历（事件高亮）+ 学期选择
+/// 校历页（对应 academic_calendar_page.dart）：紧凑月历（今天高亮、事件日圆点）
+/// + 学期信息 + 本学期特殊事件；学期经导航标题菜单切换
 struct AcademicCalendarPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
@@ -23,17 +24,6 @@ struct AcademicCalendarPage: View {
     @State private var showExportSheet = false
     @State private var isLoading = true
     @State private var loadError: String?
-
-    private var monthGrid: [Date] {
-        let cal = Calendar(identifier: .gregorian)
-        guard let interval = cal.dateInterval(of: .month, for: displayedMonth) else { return [] }
-        let first = interval.start
-        // 周一为首列
-        let firstWeekday = first.dartWeekday
-        let leading = firstWeekday - 1
-        guard let gridStart = cal.date(byAdding: .day, value: -leading, to: first) else { return [] }
-        return (0..<42).compactMap { cal.date(byAdding: .day, value: $0, to: gridStart) }
-    }
 
     private var currentSemester: AcademicCalendarSemester? {
         guard let calendar, selectedSemesterIndex < calendar.semesters.count else { return nil }
@@ -51,19 +41,21 @@ struct AcademicCalendarPage: View {
                 } description: {
                     Text(loadError)
                 }
-            } else if let calendar {
-                calendarBody(calendar)
+            } else if let semester = currentSemester {
+                calendarList(semester)
             }
         }
         .navigationTitle("校历")
+        .navigationSubtitle(currentSemester?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(SemesterSwitcherMenu(semesters: calendar?.semesters ?? [], selection: $selectedSemesterIndex))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if let semester = currentSemester, !semester.events.isEmpty {
                     Button {
                         showExportSheet = true
                     } label: {
-                        Image(systemName: "square.and.arrow.up")
+                        Label("导出", systemImage: "square.and.arrow.up")
                     }
                 }
             }
@@ -91,87 +83,92 @@ struct AcademicCalendarPage: View {
             }
             isLoading = false
         }
+        .onChange(of: selectedSemesterIndex) {
+            if let semester = currentSemester {
+                displayedMonth = semester.isDateInSemester(Date()) ? Date() : semester.startDate
+            }
+        }
     }
 
-    @ViewBuilder
-    private func calendarBody(_ data: AcademicCalendarData) -> some View {
-        let semester = currentSemester
-        VStack(spacing: 0) {
-            // 学期选择（初始定位到当前选中项，避免从 2021 年开始展示）
-            ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(data.semesters.indices, id: \.self) { index in
-                        let item = data.semesters[index]
-                        Group {
-                        Button {
-                            selectedSemesterIndex = index
-                            displayedMonth = item.isDateInSemester(Date()) ? Date() : item.startDate
+    private func calendarList(_ semester: AcademicCalendarSemester) -> some View {
+        List {
+            Section {
+                VStack(spacing: 8) {
+                    monthHeader
+                    weekdayHeader
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
+                        ForEach(monthGrid, id: \.self) { day in
+                            dayCell(day, semester: semester)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("学期信息") {
+                LabeledContent("起止日期", value: "\(ScheduleConfig.formatDate(semester.startDate)) — \(ScheduleConfig.formatDate(semester.endDate))")
+                LabeledContent("总周数", value: String(localized: "共 \(semester.totalWeeks) 周"))
+                if let week = semester.getCurrentWeek(on: Date()) {
+                    LabeledContent("当前", value: String(localized: "第 \(week) 周"))
+                }
+            }
+
+            // 图例：本学期全部特殊事件（不只当前月）
+            if !semester.events.isEmpty {
+                Section("本学期特殊事件") {
+                    ForEach(semester.events, id: \.label) { event in
+                        LabeledContent {
+                            Text(verbatim: eventDateText(event))
+                                .monospacedDigit()
                         } label: {
-                            Text(item.name)
-                                .font(.caption.weight(selectedSemesterIndex == index ? .semibold : .regular))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(
-                                    selectedSemesterIndex == index
-                                        ? Color.accentColor.opacity(0.15)
-                                        : Color(.secondarySystemBackground),
-                                    in: Capsule()
-                                )
-                                .foregroundStyle(selectedSemesterIndex == index ? Color.accentColor : .secondary)
+                            Label {
+                                Text(verbatim: event.label)
+                            } icon: {
+                                Image(systemName: "circle.fill")
+                                    .imageScale(.small)
+                                    .foregroundStyle(event.tint)
+                            }
                         }
-                        }
-                        .id(index)
-                    }
-                }
-                .padding(.horizontal)
-            }
-            .padding(.vertical, 8)
-            .onAppear {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        proxy.scrollTo(selectedSemesterIndex, anchor: .center)
                     }
                 }
             }
-            }
-
-            monthHeader
-            weekdayHeader
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
-                ForEach(monthGrid, id: \.self) { day in
-                    dayCell(day, semester: semester)
-                }
-            }
-            .padding(.horizontal, 8)
-
-            // 当前学期信息
-            if let semester {
-                semesterInfo(semester)
-            }
-            Spacer(minLength: 0)
         }
+        .listStyle(.insetGrouped)
+    }
+
+    // MARK: 月历
+
+    /// 当月日期网格（周一为首列，前后月补位到整周；行数按月份所需 4–6 行）
+    private var monthGrid: [Date] {
+        let cal = Calendar(identifier: .gregorian)
+        guard let interval = cal.dateInterval(of: .month, for: displayedMonth),
+              let dayCount = cal.range(of: .day, in: .month, for: displayedMonth)?.count else { return [] }
+        let first = interval.start
+        let leading = first.dartWeekday - 1
+        let cellCount = Int((Double(leading + dayCount) / 7).rounded(.up)) * 7
+        guard let gridStart = cal.date(byAdding: .day, value: -leading, to: first) else { return [] }
+        return (0..<cellCount).compactMap { cal.date(byAdding: .day, value: $0, to: gridStart) }
     }
 
     private var monthHeader: some View {
         HStack {
-            Button {
-                displayedMonth = Calendar.current.date(byAdding: .month, value: -1, to: displayedMonth)!
-            } label: {
-                Image(systemName: "chevron.left")
-            }
-            Spacer()
             Text(monthTitle)
                 .font(.headline)
             Spacer()
             Button {
+                displayedMonth = Calendar.current.date(byAdding: .month, value: -1, to: displayedMonth)!
+            } label: {
+                Label("上个月", systemImage: "chevron.left")
+            }
+            Button {
                 displayedMonth = Calendar.current.date(byAdding: .month, value: 1, to: displayedMonth)!
             } label: {
-                Image(systemName: "chevron.right")
+                Label("下个月", systemImage: "chevron.right")
             }
         }
-        .padding(.horizontal)
-        .padding(.bottom, 8)
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .imageScale(.large)
     }
 
     /// 月份标题随 App 语言本地化（en: Sep 2026；zh: 2026年9月），时区固定北京时间。
@@ -185,87 +182,33 @@ struct AcademicCalendarPage: View {
     }
 
     private var weekdayHeader: some View {
-        HStack {
+        HStack(spacing: 0) {
             ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { day in
-                Text(day)
+                Text(LocalizedStringKey(day))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 8)
     }
 
-    @ViewBuilder
-    private func dayCell(_ day: Date, semester: AcademicCalendarSemester?) -> some View {
-        let events = semester?.events.filter { $0.isActive(on: day) } ?? []
+    /// 日期格：今天实心圆高亮，非本月淡色，有特殊事件时下方加事件色圆点
+    private func dayCell(_ day: Date, semester: AcademicCalendarSemester) -> some View {
+        let events = semester.events.filter { $0.isActive(on: day) }
         let isToday = Calendar.current.isDateInToday(day)
         let inMonth = Calendar.current.isDate(day, equalTo: displayedMonth, toGranularity: .month)
-        let eventColor = events.first?.tint ?? Color.accentColor
-
-        VStack(spacing: 2) {
-            Text("\(Calendar.current.component(.day, from: day))")
-                .font(.callout.weight(isToday ? .bold : .regular))
-                .foregroundStyle(isToday ? Color.white : (inMonth ? Color.primary : Color(.systemGray3)))
-                .frame(width: 28, height: 28)
-                .background(isToday ? Color.accentColor : Color.clear, in: Circle())
+        return VStack(spacing: 2) {
+            Text(verbatim: "\(Calendar.current.component(.day, from: day))")
+                .font(.callout.weight(isToday ? .semibold : .regular))
+                .monospacedDigit()
+                .foregroundStyle(isToday ? Color.white : (inMonth ? Color.primary : Color(.tertiaryLabel)))
+                .frame(width: 30, height: 30)
+                .background(isToday ? Color.accentColor : Color.clear, in: .circle)
             Circle()
-                .fill(events.isEmpty ? Color.clear : eventColor)
+                .fill(events.first?.tint ?? Color.clear)
                 .frame(width: 5, height: 5)
         }
         .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            // 点击日期：详情弹层（后续迭代补事件列表弹层）
-        }
-    }
-
-    @ViewBuilder
-    private func semesterInfo(_ semester: AcademicCalendarSemester) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(semester.name)
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                if let week = semester.getCurrentWeek(on: Date()) {
-                    Text("第 \(week) 周")
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.accentColor.opacity(0.12), in: Capsule())
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
-            Text("\(ScheduleConfig.formatDate(semester.startDate)) — \(ScheduleConfig.formatDate(semester.endDate)) · 共 \(semester.totalWeeks) 周")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            // 图例：本学期全部特殊事件（不只当前月）
-            if !semester.events.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("本学期特殊事件")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    ForEach(semester.events, id: \.label) { event in
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(event.tint)
-                                .frame(width: 6, height: 6)
-                            Text(event.label)
-                                .font(.caption)
-                                .lineLimit(1)
-                            Spacer()
-                            Text(eventDateText(event))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .padding(.top, 4)
-            }
-        }
-        .padding()
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .padding()
     }
 
     /// 图例日期文案：单日「9月10日」，区间「9月10日–10月7日」
@@ -273,5 +216,25 @@ struct AcademicCalendarPage: View {
         let start = BeijingTime.format(event.date, pattern: "M月d日")
         guard let end = event.endDate, end != event.date else { return start }
         return "\(start)–\(BeijingTime.format(end, pattern: "M月d日"))"
+    }
+}
+
+/// 学期切换：挂在导航标题菜单（与计划完成度页的方案切换同一交互）
+private struct SemesterSwitcherMenu: ViewModifier {
+    let semesters: [AcademicCalendarSemester]
+    @Binding var selection: Int
+
+    func body(content: Content) -> some View {
+        if semesters.count > 1 {
+            content.toolbarTitleMenu {
+                Picker("学期", selection: $selection) {
+                    ForEach(Array(semesters.enumerated()).reversed(), id: \.offset) { index, semester in
+                        Text(verbatim: semester.name).tag(index)
+                    }
+                }
+            }
+        } else {
+            content
+        }
     }
 }
