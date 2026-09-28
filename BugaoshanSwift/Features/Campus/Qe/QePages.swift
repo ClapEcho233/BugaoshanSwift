@@ -2,12 +2,18 @@ import SwiftUI
 import PhotosUI
 import CoreLocation
 
-// MARK: - 综测主页：五育总览 + 功能入口
+// MARK: - 综测主页：待办 + 最新学年报告概览 + 五育活动统计 + 功能入口
 
 struct QePage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
     @State private var index: QeIndex?
+    @State private var latestReport: QeReportYearItem?
+    /// 按学年自算的五育活动统计（首页 FiveEduColumn 与实际不符，不再使用）
+    @State private var tallies: [QeFiveEduTally] = []
+    @State private var tallyYear = ""
+    /// 已参与活动原始列表（学年页直接复用，不重复请求）
+    @State private var participated: [QeActivityItem] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -15,337 +21,529 @@ struct QePage: View {
         QeApiService(auth: environment.qeAuth)
     }
 
+    private var isLoggedIn: Bool { environment.authBus.scuState == .ready }
+
     var body: some View {
-        Group {
-            if environment.authBus.scuState != .ready {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
-            } else if let index {
-                list(index)
-            } else if isLoading {
-                ProgressView("正在登录综测…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ContentUnavailableView {
-                    Label("综测加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: errorMessage ?? "请重试")
-                } actions: {
-                    Button("重试") { Task { await load() } }
-                        .buttonStyle(.borderedProminent)
+        // 单一稳定 List + 状态覆盖层：加载/失败切换不重建导航栏
+        List {
+            if isLoggedIn, let index {
+                if index.needsReportConfirm {
+                    Section {
+                        NavigationLink {
+                            QeReportConfirmPage(api: api) { Task { await load() } }
+                        } label: {
+                            pendingConfirmRow
+                        }
+                    }
                 }
+                if let report = latestReport {
+                    Section {
+                        NavigationLink {
+                            QeReportDetailPage(api: api, report: report)
+                        } label: {
+                            QeReportSummaryView(report: report)
+                        }
+                    } header: {
+                        Text(verbatim: report.yearTime)
+                    }
+                }
+                if let tally = selectedTally {
+                    Section {
+                        NavigationLink {
+                            QeFiveEduYearPage(
+                                api: api,
+                                academicYear: tally.academicYear,
+                                items: participated.filter { $0.academicYear == tally.academicYear }
+                            )
+                        } label: {
+                            fiveEduTable(tally)
+                        }
+                    } header: {
+                        fiveEduHeader
+                    } footer: {
+                        Text("已报名且按要求完成签到、签退的活动计入。")
+                    }
+                }
+                Section {
+                    NavigationLink {
+                        QeActivitiesPage(api: api)
+                    } label: {
+                        Label("活动报名", systemImage: "square.grid.2x2")
+                    }
+                    NavigationLink {
+                        QeSignInListPage(api: api)
+                    } label: {
+                        Label("签到 / 签退", systemImage: "checkmark.circle")
+                    }
+                    NavigationLink {
+                        QeReportPage(api: api)
+                    } label: {
+                        Label("历年综测报告", systemImage: "doc.text.magnifyingglass")
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .qeRefreshable { await load() }
+        .overlay {
+            if !isLoggedIn {
+                ContentUnavailableView {
+                    Label("未登录", systemImage: "person.badge.key")
+                } description: {
+                    Text("请先登录统一身份认证后查看综测")
+                }
+                .background(Color(.systemGroupedBackground))
+            } else if index == nil {
+                QeStateOverlay(
+                    isLoading: isLoading || errorMessage == nil,
+                    errorMessage: errorMessage,
+                    loadingTitle: "正在登录综测…"
+                ) { Task { await load() } }
             }
         }
         .navigationTitle("综测")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task {
+            if index == nil { await load() }
+        }
     }
 
-    private func list(_ index: QeIndex) -> some View {
-        List {
-            if !index.stuName.isEmpty {
-                Section {
-                    Label(index.stuName, systemImage: "person.crop.circle")
-                        .font(.headline)
-                }
-            }
-            Section("五育记录") {
-                ForEach(fiveEduOrdered(index)) { column in
-                    HStack {
-                        Text(column.typeName)
-                            .font(.subheadline.weight(.medium))
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("获得 \(column.getScore)")
-                            Text("上限 \(column.overNum) · 记录 \(column.jlScore)")
-                                .foregroundStyle(.secondary)
-                        }
-                        .font(.caption)
-                    }
-                }
-            }
-            Section {
-                if index.isReportConfirm == false {
-                    NavigationLink {
-                        QeReportConfirmPage(api: api, onConfirmed: { Task { await load() } })
-                    } label: {
-                        HStack {
-                            Label("综测报告待确认", systemImage: "exclamationmark.circle.fill")
-                                .foregroundStyle(.orange)
-                            Spacer()
-                            Text("去确认")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                NavigationLink {
-                    QeActivitiesPage(api: api)
-                } label: {
-                    Label("活动报名", systemImage: "square.grid.2x2")
-                }
-                NavigationLink {
-                    QeSignInListPage(api: api)
-                } label: {
-                    Label("签到 / 签退", systemImage: "checkmark.circle")
-                }
-                NavigationLink {
-                    QeReportPage(api: api)
-                } label: {
-                    Label("综合素质评价报告", systemImage: "doc.plaintext")
-                }
+    /// 报告待确认：醒目但不喧宾夺主（橙色图标 + 说明）
+    private var pendingConfirmRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.title2)
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("综测报告待确认")
+                    .font(.headline)
+                Text("核对本学年各项成绩与活动后确认")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
-        .refreshable { await load() }
+        .padding(.vertical, 4)
     }
 
-    /// 服务端五育列顺序兜底按 德→劳 排
-    private func fiveEduOrdered(_ index: QeIndex) -> [QeFiveEduColumn] {
-        let order = Dictionary(uniqueKeysWithValues: QeFiveEduType.allCases.enumerated().map { ($1.rawValue, $0) })
-        return index.fiveEdu.sorted { (order[$0.typeId] ?? 99) < (order[$1.typeId] ?? 99) }
+    private var selectedTally: QeFiveEduTally? {
+        tallies.first { $0.academicYear == tallyYear } ?? tallies.first
+    }
+
+    /// 分区标题：左侧标题，右侧学年菜单（次要维度收进标题行）
+    private var fiveEduHeader: some View {
+        HStack {
+            Text("五育活动")
+            Spacer()
+            if tallies.count > 1 {
+                Picker("学年", selection: $tallyYear) {
+                    ForEach(tallies, id: \.academicYear) { tally in
+                        Text(verbatim: tally.academicYear).tag(tally.academicYear)
+                    }
+                }
+                .pickerStyle(.menu)
+                .textCase(nil)
+                .font(.footnote)
+            } else if let tally = selectedTally {
+                Text(verbatim: tally.academicYear)
+                    .textCase(nil)
+            }
+        }
+    }
+
+    /// 五育 × 活动数：大数字为已计入，其下橙色小字为已报名但缺签到/签退
+    private func fiveEduTable(_ tally: QeFiveEduTally) -> some View {
+        HStack(spacing: 4) {
+            ForEach(QeFiveEduType.allCases) { type in
+                let cell = tally.cells[type] ?? QeFiveEduTally.Cell()
+                VStack(spacing: 4) {
+                    Text(verbatim: "\(cell.counted)")
+                        .font(.title2.bold())
+                        .monospacedDigit()
+                        .foregroundStyle(cell.counted == 0 ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
+                    Text(verbatim: type.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(cell.incomplete > 0 ? "\(cell.incomplete) 个未签" : " ")
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 6)
     }
 
     private func load() async {
+        guard isLoggedIn else { return }
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
         do {
-            index = try await api.getIndex()
+            // 首页、最新学年报告、已参与活动并行；后两者失败不影响首页
+            async let indexTask = api.getIndex()
+            async let reportTask = try? api.getEvaluationReportList()
+            async let participatedTask = try? api.getAllParticipatedActivities()
+            index = try await indexTask
+            if let reports = await reportTask {
+                latestReport = reports.page.items.max { $0.yearTime < $1.yearTime }
+            }
+            if let participated = await participatedTask {
+                self.participated = participated
+                tallies = QeFiveEduTally.byAcademicYear(participated)
+                if !tallies.contains(where: { $0.academicYear == tallyYear }) {
+                    tallyYear = tallies.first?.academicYear ?? ""
+                }
+            }
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            // 有旧数据时保留，仅首次失败显示错误页
+            if index == nil {
+                errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            }
         }
     }
 }
 
-// MARK: - 活动列表（五育筛选 / 状态 / 搜索 / 分页）
+// MARK: - 活动列表（状态分段 / 五育与学期筛选 / 搜索 / 自动翻页）
 
 struct QeActivitiesPage: View {
     let api: QeApiService
 
     @State private var items: [QeActivityItem] = []
     @State private var fiveEdu: QeFiveEduType?
-    @State private var status = 1   // 1 进行中 / 2 已结束
+    /// H5 页签语义：可参与（可报名）/ 已参与（已报名的全部活动）
+    @State private var status: QeActivityListStatus
     @State private var searchText = ""
     @State private var yearOptions: [QeFilterOption] = []
     @State private var yearTime = ""
     @State private var page = 1
     @State private var totalPages = 1
+    @State private var totalItems = 0
     @State private var isLoading = false
+    @State private var hasLoaded = false
     @State private var isLoadingMore = false
     @State private var errorMessage: String?
+    /// 筛选连续切换时丢弃过期响应
+    @State private var requestID = 0
+
+    init(api: QeApiService, initialStatus: QeActivityListStatus = .available) {
+        self.api = api
+        _status = State(initialValue: initialStatus)
+    }
+
+    private var isFiltering: Bool { fiveEdu != nil || !yearTime.isEmpty }
 
     var body: some View {
         List {
+            // 分段控件放在列表首行而非 safeAreaBar：系统下拉刷新指示器不认 safeAreaBar/
+            // safeAreaInset 的顶部让位，会画在分段控件上、列表下沉错位（iOS 27 实测）
             Section {
-                Picker("状态", selection: $status) {
-                    Text("进行中").tag(1)
-                    Text("已结束").tag(2)
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .onChange(of: status) { _, _ in Task { await reload() } }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        chip(title: "全部", selected: fiveEdu == nil) {
-                            fiveEdu = nil; Task { await reload() }
-                        }
-                        ForEach(QeFiveEduType.allCases) { type in
-                            chip(title: type.label, selected: fiveEdu == type) {
-                                fiveEdu = type; Task { await reload() }
-                            }
-                        }
+                QeSegmentedRow {
+                    Picker("状态", selection: $status) {
+                        Text("可参与").tag(QeActivityListStatus.available)
+                        Text("已参与").tag(QeActivityListStatus.participated)
                     }
-                    .padding(.vertical, 2)
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-
-                if !yearOptions.isEmpty {
-                    Picker("学年", selection: $yearTime) {
-                        Text("全部学年").tag("")
-                        ForEach(yearOptions) { option in
-                            Text(option.text).tag(option.value)
-                        }
-                    }
-                    .onChange(of: yearTime) { _, _ in Task { await reload() } }
                 }
             }
-
             Section {
-                if let errorMessage, items.isEmpty {
-                    ContentUnavailableView {
-                        Label("加载失败", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(verbatim: errorMessage)
-                    } actions: {
-                        Button("重试") { Task { await reload() } }
-                            .buttonStyle(.borderedProminent)
+                ForEach(items) { item in
+                    NavigationLink {
+                        QeActivityDetailPage(api: api, activityId: item.id)
+                    } label: {
+                        QeActivityRow(item: item, showsDeadline: status == .available)
+                    }
+                }
+                if page < totalPages {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
                     }
                     .listRowBackground(Color.clear)
-                } else if items.isEmpty && !isLoading {
-                    ContentUnavailableView("暂无活动", systemImage: "calendar.badge.exclamationmark")
-                        .listRowBackground(Color.clear)
-                } else {
-                    ForEach(items) { item in
-                        NavigationLink {
-                            QeActivityDetailPage(api: api, activityId: item.id)
-                        } label: {
-                            QeActivityRow(item: item)
-                        }
-                    }
-                    if page < totalPages {
-                        HStack {
-                            Spacer()
-                            if isLoadingMore {
-                                ProgressView()
-                            } else {
-                                Button("加载更多") { Task { await loadMore() } }
-                            }
-                            Spacer()
-                        }
-                        .listRowBackground(Color.clear)
-                    }
+                    .onAppear { Task { await loadMore() } }
                 }
-            } footer: {
-                if isLoading && items.isEmpty {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("加载中…")
-                    }
+            } header: {
+                if !items.isEmpty {
+                    Text(filterSummary)
                 }
+            }
+        }
+        .listStyle(.insetGrouped)
+        // 首行是分段控件，收紧分组列表默认的顶部留白
+        .contentMargins(.top, 8, for: .scrollContent)
+        .qeRefreshable { await reload() }
+        .overlay {
+            QeStateOverlay(
+                isLoading: !hasLoaded || (isLoading && items.isEmpty),
+                errorMessage: items.isEmpty ? errorMessage : nil,
+                isEmpty: items.isEmpty,
+                emptyTitle: status == .available ? "暂无可参与的活动" : "暂无已参与的活动",
+                emptyIcon: "calendar.badge.exclamationmark",
+                searchText: searchText,
+                // 列表始终有分段控件行（会画分组底色），覆盖层透明以免挡住分段控件
+                opaque: false
+            ) { Task { await reload() } }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                filterMenu
             }
         }
         .navigationTitle("活动报名")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "搜索活动名称")
         .onSubmit(of: .search) { Task { await reload() } }
-        .refreshable { await reload() }
-        .task { await reload() }
+        .onChange(of: searchText) { _, text in
+            // 清空搜索框即恢复全量
+            if text.isEmpty { Task { await reload() } }
+        }
+        .onChange(of: status) { _, _ in Task { await reload() } }
+        .onChange(of: fiveEdu) { _, _ in Task { await reload() } }
+        .onChange(of: yearTime) { _, _ in Task { await reload() } }
+        .task {
+            if !hasLoaded { await reload() }
+        }
     }
 
-    private func chip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.footnote.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    selected ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground),
-                    in: .capsule
-                )
-                .foregroundStyle(selected ? Color.accentColor : .primary)
+    private var filterMenu: some View {
+        Menu {
+            Picker("五育", selection: $fiveEdu) {
+                Text("全部").tag(QeFiveEduType?.none)
+                ForEach(QeFiveEduType.allCases) { type in
+                    Text(verbatim: type.label).tag(Optional(type))
+                }
+            }
+            .pickerStyle(.inline)
+            if !yearOptions.isEmpty {
+                Picker("学期", selection: $yearTime) {
+                    Text("全部学期").tag("")
+                    ForEach(yearOptions) { option in
+                        Text(verbatim: option.text).tag(option.value)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            if isFiltering {
+                Button("清除筛选", systemImage: "xmark.circle", role: .destructive) {
+                    fiveEdu = nil
+                    yearTime = ""
+                }
+            }
+        } label: {
+            Label("筛选", systemImage: isFiltering
+                  ? "line.3.horizontal.decrease.circle.fill"
+                  : "line.3.horizontal.decrease.circle")
         }
-        .buttonStyle(.plain)
+    }
+
+    /// 列表分区标题：当前筛选 + 总数
+    private var filterSummary: String {
+        var parts: [String] = []
+        if let fiveEdu { parts.append(fiveEdu.label) }
+        if let year = yearOptions.first(where: { $0.value == yearTime }) { parts.append(year.text) }
+        parts.append(String(localized: "共 \(totalItems) 项"))
+        return parts.joined(separator: " · ")
     }
 
     private func reload() async {
+        requestID += 1
+        let id = requestID
         page = 1
-        isLoading = items.isEmpty
+        isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            if id == requestID {
+                isLoading = false
+                hasLoaded = true
+            }
+        }
         do {
             let result = try await api.getActivityPageList(
-                status: status,
+                status: status.rawValue,
                 typeId: fiveEdu?.rawValue ?? "",
                 pageIndex: 1,
                 yearTime: yearTime,
                 activityName: searchText
             )
+            guard id == requestID else { return }
             items = result.page.items
             totalPages = max(result.page.totalPages, 1)
+            totalItems = result.page.totalItems
             if yearOptions.isEmpty { yearOptions = result.yearTime }
         } catch {
+            guard id == requestID else { return }
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
     }
 
     private func loadMore() async {
-        guard page < totalPages, !isLoadingMore else { return }
+        guard page < totalPages, !isLoadingMore, !isLoading else { return }
+        let id = requestID
         isLoadingMore = true
         defer { isLoadingMore = false }
         do {
             let next = page + 1
             let result = try await api.getActivityPageList(
-                status: status,
+                status: status.rawValue,
                 typeId: fiveEdu?.rawValue ?? "",
                 pageIndex: next,
                 yearTime: yearTime,
                 activityName: searchText
             )
+            guard id == requestID else { return }
             page = next
             items += result.page.items
             totalPages = max(result.page.totalPages, 1)
         } catch {
-            // 翻页失败静默：保留下拉刷新兜底
+            // 翻页失败：停止自动翻页，保留下拉刷新兜底
+            totalPages = page
         }
     }
 }
 
-/// 活动列表行
+/// 活动列表行：标题 + 时间/地点 + 类别胶囊与签到要求
 struct QeActivityRow: View {
     let item: QeActivityItem
+    /// 进行中列表显示报名截止时间
+    var showsDeadline = false
+    /// 已参与语境下全部已报名，不必重复标注
+    var showsSignUpBadge = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top) {
-                Text(item.actionName)
-                    .font(.subheadline.weight(.semibold))
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: item.actionName)
+                    .font(.subheadline.weight(.medium))
                     .lineLimit(2)
-                Spacer()
-                if item.isSignedUp {
-                    Text("已报名")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.green.opacity(0.15), in: .capsule)
-                        .foregroundStyle(.green)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if showsSignUpBadge && item.isSignedUp {
+                    QeBadge(text: "已报名", tint: .green)
                 }
-            }
-            if !item.typeName.isEmpty || !item.actionType.isEmpty {
-                Text([item.actionType, item.typeName, item.actionLevel].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
             if !item.actionTime.isEmpty {
-                Label(item.actionTime, systemImage: "clock")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            if !item.bmTime.isEmpty {
-                Label("报名 \(item.bmTime)", systemImage: "pencil.and.listclip")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                QeMetaLine(icon: "clock", text: QeTimeRange.display(item.actionTime))
             }
             if !item.actionField.isEmpty {
-                Label(item.actionField, systemImage: "mappin.and.ellipse")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                QeMetaLine(icon: "mappin.and.ellipse", text: item.actionField)
             }
             HStack(spacing: 6) {
-                if item.isQD == "1" {
-                    signBadge("需签到", done: item.qdStatus == "1")
+                if !item.actionType.isEmpty {
+                    QeBadge(verbatim: item.actionType, tint: .accentColor)
                 }
-                if item.isQT == "1" {
-                    signBadge("需签退", done: item.qtStatus == "1")
+                if !item.actionLevel.isEmpty {
+                    QeBadge(verbatim: item.actionLevel, tint: .secondary)
                 }
-                if item.isQD != "1" && item.isQT != "1" {
-                    Text("无需签到")
+                signRequirement
+                Spacer(minLength: 0)
+                if showsDeadline, !item.isSignedUp, let deadline = QeTimeRange.end(item.bmTime) {
+                    Text("截止 \(deadline)")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
         }
         .padding(.vertical, 2)
     }
 
-    private func signBadge(_ title: String, done: Bool) -> some View {
-        Text(done ? "\(title) ✓" : title)
-            .font(.caption2)
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(
-                (done ? Color.green : Color.orange).opacity(0.14),
-                in: .capsule
-            )
-            .foregroundStyle(done ? .green : .orange)
+    /// 签到/签退要求；已报名时显示完成状态
+    @ViewBuilder
+    private var signRequirement: some View {
+        if item.isQD == "1" {
+            if !item.isSignedUp {
+                QeBadge(text: "需签到", tint: .secondary)
+            } else if item.missingSignIn {
+                QeBadge(text: "未签到", tint: .orange)
+            } else {
+                QeBadge(text: "已签到", tint: .green)
+            }
+        }
+        if item.isQT == "1" {
+            if !item.isSignedUp {
+                QeBadge(text: "需签退", tint: .secondary)
+            } else if item.missingSignOut {
+                QeBadge(text: "未签退", tint: .orange)
+            } else {
+                QeBadge(text: "已签退", tint: .green)
+            }
+        }
+    }
+}
+
+// MARK: - 某学年五育活动明细（首页统计点入；按五育分组，标出未计入的）
+
+struct QeFiveEduYearPage: View {
+    let api: QeApiService
+    let academicYear: String
+
+    @State private var items: [QeActivityItem]
+    @State private var errorMessage: String?
+
+    init(api: QeApiService, academicYear: String, items: [QeActivityItem]) {
+        self.api = api
+        self.academicYear = academicYear
+        _items = State(initialValue: items)
+    }
+
+    private var signedUp: [QeActivityItem] { items.filter(\.isSignedUp) }
+
+    var body: some View {
+        List {
+            ForEach(QeFiveEduType.allCases) { type in
+                let rows = signedUp.filter { $0.fiveEduType == type }
+                if !rows.isEmpty {
+                    Section {
+                        ForEach(rows) { item in
+                            NavigationLink {
+                                QeActivityDetailPage(api: api, activityId: item.id)
+                            } label: {
+                                QeActivityRow(item: item, showsSignUpBadge: false)
+                            }
+                        }
+                    } header: {
+                        sectionHeader(type, rows)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .qeRefreshable { await reload() }
+        .overlay {
+            QeStateOverlay(
+                isLoading: false,
+                errorMessage: signedUp.isEmpty ? errorMessage : nil,
+                isEmpty: signedUp.isEmpty,
+                emptyTitle: "本学年暂无已参与活动",
+                emptyIcon: "calendar"
+            ) { Task { await reload() } }
+        }
+        .navigationTitle(academicYear)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func sectionHeader(_ type: QeFiveEduType, _ rows: [QeActivityItem]) -> some View {
+        let counted = rows.filter(\.countsTowardQe).count
+        let incomplete = rows.count - counted
+        return HStack {
+            Text(verbatim: type.label)
+            Spacer()
+            Text("计入 \(counted)")
+            if incomplete > 0 {
+                Text("· \(incomplete) 个未签")
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    private func reload() async {
+        errorMessage = nil
+        do {
+            items = try await api.getAllParticipatedActivities().filter { $0.academicYear == academicYear }
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+        }
     }
 }
 
@@ -364,93 +562,25 @@ struct QeActivityDetailPage: View {
     @State private var showRolePicker = false
 
     var body: some View {
-        Group {
-            if let detail {
-                list(detail)
-            } else if isLoading {
-                ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: errorMessage ?? "请重试")
-                } actions: {
-                    Button("重试") { Task { await load() } }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
-        }
-        .navigationTitle("活动详情")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
-        .alert("操作结果", isPresented: .init(
-            get: { actionResult != nil },
-            set: { if !$0 { actionResult = nil } }
-        )) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(verbatim: actionResult ?? "")
-        }
-        .confirmationDialog("确定取消报名？", isPresented: $showCancelConfirm, titleVisibility: .visible) {
-            Button("取消报名", role: .destructive) {
-                Task { await submitCancel() }
-            }
-        }
-        .confirmationDialog("选择参与角色", isPresented: $showRolePicker, titleVisibility: .visible) {
-            ForEach(detail?.actionRole ?? []) { role in
-                Button(role.text.isEmpty ? role.value : role.text) {
-                    Task { await submitApply(userRole: role.value) }
-                }
-            }
-            Button("取消", role: .cancel) {}
-        }
-    }
-
-    private func list(_ detail: QeActivityDetail) -> some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(detail.actionName)
-                        .font(.headline)
-                    Text(
-                        [detail.actionBigType, detail.typeName, detail.actionLevel]
-                            .filter { !$0.isEmpty }.joined(separator: " · ")
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
+            if let detail {
+                content(detail)
             }
-            Section("时间与名额") {
-                row("活动时间", detail.activityTime)
-                row("报名时间", detail.bmTime)
-                if !detail.limitNum.isEmpty { row("名额", detail.limitNum) }
-                if !detail.qdTime.isEmpty { row("签到时间", detail.qdTime) }
-                if !detail.qtTime.isEmpty { row("签退时间", detail.qtTime) }
-                if !detail.qdTypeName.isEmpty { row("签到方式", detail.qdTypeName) }
-                if !detail.qdMemo.isEmpty { row("签到说明", detail.qdMemo) }
-            }
-            Section("组织信息") {
-                if !detail.yearTerm.isEmpty { row("学期", detail.yearTerm) }
-                if !detail.publishUnitName.isEmpty { row("发布单位", detail.publishUnitName) }
-                if !detail.applyMenName.isEmpty { row("申请人", detail.applyMenName) }
-                if !detail.actionField.isEmpty { row("地点", detail.actionField) }
-                if !detail.collegeNoLimit.isEmpty { row("面向学院", detail.collegeNoLimit) }
-                if !detail.specialtyNameLimit.isEmpty { row("面向专业", detail.specialtyNameLimit) }
-            }
-            if !detail.actionIntro.isEmpty || !detail.memo.isEmpty {
-                Section("活动介绍") {
-                    if !detail.actionIntro.isEmpty {
-                        Text(detail.actionIntro).font(.subheadline)
-                    }
-                    if !detail.memo.isEmpty {
-                        Text(detail.memo).font(.subheadline).foregroundStyle(.secondary)
-                    }
+        }
+        .listStyle(.insetGrouped)
+        .qeRefreshable { await load() }
+        .overlay {
+            if detail == nil {
+                QeStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
+                    Task { await load() }
                 }
             }
-            Section {
-                Button {
+        }
+        // 主操作：底部通栏大按钮（与二课活动详情一致）。活动已结束时不再提供
+        // 报名/取消报名，避免误把已记录的活动取消掉
+        .safeAreaBar(edge: .bottom) {
+            if let detail, !hasEnded(detail) {
+                CcylPrimaryActionButton(isLoading: isSubmitting, isDestructive: detail.isSignedUp) {
                     if detail.isSignedUp {
                         showCancelConfirm = true
                     } else if !detail.actionRole.isEmpty {
@@ -459,37 +589,123 @@ struct QeActivityDetailPage: View {
                         Task { await submitApply(userRole: "") }
                     }
                 } label: {
-                    HStack {
-                        Spacer()
-                        if isSubmitting {
-                            ProgressView()
-                        } else if detail.isSignedUp {
-                            Text("取消报名")
-                                .font(.headline.weight(.semibold))
-                        } else {
-                            Text("报名")
-                                .font(.headline.weight(.semibold))
-                        }
-                        Spacer()
+                    detail.isSignedUp ? Text("取消报名") : Text("报名")
+                }
+                // 对话框挂在按钮上：iOS 26+ 以气泡形式从来源视图弹出，挂在页面根部会指向顶部
+                .confirmationDialog("确定取消报名？", isPresented: $showCancelConfirm, titleVisibility: .visible) {
+                    Button("取消报名", role: .destructive) {
+                        Task { await submitCancel() }
                     }
                 }
-                .tint(detail.isSignedUp ? .red : .accentColor)
-                .disabled(isSubmitting)
-                .listRowBackground(Color.clear)
+                .confirmationDialog("选择参与角色", isPresented: $showRolePicker, titleVisibility: .visible) {
+                    ForEach(detail.actionRole) { role in
+                        Button(role.text.isEmpty ? role.value : role.text) {
+                            Task { await submitApply(userRole: role.value) }
+                        }
+                    }
+                    Button("取消", role: .cancel) {}
+                }
             }
         }
-        .refreshable { await load() }
+        .navigationTitle("活动详情")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if detail == nil { await load() }
+        }
+        .alert("操作结果", isPresented: .init(
+            get: { actionResult != nil },
+            set: { if !$0 { actionResult = nil } }
+        )) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(verbatim: actionResult ?? "")
+        }
     }
 
-    private func row(_ label: LocalizedStringKey, _ value: String) -> some View {
-        LabeledContent {
-            Text(verbatim: value)
-                .font(.subheadline)
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.secondary)
-        } label: {
-            Text(label).font(.subheadline)
+    @ViewBuilder
+    private func content(_ detail: QeActivityDetail) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: detail.actionName)
+                    .font(.headline)
+                HStack(spacing: 6) {
+                    if !detail.actionBigType.isEmpty {
+                        QeBadge(verbatim: detail.actionBigType, tint: .accentColor)
+                    }
+                    if !detail.actionLevel.isEmpty {
+                        QeBadge(verbatim: detail.actionLevel, tint: .secondary)
+                    }
+                    if detail.isSignedUp {
+                        QeBadge(text: "已报名", tint: .green)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+            CcylInfoRow("活动时间", icon: "clock", value: QeTimeRange.display(detail.activityTime))
+            CcylInfoRow("报名时间", icon: "calendar.badge.plus", value: QeTimeRange.display(detail.bmTime))
+            if !detail.actionField.isEmpty {
+                CcylInfoRow("地点", icon: "mappin.and.ellipse", value: detail.actionField)
+            }
+            if !detail.limitNum.isEmpty {
+                CcylInfoRow("名额", icon: "person.2", value: detail.limitNum)
+            }
+            if !detail.typeName.isEmpty {
+                CcylInfoRow("类型", icon: "tag", value: detail.typeName)
+            }
         }
+        if detail.isQD == "1" || detail.isQT == "1" || !detail.qdTime.isEmpty {
+            Section {
+                if !detail.qdTypeName.isEmpty {
+                    CcylInfoRow("方式", icon: "checkmark.seal", value: detail.qdTypeName)
+                }
+                if !detail.qdTime.isEmpty {
+                    CcylInfoRow("签到", icon: "arrow.down.circle", value: QeTimeRange.display(detail.qdTime))
+                }
+                if !detail.qtTime.isEmpty {
+                    CcylInfoRow("签退", icon: "arrow.up.circle", value: QeTimeRange.display(detail.qtTime))
+                }
+            } header: {
+                Text("签到要求")
+            } footer: {
+                if !detail.qdMemo.isEmpty {
+                    Text(verbatim: detail.qdMemo)
+                }
+            }
+        }
+        Section("组织信息") {
+            if !detail.publishUnitName.isEmpty {
+                CcylInfoRow("发布单位", icon: "building.2", value: detail.publishUnitName)
+            }
+            if !detail.applyMenName.isEmpty {
+                CcylInfoRow("负责人", icon: "person", value: detail.applyMenName)
+            }
+            if !detail.yearTerm.isEmpty {
+                CcylInfoRow("学期", icon: "calendar", value: detail.yearTerm)
+            }
+            if !detail.collegeNoLimit.isEmpty {
+                CcylInfoRow("面向学院", icon: "graduationcap", value: detail.collegeNoLimit)
+            }
+            if !detail.specialtyNameLimit.isEmpty {
+                CcylInfoRow("面向专业", icon: "books.vertical", value: detail.specialtyNameLimit)
+            }
+        }
+        if !detail.actionIntro.isEmpty || !detail.memo.isEmpty {
+            Section("活动介绍") {
+                if !detail.actionIntro.isEmpty {
+                    Text(verbatim: detail.actionIntro)
+                        .font(.subheadline)
+                }
+                if !detail.memo.isEmpty {
+                    Text(verbatim: detail.memo)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func hasEnded(_ detail: QeActivityDetail) -> Bool {
+        QeTimeRange.endDate(detail.activityTime).map { $0 < Date() } ?? false
     }
 
     private func load() async {
@@ -539,25 +755,13 @@ struct QeSignInListPage: View {
     @State private var page = 1
     @State private var totalPages = 1
     @State private var isLoading = false
+    @State private var hasLoaded = false
     @State private var isLoadingMore = false
     @State private var errorMessage: String?
 
     var body: some View {
         List {
-            if let errorMessage, items.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: errorMessage)
-                } actions: {
-                    Button("重试") { Task { await reload() } }
-                        .buttonStyle(.borderedProminent)
-                }
-                .listRowBackground(Color.clear)
-            } else if items.isEmpty && !isLoading {
-                ContentUnavailableView("暂无待签到活动", systemImage: "checkmark.seal")
-                    .listRowBackground(Color.clear)
-            } else {
+            Section {
                 ForEach(items) { item in
                     if item.canSign {
                         NavigationLink {
@@ -572,71 +776,87 @@ struct QeSignInListPage: View {
                 if page < totalPages {
                     HStack {
                         Spacer()
-                        if isLoadingMore {
-                            ProgressView()
-                        } else {
-                            Button("加载更多") { Task { await loadMore() } }
-                        }
+                        ProgressView()
                         Spacer()
                     }
                     .listRowBackground(Color.clear)
+                    .onAppear { Task { await loadMore() } }
+                }
+            } footer: {
+                if !items.isEmpty {
+                    Text("仅在签到/签退时间段内可提交")
                 }
             }
         }
+        .listStyle(.insetGrouped)
+        .qeRefreshable { await reload() }
+        .overlay {
+            QeStateOverlay(
+                isLoading: !hasLoaded || (isLoading && items.isEmpty),
+                errorMessage: items.isEmpty ? errorMessage : nil,
+                isEmpty: items.isEmpty,
+                emptyTitle: "暂无待签到活动",
+                emptyIcon: "checkmark.seal",
+                emptyDescription: "已报名且需要签到的活动会出现在这里"
+            ) { Task { await reload() } }
+        }
         .navigationTitle("签到 / 签退")
         .navigationBarTitleDisplayMode(.inline)
-        .overlay {
-            if isLoading && items.isEmpty {
-                ProgressView("加载中…")
-            }
+        .task {
+            if !hasLoaded { await reload() }
         }
-        .refreshable { await reload() }
-        .task { await reload() }
     }
 
     private func row(_ item: QeSignItem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top) {
-                Text(item.actionName)
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text(item.statusText)
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(
-                        (item.canSign ? Color.blue : Color.gray).opacity(0.14),
-                        in: .capsule
-                    )
-                    .foregroundStyle(item.canSign ? .blue : .secondary)
-            }
-            if !item.actionType.isEmpty {
-                Text(item.actionType).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: item.actionName)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(2)
+                Spacer(minLength: 0)
+                QeBadge(verbatim: item.statusText, tint: statusTint(item))
             }
             if !item.actionTime.isEmpty {
-                Label(item.actionTime, systemImage: "clock")
-                    .font(.caption2).foregroundStyle(.secondary)
+                QeMetaLine(icon: "clock", text: QeTimeRange.display(item.actionTime))
             }
             if !item.actionField.isEmpty {
-                Label(item.actionField, systemImage: "mappin.and.ellipse")
-                    .font(.caption2).foregroundStyle(.secondary)
+                QeMetaLine(icon: "mappin.and.ellipse", text: item.actionField)
             }
-            if !item.qdTypeName.isEmpty {
-                Label(item.qdTypeName, systemImage: "qrcode")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            if !item.fzr.isEmpty {
-                Label("负责人 \(item.fzr)", systemImage: "person")
-                    .font(.caption2).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if !item.qdTypeName.isEmpty {
+                    QeBadge(verbatim: item.qdTypeName, tint: .accentColor)
+                }
+                if !item.actionType.isEmpty {
+                    QeBadge(verbatim: item.actionType, tint: .secondary)
+                }
+                Spacer(minLength: 0)
+                if !item.fzr.isEmpty {
+                    Text("负责人 \(item.fzr)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
         .padding(.vertical, 2)
     }
 
+    private func statusTint(_ item: QeSignItem) -> Color {
+        switch item.isSIgn {
+        case "1": return .accentColor
+        case "2", "3": return .green
+        default: return .secondary
+        }
+    }
+
     private func reload() async {
         page = 1
-        isLoading = items.isEmpty
+        isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
         do {
             let result = try await api.getSignInActivityList(pageIndex: 1)
             items = result.items
@@ -647,7 +867,7 @@ struct QeSignInListPage: View {
     }
 
     private func loadMore() async {
-        guard page < totalPages, !isLoadingMore else { return }
+        guard page < totalPages, !isLoadingMore, !isLoading else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
         do {
@@ -657,6 +877,7 @@ struct QeSignInListPage: View {
             items += result.items
             totalPages = max(result.totalPages, 1)
         } catch {
+            totalPages = page
         }
     }
 }
@@ -694,25 +915,43 @@ struct QeSignPage: View {
     private var needsScan: Bool { !needsCaptcha && !needsPhoto && !needsAttachment && !needsLocation }
 
     var body: some View {
-        Group {
+        List {
             if let info {
                 form(info)
-            } else if isLoading {
-                ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: errorMessage ?? "请重试")
-                } actions: {
-                    Button("重试") { Task { await load() } }
-                        .buttonStyle(.borderedProminent)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.interactively)
+        .overlay {
+            if info == nil {
+                QeStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
+                    Task { await load() }
+                }
+            }
+        }
+        .safeAreaBar(edge: .bottom) {
+            if info != nil {
+                VStack(spacing: 6) {
+                    // 未满足提交条件时在按钮上方提示缺什么
+                    if !canSubmit, let hint {
+                        Text(hint)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    CcylPrimaryActionButton(isLoading: isSubmitting, isDestructive: false) {
+                        Task { await submit() }
+                    } label: {
+                        Text("提交签到 / 签退")
+                    }
+                    .disabled(!canSubmit || isUploading)
                 }
             }
         }
         .navigationTitle("签到")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if info == nil { await load() }
+        }
         .alert("签到结果", isPresented: .init(
             get: { resultMessage != nil },
             set: { if !$0 { resultMessage = nil } }
@@ -751,118 +990,149 @@ struct QeSignPage: View {
         }
     }
 
+    @ViewBuilder
     private func form(_ info: QeSignInfo) -> some View {
-        List {
-            Section("活动") {
-                LabeledContent("活动", value: info.actionName)
-                if !info.qdTime.isEmpty { LabeledContent("签到时间", value: info.qdTime) }
-                if !info.qtTime.isEmpty { LabeledContent("签退时间", value: info.qtTime) }
-                if !info.qdMemo.isEmpty { LabeledContent("说明", value: info.qdMemo) }
+        Section {
+            Text(verbatim: info.actionName)
+                .font(.headline)
+                .padding(.vertical, 2)
+            if !info.qdTypeName.isEmpty {
+                CcylInfoRow("方式", icon: "checkmark.seal", value: info.qdTypeName)
             }
+            if !info.qdTime.isEmpty {
+                CcylInfoRow("签到", icon: "arrow.down.circle", value: QeTimeRange.display(info.qdTime))
+            }
+            if !info.qtTime.isEmpty {
+                CcylInfoRow("签退", icon: "arrow.up.circle", value: QeTimeRange.display(info.qtTime))
+            }
+        } footer: {
+            if !info.qdMemo.isEmpty {
+                Text(verbatim: info.qdMemo)
+            }
+        }
 
-            if needsCaptcha {
-                Section("验证码签到") {
-                    TextField("输入现场公布的验证码", text: $captchaText)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                }
+        if needsCaptcha {
+            Section("验证码") {
+                TextField("输入现场公布的验证码", text: $captchaText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.title3.monospaced())
             }
-            if needsPhoto {
-                Section("拍照签到") {
-                    if let photoImage {
-                        Image(uiImage: photoImage)
-                            .resizable().scaledToFill()
-                            .frame(height: 140)
-                            .clipShape(.rect(cornerRadius: 10))
-                    }
-                    HStack {
-                        Button {
-                            showCamera = true
-                        } label: {
-                            Label("拍照", systemImage: "camera")
+        }
+        if needsPhoto {
+            Section {
+                if let photoImage {
+                    Image(uiImage: photoImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 180)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(.rect(cornerRadius: 12))
+                        .overlay(alignment: .topTrailing) {
+                            if isUploading {
+                                ProgressView()
+                                    .padding(8)
+                                    .background(.regularMaterial, in: .circle)
+                                    .padding(8)
+                            }
                         }
-                        .disabled(isUploading)
-                        Spacer()
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            Label("从相册选择", systemImage: "photo.on.rectangle")
-                        }
-                        .disabled(isUploading)
-                    }
-                    if isUploading { ProgressView("上传中…") }
-                    if uploadedCount > 0 {
-                        Label("已上传 \(uploadedCount) 张", systemImage: "checkmark.circle")
-                            .font(.caption).foregroundStyle(.green)
-                    }
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                 }
-            }
-            if needsAttachment {
-                Section("附件签到") {
+                // 成对操作并排
+                HStack(spacing: 12) {
                     Button {
-                        showFileImporter = true
+                        showCamera = true
                     } label: {
-                        Label(attachmentName.map { "已选择：\($0)" } ?? "选择附件", systemImage: "paperclip")
+                        buttonLabel("拍照", icon: "camera")
                     }
-                    .disabled(isUploading)
-                    if isUploading { ProgressView("上传中…") }
-                    if uploadedCount > 0 {
-                        Label("已上传 \(uploadedCount) 个", systemImage: "checkmark.circle")
-                            .font(.caption).foregroundStyle(.green)
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        buttonLabel("相册", icon: "photo.on.rectangle")
                     }
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(isUploading)
+            } header: {
+                Text("拍照")
+            } footer: {
+                uploadStatus(unit: "张")
             }
-            if needsLocation {
-                Section("位置签到") {
-                    if !info.signPlcae.isEmpty {
-                        Label(info.signPlcae, systemImage: "location.fill")
-                            .font(.subheadline)
-                    }
-                    Button {
-                        Task { await locate() }
-                    } label: {
-                        if isLocating {
-                            HStack { ProgressView(); Text("定位中…") }
-                        } else {
-                            Label(!info.signPlcae.isEmpty ? "重新获取位置" : "获取当前位置",
-                                  systemImage: "location")
-                        }
-                    }
-                    .disabled(isLocating)
-                }
-            }
-            if needsScan {
-                Section {
-                    TextField("输入二维码内容", text: $qrContent)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } header: {
-                    Text("扫码签到")
-                } footer: {
-                    Text("现场扫码得到的内容可从组织方获取后手动输入。")
-                }
-            }
-
+        }
+        if needsAttachment {
             Section {
                 Button {
-                    Task { await submit() }
+                    showFileImporter = true
                 } label: {
-                    HStack {
-                        Spacer()
-                        if isSubmitting {
-                            ProgressView()
+                    HStack(spacing: 12) {
+                        Image(systemName: "paperclip")
+                            .frame(width: 24)
+                        if let attachmentName {
+                            Text(verbatim: attachmentName)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         } else {
-                            Text("提交签到/签退").font(.headline.weight(.semibold))
+                            Text("选择附件")
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
+                        if isUploading { ProgressView() }
                     }
                 }
-                .tint(.accentColor)
-                .disabled(isSubmitting || !canSubmit)
-                .listRowBackground(Color.clear)
+                .disabled(isUploading)
+            } header: {
+                Text("附件")
             } footer: {
-                if !canSubmit, let hint {
-                    Text(hint)
-                }
+                uploadStatus(unit: "个")
             }
+        }
+        if needsLocation {
+            Section {
+                if !info.signPlcae.isEmpty {
+                    CcylInfoRow("当前位置", icon: "location.fill", value: info.signPlcae)
+                }
+                Button {
+                    Task { await locate() }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "location")
+                            .frame(width: 24)
+                        Text(info.signPlcae.isEmpty ? "获取当前位置" : "重新定位")
+                        Spacer(minLength: 0)
+                        if isLocating { ProgressView() }
+                    }
+                }
+                .disabled(isLocating)
+            } header: {
+                Text("位置")
+            }
+        }
+        if needsScan {
+            Section {
+                TextField("输入二维码内容", text: $qrContent)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            } header: {
+                Text("扫码签到")
+            } footer: {
+                Text("现场扫码得到的内容可从组织方获取后手动输入。")
+            }
+        }
+    }
+
+    private func buttonLabel(_ title: LocalizedStringKey, icon: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+            Text(title)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func uploadStatus(unit: LocalizedStringKey) -> some View {
+        if isUploading {
+            Text("上传中…")
+        } else if uploadedCount > 0 {
+            Text("已上传 \(uploadedCount) \(Text(unit))")
+                .foregroundStyle(.green)
         }
     }
 
@@ -874,9 +1144,10 @@ struct QeSignPage: View {
         return !qrContent.isEmpty
     }
 
-    private var hint: String? {
+    private var hint: LocalizedStringKey? {
         if needsCaptcha { return "请输入验证码" }
         if needsPhoto && uploadedCount == 0 { return "请拍照并上传" }
+        if needsAttachment && uploadedCount == 0 { return "请选择并上传附件" }
         if needsLocation && info?.signPlcae.isEmpty != false { return "请获取位置" }
         if needsScan { return "请输入二维码内容" }
         return nil
@@ -964,7 +1235,7 @@ struct QeSignPage: View {
     }
 }
 
-// MARK: - 综测报告（学年列表）
+// MARK: - 历年综测报告（学年列表）
 
 struct QeReportPage: View {
     let api: QeApiService
@@ -973,93 +1244,107 @@ struct QeReportPage: View {
     @State private var yearOptions: [QeFilterOption] = []
     @State private var yearTime = ""
     @State private var isLoading = false
+    @State private var hasLoaded = false
     @State private var errorMessage: String?
 
     var body: some View {
         List {
-            if let errorMessage, items.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: errorMessage)
-                } actions: {
-                    Button("重试") { Task { await load() } }
-                        .buttonStyle(.borderedProminent)
-                }
-                .listRowBackground(Color.clear)
-            } else if items.isEmpty && !isLoading {
-                ContentUnavailableView("暂无综测报告", systemImage: "doc.plaintext")
-                    .listRowBackground(Color.clear)
-            } else {
+            ForEach(items) { item in
                 Section {
-                    if !yearOptions.isEmpty {
-                        Picker("学年", selection: $yearTime) {
-                            Text("全部学年").tag("")
-                            ForEach(yearOptions) { Text($0.text).tag($0.value) }
-                        }
-                        .onChange(of: yearTime) { _, _ in Task { await load() } }
-                    }
-                }
-                ForEach(items) { item in
                     NavigationLink {
-                        QeReportDetailPage(api: api, reportId: item.id)
+                        QeReportDetailPage(api: api, report: item)
                     } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(item.yearTime).font(.subheadline.weight(.semibold))
-                            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-                                GridRow {
-                                    Text("学业").font(.caption2).foregroundStyle(.secondary)
-                                    Text("综合").font(.caption2).foregroundStyle(.secondary)
-                                    Text("班级排名").font(.caption2).foregroundStyle(.secondary)
-                                    Text("专业排名").font(.caption2).foregroundStyle(.secondary)
-                                }
-                                GridRow {
-                                    Text(item.studyScore).font(.caption.weight(.medium))
-                                    Text(item.sumScore).font(.caption.weight(.medium))
-                                    Text(item.sumClassRank).font(.caption)
-                                    Text(item.sumSpecialtyRank).font(.caption)
-                                }
-                            }
-                            HStack(spacing: 6) {
-                                fiveEduBadge("德", item.typeScore1)
-                                fiveEduBadge("智", item.typeScore2)
-                                fiveEduBadge("体", item.typeScore3)
-                                fiveEduBadge("美", item.typeScore4)
-                                fiveEduBadge("劳", item.typeScore5)
-                            }
-                        }
-                        .padding(.vertical, 2)
+                        QeReportSummaryView(report: item)
                     }
+                } header: {
+                    Text(verbatim: item.yearTime)
                 }
             }
         }
-        .navigationTitle("综合素质评价报告")
-        .navigationBarTitleDisplayMode(.inline)
+        .listStyle(.insetGrouped)
+        .qeRefreshable { await load() }
         .overlay {
-            if isLoading && items.isEmpty { ProgressView("加载中…") }
+            QeStateOverlay(
+                isLoading: !hasLoaded || (isLoading && items.isEmpty),
+                errorMessage: items.isEmpty ? errorMessage : nil,
+                isEmpty: items.isEmpty,
+                emptyTitle: "暂无综测报告",
+                emptyIcon: "doc.text"
+            ) { Task { await load() } }
         }
-        .refreshable { await load() }
-        .task { await load() }
+        .navigationTitle(navigationTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .modifier(QeYearTitleMenu(options: yearOptions, selection: $yearTime))
+        .onChange(of: yearTime) { _, _ in Task { await load() } }
+        .task {
+            if !hasLoaded { await load() }
+        }
     }
 
-    private func fiveEduBadge(_ label: String, _ score: String) -> some View {
-        Text("\(label) \(score.isEmpty ? "-" : score)")
-            .font(.caption2)
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(Color.accentColor.opacity(0.12), in: .capsule)
+    private var navigationTitle: String {
+        yearOptions.first { $0.value == yearTime }?.text ?? String(localized: "历年综测报告")
     }
 
     private func load() async {
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
         do {
             let result = try await api.getEvaluationReportList(yearTime: yearTime)
-            items = result.page.items
+            items = result.page.items.sorted { $0.yearTime > $1.yearTime }
             if yearOptions.isEmpty { yearOptions = result.yearTime }
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
+    }
+}
+
+/// 学年筛选挂在导航标题菜单上（无选项时不显示菜单箭头）
+private struct QeYearTitleMenu: ViewModifier {
+    let options: [QeFilterOption]
+    @Binding var selection: String
+
+    func body(content: Content) -> some View {
+        if options.isEmpty {
+            content
+        } else {
+            content.toolbarTitleMenu {
+                Picker("学年", selection: $selection) {
+                    Text("全部学年").tag("")
+                    ForEach(options) { option in
+                        Text(verbatim: option.text).tag(option.value)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 学年报告概览：综合/学业/排名大数字 + 五育分一行
+struct QeReportSummaryView: View {
+    let report: QeReportYearItem
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Grid(horizontalSpacing: 8, verticalSpacing: 0) {
+                GridRow {
+                    QeStatCell(title: "综合", value: report.sumScore, highlight: .accentColor)
+                    QeStatCell(title: "学业", value: report.studyScore)
+                    QeStatCell(title: "班级排名", value: report.sumClassRank)
+                    QeStatCell(title: "专业排名", value: report.sumSpecialtyRank)
+                }
+            }
+            Divider()
+            HStack(spacing: 4) {
+                ForEach(Array(zip(QeFiveEduType.allCases, report.typeScores)), id: \.0) { type, score in
+                    QeStatCell(title: LocalizedStringKey(type.label), value: score, font: .subheadline.weight(.semibold))
+                }
+            }
+        }
+        .padding(.vertical, 8)
     }
 }
 
@@ -1075,105 +1360,212 @@ struct QeReportConfirmPage: View {
     @State private var errorMessage: String?
     @State private var isSubmitting = false
     @State private var resultMessage: String?
+    @State private var showConfirmDialog = false
+    @State private var confirmed = false
+
+    private var needsConfirm: Bool {
+        guard let order, !confirmed else { return false }
+        return order.judgeScore.canConfirm
+    }
 
     var body: some View {
-        Group {
+        List {
             if let order {
-                list(order)
-            } else if isLoading {
-                ProgressView("加载中…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: errorMessage ?? "请重试")
-                } actions: {
-                    Button("重试") { Task { await load() } }
-                        .buttonStyle(.borderedProminent)
+                content(order)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .qeRefreshable { await load() }
+        .overlay {
+            if order == nil {
+                QeStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
+                    Task { await load() }
+                }
+            }
+        }
+        .safeAreaBar(edge: .bottom) {
+            if needsConfirm {
+                CcylPrimaryActionButton(isLoading: isSubmitting, isDestructive: false) {
+                    showConfirmDialog = true
+                } label: {
+                    Text("确认综测报告")
+                }
+                // 挂在按钮上，气泡从按钮弹出
+                .confirmationDialog(
+                    "确认后即视为对本学年综测结果无异议",
+                    isPresented: $showConfirmDialog,
+                    titleVisibility: .visible
+                ) {
+                    Button("确认报告") { Task { await confirm() } }
+                    Button("取消", role: .cancel) {}
                 }
             }
         }
         .navigationTitle("报告确认")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if order == nil { await load() }
+        }
         .alert("操作结果", isPresented: .init(
             get: { resultMessage != nil },
             set: { if !$0 { resultMessage = nil } }
         )) {
-            Button("好", role: .cancel) {}
+            Button("好", role: .cancel) {
+                if confirmed { dismiss() }
+            }
         } message: {
             Text(verbatim: resultMessage ?? "")
         }
-        .task { await load() }
     }
 
-    private func list(_ order: QeReportOrder) -> some View {
-        List {
-            Section("批次") {
-                LabeledContent("名称", value: order.orderConfig.orderName)
-                LabeledContent("学年", value: order.orderConfig.yearTime)
-                LabeledContent("阶段", value: order.orderConfig.judgeJc)
-                LabeledContent("状态", value: order.orderConfig.statusName)
-                if !order.orderConfig.beTime.isEmpty {
-                    LabeledContent("时间", value: order.orderConfig.beTime)
-                }
-                if !order.orderConfig.tip.isEmpty {
-                    Text(order.orderConfig.tip).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Section("学生信息") {
-                LabeledContent("姓名", value: order.studentInfo.name)
-                LabeledContent("学号", value: order.studentInfo.studentId)
-                LabeledContent("学院", value: order.studentInfo.collegeName)
-                LabeledContent("专业", value: order.studentInfo.specialtyName)
-                if !order.studentInfo.className.isEmpty {
-                    LabeledContent("班级", value: order.studentInfo.className)
-                }
-            }
-            Section("成绩") {
-                LabeledContent("综合素质测评成绩", value: order.judgeScore.sumScore)
-                LabeledContent("学业成绩", value: order.judgeScore.studyScore)
-                LabeledContent("五育素质成绩", value: order.judgeScore.typeScore)
-                LabeledContent("班级排名百分位", value: order.judgeScore.sumClassRankBL)
-                LabeledContent("专业排名百分位", value: order.judgeScore.sumSpecialtyRankBL)
-                if !order.judgeScore.statusName.isEmpty {
-                    LabeledContent("状态", value: order.judgeScore.statusName)
-                }
-            }
-            if !order.ksScore.isEmpty {
-                Section("课程成绩") {
-                    ForEach(Array(order.ksScore.enumerated()), id: \.offset) { _, row in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row["CourseName"] ?? row["TermNoText"] ?? "")
-                                .font(.subheadline)
-                            HStack {
-                                Text(row["TermNoText"] ?? "").font(.caption).foregroundStyle(.secondary)
-                                Spacer()
-                                Text(row["Score"] ?? "").font(.caption.weight(.semibold))
-                            }
-                        }
+    @ViewBuilder
+    private func content(_ order: QeReportOrder) -> some View {
+        let config = order.orderConfig
+        let score = order.judgeScore
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: config.orderName)
+                        .font(.headline)
+                    Spacer(minLength: 8)
+                    if confirmed || score.isConfirmed {
+                        QeBadge(text: "已确认", tint: .green)
+                    } else if score.canConfirm {
+                        QeBadge(text: "未确认", tint: .orange)
                     }
                 }
-            }
-            Section {
-                Button {
-                    Task { await confirm() }
-                } label: {
-                    HStack {
-                        Spacer()
-                        if isSubmitting { ProgressView() } else {
-                            Text("确认综测报告").font(.headline.weight(.semibold))
-                        }
-                        Spacer()
-                    }
+                if !config.beTime.isEmpty {
+                    QeMetaLine(icon: "calendar", text: config.beTime)
                 }
-                .tint(.accentColor)
-                .disabled(isSubmitting)
-                .listRowBackground(Color.clear)
-            } footer: {
-                Text("确认后即视为对本学年综测结果无异议。")
+            }
+            .padding(.vertical, 4)
+        } footer: {
+            if !config.tip.isEmpty {
+                Text(verbatim: config.tip.trimmingCharacters(in: .whitespaces))
             }
         }
-        .refreshable { await load() }
+
+        Section {
+            VStack(spacing: 14) {
+                Grid(horizontalSpacing: 8) {
+                    GridRow {
+                        QeStatCell(title: "综测成绩", value: score.sumScore, highlight: .accentColor)
+                        QeStatCell(title: "学业成绩", value: score.studyScore)
+                        // RankBL 实测各项恒为 "5"、与真实名次（如 3/11）不符，语义不明不展示
+                        QeStatCell(title: "学业折算", value: studyConverted(score.studyFormula))
+                    }
+                }
+                Divider()
+                HStack(spacing: 4) {
+                    ForEach(Array(zip(QeFiveEduType.allCases, score.typeScores)), id: \.0) { type, value in
+                        QeStatCell(title: LocalizedStringKey(type.label), value: value, font: .subheadline.weight(.semibold))
+                    }
+                }
+            }
+            .padding(.vertical, 8)
+        } header: {
+            Text("成绩")
+        } footer: {
+            if !score.studyFormula.isEmpty {
+                Text("学业折算 = \(score.studyFormula)")
+            }
+        }
+
+        if !order.actionTypes.isEmpty {
+            Section {
+                ForEach(order.actionTypes) { type in
+                    DisclosureGroup {
+                        ForEach(type.added) { item in
+                            actionItemRow(item, sign: "+")
+                        }
+                        ForEach(type.subtracted) { item in
+                            actionItemRow(item, sign: "−")
+                        }
+                        if !type.formula.isEmpty {
+                            Text("计分：\(type.formula)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    } label: {
+                        HStack {
+                            Text(verbatim: type.typeName)
+                            Spacer()
+                            Text(verbatim: typeScore(type, in: score))
+                                .font(.body.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
+            } header: {
+                Text("五育明细")
+            }
+        }
+
+        if !order.ksScore.isEmpty {
+            Section {
+                ForEach(QeCourseScore.groupedByTerm(order.ksScore)) { group in
+                    DisclosureGroup {
+                        ForEach(group.items) { course in
+                            QeCourseScoreRow(course: course)
+                        }
+                    } label: {
+                        HStack {
+                            Text(verbatim: group.term)
+                            Spacer()
+                            Text("\(group.items.count) 门")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("课程成绩")
+            }
+        }
+
+        Section("学生信息") {
+            CcylInfoRow("姓名", icon: "person", value: order.studentInfo.name)
+            CcylInfoRow("学号", icon: "number", value: order.studentInfo.studentId)
+            CcylInfoRow("学院", icon: "building.columns", value: order.studentInfo.collegeName)
+            CcylInfoRow("专业", icon: "graduationcap", value: order.studentInfo.specialtyName)
+            if !order.studentInfo.className.isEmpty {
+                CcylInfoRow("班级", icon: "person.3", value: order.studentInfo.className)
+            }
+        }
+    }
+
+    private func actionItemRow(_ item: QeReportActionType.Item, sign: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: item.name)
+                    .font(.subheadline)
+                let meta = [item.project, item.yearTime].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !meta.isEmpty {
+                    Text(verbatim: meta)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: "\(sign)\(item.score)")
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(sign == "+" ? Color.green : Color.red)
+        }
+    }
+
+    /// 「88.74×80.00%=70.99」→「70.99」
+    private func studyConverted(_ formula: String) -> String {
+        formula.components(separatedBy: "=").last ?? ""
+    }
+
+    /// 该五育的最终得分：优先 JudgeScore.TypeScoreN，回退计分式等号右侧
+    private func typeScore(_ type: QeReportActionType, in score: QeReportOrder.JudgeScore) -> String {
+        if let i = QeFiveEduType.allCases.firstIndex(where: { $0.rawValue == type.typeId }),
+           i < score.typeScores.count, !score.typeScores[i].isEmpty {
+            return QeScoreText.trimmed(score.typeScores[i])
+        }
+        return type.formula.components(separatedBy: "=").last.map(QeScoreText.trimmed) ?? "-"
     }
 
     private func load() async {
@@ -1192,127 +1584,418 @@ struct QeReportConfirmPage: View {
         defer { isSubmitting = false }
         do {
             let result = try await api.saveReportConfirm()
-            resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? "已确认" : "确认失败") : result.errmsg
             if result.isSuccess {
+                confirmed = true
                 onConfirmed?()
-                try? await Task.sleep(for: .seconds(1))
-                dismiss()
             }
+            resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? "已确认" : "确认失败") : result.errmsg
         } catch {
             resultMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
     }
 }
 
-// MARK: - 综测报告详情（学业 + 五育页签）
+// MARK: - 综测报告详情（学业 + 五育分段）
 
 struct QeReportDetailPage: View {
     let api: QeApiService
-    let reportId: String
+    let report: QeReportYearItem
 
     private struct Tab: Identifiable, Hashable {
         let typeId: String
         let title: String
+        /// 在学年报告五育分中的下标（学业为 nil）
+        let scoreIndex: Int?
         var id: String { typeId }
     }
 
-    private static let tabs: [Tab] = [
-        Tab(typeId: "2", title: "专业学习"),
-        Tab(typeId: QeFiveEduType.deyu.rawValue, title: QeFiveEduType.deyu.label),
-        Tab(typeId: QeFiveEduType.zhiyu.rawValue, title: QeFiveEduType.zhiyu.label),
-        Tab(typeId: QeFiveEduType.tiyu.rawValue, title: QeFiveEduType.tiyu.label),
-        Tab(typeId: QeFiveEduType.meiyu.rawValue, title: QeFiveEduType.meiyu.label),
-        Tab(typeId: QeFiveEduType.laoyu.rawValue, title: QeFiveEduType.laoyu.label),
-    ]
+    private static let tabs: [Tab] = [Tab(typeId: "2", title: "学业", scoreIndex: nil)]
+        + QeFiveEduType.allCases.enumerated().map { Tab(typeId: $1.rawValue, title: $1.label, scoreIndex: $0) }
 
     @State private var selectedTab: Tab = QeReportDetailPage.tabs[0]
     @State private var details: [String: QeReportDetail] = [:]
-    @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var loadingTabs: Set<String> = []
+    @State private var errors: [String: String] = [:]
+
+    private var detail: QeReportDetail? { details[selectedTab.typeId] }
 
     var body: some View {
+        // 各分段共用一个 List：切换不重建导航栏与分段控件
         List {
+            // 同活动列表：分段控件放列表首行，避免与下拉刷新指示器重叠
             Section {
-                Picker("维度", selection: $selectedTab) {
-                    ForEach(Self.tabs) { Text($0.title).tag($0) }
+                QeSegmentedRow {
+                    Picker("维度", selection: $selectedTab) {
+                        ForEach(Self.tabs) { Text(verbatim: $0.title).tag($0) }
+                    }
                 }
-                .pickerStyle(.menu)
-                .onChange(of: selectedTab) { _, _ in Task { await load(selected: selectedTab) } }
             }
-            if let detail = details[selectedTab.typeId] {
-                Section {
-                    LabeledContent("总分", value: detail.allScore.isEmpty ? "-" : detail.allScore)
-                    if !detail.className.isEmpty {
-                        LabeledContent("班级", value: detail.className)
+            Section {
+                header
+            }
+            if let detail {
+                if selectedTab.scoreIndex == nil {
+                    ForEach(QeCourseScore.groupedByTerm(detail.ksScore)) { group in
+                        Section {
+                            ForEach(group.items) { course in
+                                QeCourseScoreRow(course: course)
+                            }
+                        } header: {
+                            Text(verbatim: group.term)
+                        }
                     }
-                }
-                if !detail.actionScores.isEmpty {
-                    Section("活动明细") {
+                } else if !detail.actionScores.isEmpty {
+                    Section {
                         ForEach(detail.actionScores) { score in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(score.name).font(.subheadline)
-                                HStack {
-                                    if !score.time.isEmpty {
-                                        Text(score.time).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Text(score.score.isEmpty ? "-" : score.score)
-                                        .font(.caption.weight(.semibold))
-                                }
-                            }
+                            actionRow(score)
+                        }
+                    } header: {
+                        Text("计分活动")
+                    } footer: {
+                        if !detail.allScore.isEmpty {
+                            Text("活动分合计 \(detail.allScore)")
                         }
                     }
                 }
-                if selectedTab.typeId == "2", !detail.ksScore.isEmpty {
-                    Section("课程成绩") {
-                        ForEach(Array(detail.ksScore.enumerated()), id: \.offset) { _, row in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(row["CourseName"] ?? row["TermNoText"] ?? "")
-                                    .font(.subheadline)
-                                HStack {
-                                    Text(row["TermNoText"] ?? "").font(.caption).foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text(row["Score"] ?? "").font(.caption.weight(.semibold))
-                                }
-                            }
-                        }
-                    }
-                }
-                if detail.actionScores.isEmpty && detail.ksScore.isEmpty {
-                    ContentUnavailableView("暂无记录", systemImage: "tray")
-                        .listRowBackground(Color.clear)
-                }
-            } else if isLoading {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("加载中…").foregroundStyle(.secondary)
-                }
-            } else if let errorMessage {
+            }
+        }
+        .listStyle(.insetGrouped)
+        // 首行是分段控件，收紧分组列表默认的顶部留白
+        .contentMargins(.top, 8, for: .scrollContent)
+        .qeRefreshable {
+            // 刷新期间保留旧内容（先清空会让列表塌缩、刷新指示器下的内容跳动）
+            await load(selectedTab, force: true)
+        }
+        .overlay {
+            contentState
+        }
+        .navigationTitle(report.yearTime)
+        .navigationBarTitleDisplayMode(.inline)
+        // GetEvaluationReport 服务端单次 2~4s（实测，与响应体大小无关）：进页即并行
+        // 预取全部分段，切换时多半已就绪。非结构化 Task：切换分段不会取消在途请求
+        .onChange(of: selectedTab) { _, tab in Task { await load(tab) } }
+        .task {
+            for tab in [selectedTab] + Self.tabs.filter({ $0 != selectedTab }) {
+                Task { await load(tab) }
+            }
+        }
+    }
+
+    /// 顶部：该维度得分大字 + 班级
+    private var header: some View {
+        let value = selectedTab.scoreIndex.map { report.typeScores[$0] } ?? report.studyScore
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: QeScoreText.trimmed(value).isEmpty ? "-" : QeScoreText.trimmed(value))
+                    .font(.largeTitle.bold())
+                    .monospacedDigit()
+                    .foregroundStyle(.tint)
+                Text(selectedTab.scoreIndex == nil ? "学业成绩" : "\(selectedTab.title)成绩")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            if let className = detail?.className, !className.isEmpty {
+                Text(verbatim: className)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var contentState: some View {
+        let id = selectedTab.typeId
+        if detail == nil {
+            if let error = errors[id] {
                 ContentUnavailableView {
                     Label("加载失败", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text(verbatim: errorMessage)
+                    Text(verbatim: error)
                 } actions: {
-                    Button("重试") { Task { await load(selected: selectedTab) } }
+                    Button("重试") { Task { await load(selectedTab) } }
                         .buttonStyle(.borderedProminent)
                 }
-                .listRowBackground(Color.clear)
+            } else {
+                ProgressView()
             }
+        } else if let detail, detail.actionScores.isEmpty && detail.ksScore.isEmpty {
+            ContentUnavailableView("暂无记录", systemImage: "tray")
         }
-        .navigationTitle("报告详情")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await load(selected: selectedTab) }
     }
 
-    private func load(selected tab: Tab) async {
-        guard details[tab.typeId] == nil else { return }
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
+    private func actionRow(_ score: QeReportDetail.ActionScore) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: score.name)
+                    .font(.subheadline)
+                let meta = [score.project, score.time].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !meta.isEmpty {
+                    Text(verbatim: meta)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: score.score.isEmpty ? "-" : score.score)
+                .font(.headline)
+                .monospacedDigit()
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func load(_ tab: Tab, force: Bool = false) async {
+        guard force || details[tab.typeId] == nil, !loadingTabs.contains(tab.typeId) else { return }
+        if !force, let cached = QeReportDetailCache.get(reportId: report.id, typeId: tab.typeId) {
+            details[tab.typeId] = cached
+            return
+        }
+        loadingTabs.insert(tab.typeId)
+        errors[tab.typeId] = nil
+        defer { loadingTabs.remove(tab.typeId) }
         do {
-            details[tab.typeId] = try await api.getEvaluationReport(id: reportId, typeId: tab.typeId)
+            let detail = try await api.getEvaluationReport(id: report.id, typeId: tab.typeId)
+            details[tab.typeId] = detail
+            QeReportDetailCache.set(detail, reportId: report.id, typeId: tab.typeId)
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            errors[tab.typeId] = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+        }
+    }
+}
+
+/// 报告详情进程内缓存：往年报告基本不变，重进同一报告无需再等服务端 2~4s。
+/// 仅内存、不落盘；下拉刷新按分段清除
+@MainActor
+enum QeReportDetailCache {
+    private static var store: [String: QeReportDetail] = [:]
+
+    private static func key(_ reportId: String, _ typeId: String) -> String { "\(reportId)|\(typeId)" }
+
+    static func get(reportId: String, typeId: String) -> QeReportDetail? {
+        store[key(reportId, typeId)]
+    }
+
+    static func set(_ detail: QeReportDetail, reportId: String, typeId: String) {
+        store[key(reportId, typeId)] = detail
+    }
+
+    static func remove(reportId: String, typeId: String) {
+        store[key(reportId, typeId)] = nil
+    }
+
+    static func removeAll() { store.removeAll() }
+}
+
+// MARK: - 共用组件
+
+/// 课程成绩行：课程名 + 类型/学分/绩点，右侧成绩（不及格标红）
+struct QeCourseScoreRow: View {
+    let course: QeCourseScore
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: course.courseName)
+                    .font(.subheadline.weight(.medium))
+                Text(verbatim: meta)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: course.score.isEmpty ? "-" : course.score)
+                .font(.headline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(isFailing ? Color.red : Color.primary)
+        }
+        .padding(.vertical, 1)
+    }
+
+    private var meta: String {
+        var parts: [String] = []
+        if !course.courseTypeName.isEmpty { parts.append(course.courseTypeName) }
+        if !course.credit.isEmpty { parts.append(String(localized: "\(course.credit) 学分")) }
+        if !course.gradePoint.isEmpty { parts.append(String(localized: "绩点 \(course.gradePoint)")) }
+        if !course.makeupScore.isEmpty { parts.append(String(localized: "补考 \(course.makeupScore)")) }
+        return parts.joined(separator: " · ")
+    }
+
+    private var isFailing: Bool {
+        guard let value = Double(course.score) else { return false }
+        return value < 60
+    }
+}
+
+/// 大数字统计格（与成绩页统计同一视觉语言）
+struct QeStatCell: View {
+    let title: LocalizedStringKey
+    let value: String
+    var highlight: Color? = nil
+    var font: Font = .title3.bold()
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(verbatim: display)
+                .font(font)
+                .monospacedDigit()
+                .foregroundStyle(highlight ?? Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var display: String {
+        let trimmed = QeScoreText.trimmed(value)
+        return trimmed.isEmpty ? "-" : trimmed
+    }
+}
+
+/// 列表卡片元信息行：固定宽度小图标 + 单行文字
+/// （不用 Label：List 行内复合布局里 Label 图标会被放大、错位）
+struct QeMetaLine: View {
+    let icon: String
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .frame(width: 14)
+            Text(verbatim: text)
+                .lineLimit(1)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// 小胶囊徽标
+struct QeBadge: View {
+    private let text: Text
+    let tint: Color
+
+    init(text: LocalizedStringKey, tint: Color) {
+        self.text = Text(text)
+        self.tint = tint
+    }
+
+    init(verbatim: String, tint: Color) {
+        self.text = Text(verbatim: verbatim)
+        self.tint = tint
+    }
+
+    var body: some View {
+        text
+            .font(.caption2.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(tint.opacity(0.14), in: .capsule)
+            .foregroundStyle(tint)
+    }
+}
+
+/// 下拉刷新 + 刷新后重建 List。下拉/刷新期间若列表内容变化（如刚切页签的数据恰在
+/// 下拉时落地、刷新后条数变化、并行加载的分区落地），系统刷新控件收回时把顶部 inset
+/// 多减一个指示器高度，列表「顶部」永久上移、首行被压到导航栏下；scrollTo(edge: .top)
+/// 也救不回（顶部本身已错，iOS 27 实测）。指示器收回后重建 List，换一个 inset 正确的
+/// 滚动视图（刷新后本就停在顶部，重建无可见跳变）。须紧跟在 List 的样式修饰符之后使用，
+/// 使 `.id` 只作用于 List 本身
+private struct QeRefreshableList: ViewModifier {
+    let action: @Sendable () async -> Void
+    @State private var generation = 0
+
+    func body(content: Content) -> some View {
+        content
+            .id(generation)
+            .refreshable {
+                await action()
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    generation += 1
+                }
+            }
+    }
+}
+
+extension View {
+    func qeRefreshable(_ action: @escaping @Sendable () async -> Void) -> some View {
+        modifier(QeRefreshableList(action: action))
+    }
+}
+
+/// 列表首行的分段控件：透明行背景、与分组卡片左右对齐
+struct QeSegmentedRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+    }
+}
+
+/// 页面状态覆盖层：失败 → 加载中 → 空态（有数据时不显示）
+struct QeStateOverlay: View {
+    var isLoading: Bool
+    var errorMessage: String?
+    var isEmpty = false
+    var loadingTitle: LocalizedStringKey = "加载中…"
+    var emptyTitle: LocalizedStringKey = "暂无数据"
+    var emptyIcon = "tray"
+    var emptyDescription: LocalizedStringKey? = nil
+    var searchText = ""
+    /// 列表本身为空时需不透明底色（空 List 不画分组底色）；列表有固定行时传 false
+    var opaque = true
+    let retry: () -> Void
+
+    /// 有数据时不渲染任何东西（否则下面的背景会整页盖住列表）
+    private var isShowing: Bool {
+        errorMessage != nil || isLoading || isEmpty
+    }
+
+    var body: some View {
+        // 空 List 不绘制分组底色：状态视图自带同色背景，与有数据时观感一致。
+        // 背景只能挂在「确实在显示」的分支上：对可空内容直接加 frame/background
+        // 会渲染出整页底色，把列表盖住
+        if isShowing {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(opaque ? Color(.systemGroupedBackground) : Color.clear)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let errorMessage {
+            ContentUnavailableView {
+                Label("加载失败", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(verbatim: errorMessage)
+            } actions: {
+                Button("重试", action: retry)
+                    .buttonStyle(.borderedProminent)
+            }
+        } else if isLoading {
+            ProgressView(loadingTitle)
+        } else if isEmpty {
+            if !searchText.isEmpty {
+                ContentUnavailableView.search(text: searchText)
+            } else {
+                ContentUnavailableView {
+                    Label(emptyTitle, systemImage: emptyIcon)
+                } description: {
+                    if let emptyDescription { Text(emptyDescription) }
+                }
+            }
         }
     }
 }

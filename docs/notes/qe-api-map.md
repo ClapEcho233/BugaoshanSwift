@@ -36,8 +36,8 @@ ScuAuth(L3) ──Bearer + 桌面UA──▶ id.scu.edu.cn/enduser/sp/sso/scdxpl
 
 | 端点 | 方法/参数 | 说明 |
 |---|---|---|
-| `StudentJudge2/GetIndex` | GET | 五育统计 `FiveEduColumn[{TypeName,TypeId,OverNum,GetScore,JLScore}]`、`StuInfo`、`KSScore`（课程成绩）、`IsReportConfirm`（报告待确认=false） |
-| `StudentJudge2/GetActivityPageList` | GET query: status(1进行中/2已结束), typeId(0001德…0005劳/空全部), pageIndex, yearTime, publishUnitNo, actionType, activityLevel, activityName, cyStatus, ddType | 响应含筛选字典 YearTime/ActionType/ActivityLevel/CYStatus + `PageData{CurrentPage,TotalPages,TotalItems,ItemsPerPage,Items[]}`；Item 关键字段：Id, ActionName, ActionTime, BMTime, ActionField, ActionType(大类), TypeName(具体), ActionLevel, SignStatus(1已报名), QDStatus/QTStatus(1已签), IsQD/IsQT(需签) |
+| `StudentJudge2/GetIndex` | GET | 五育统计 `FiveEduColumn[{TypeName,TypeId,OverNum,GetScore,JLScore}]`、`StuInfo`、`KSScore`（课程成绩）、`IsReportConfirm`（**true = 待确认**，确认后 false；H5 首页 `1==IsReportConfirm` 时弹「请确认我的评价报告！」） |
+| `StudentJudge2/GetActivityPageList` | GET query: status(**1 可参与 / 2 已参与**，H5 chunk 82 页签；2 = 本人已报名的全部活动), typeId(0001德…0005劳/空全部), pageIndex, yearTime, publishUnitNo, actionType, activityLevel, activityName, cyStatus, ddType | 响应含筛选字典 YearTime/ActionType/ActivityLevel/CYStatus + `PageData{CurrentPage,TotalPages,TotalItems,ItemsPerPage,Items[]}`；Item 关键字段：Id, ActionName, ActionTime, BMTime, ActionField, ActionType(大类), TypeName(具体), ActionLevel, SignStatus(1已报名), QDStatus/QTStatus(1已签), IsQD/IsQT(需签) |
 | `StudentJudge2/GetActivityDetail?id=` | GET | `Data{...同上+ LimitNum名额, QDTime/QTTime, QDTypeName, QDMemo, CollegeNoLimit, SpecialtyNameLimit}` + `ActionRole[]`（可选参与角色 {text,value}） |
 | `StudentJudge2/SaveApplyActivity` | POST **form**: ActionId, UserRole(可选) | `{errcode, errmsg}` |
 | `StudentJudge2/CancelApply?id=` | GET | 同上 |
@@ -60,15 +60,29 @@ ScuAuth(L3) ──Bearer + 桌面UA──▶ id.scu.edu.cn/enduser/sp/sso/scdxpl
 
 | 端点 | 方法/参数 | 说明 |
 |---|---|---|
-| `StudentJudge2/GetEvaluationReportPage` | GET | 报告确认页：`OrderConfig{OrderName,YearTime,JudgeJc,StatusName,BETime,Tip,Remark}` + `StudentInfo{Name,StudentId,CollegeName,SpecialtyName,ClassName}` + `JudgeScore{SumScore,StudyScore,TypeScore,SumClassRankBL,SumSpecialtyRankBL,StudyClassRankBL,StudySpecialtyRankBL,StatusName}` + `KSScore[]` |
-| `StudentJudge2/SaveReportConfirm` | GET | 确认提交 `{errcode, errmsg}` |
-| `StudentJudge2/GetEvaluationReportList?yearTime=` | GET | 学年列表：YearTime 字典 + PageData.Items：Id, YearTime, StudyScore, TypeScore1~5(德~劳), SumScore, SumClassRank, SumSpecialtyRank |
-| `StudentJudge2/GetEvaluationReport?Id=&typeId=` | GET | typeId：`2`=专业学习，`0001`~`0005`=五育；响应：TitleName, ClassName, FiveEduActionAllScore(总分), FiveEduActionScore[{ActionName,Score,ActionTime}], KSScore[] |
+| `StudentJudge2/GetEvaluationReportPage` | GET | 报告确认页：`OrderConfig{OrderName,YearTime,JudgeJc,StatusName(未确认),BETime,Tip,Remark}` + `StudentInfo{Name,StudentId,CollegeName,SpecialtyName,ClassName}` + `JudgeScore{SumScore,StudyScore,TypeScore1~5(德~劳),StudyPercent,*RankBL,StatusName}` + 根级 `StudyLastScore`（学业折算式「88.74×80.00%=70.99」）+ `ActionTypeList[{TypeId,TypeName,LastScore(计分式),AddActionList/SubActionList[{ActiveThing,ProjectName,YearTime,StuScore}]}]` + `KSScore[]` |
+| `StudentJudge2/SaveReportConfirm` | GET（无参数，H5 chunk 57 同形） | 确认提交 `{errcode, errmsg}`，errcode 0 成功 |
+| `StudentJudge2/GetEvaluationReportList?yearTime=` | GET | 学年列表：YearTime 字典 + **`PageData` 直接是条目数组**（非分页信封）：Id, YearTime, StudyScore, TypeScore1~5(德~劳), SumScore, SumClassRank(「3/11」), SumSpecialtyRank |
+| `StudentJudge2/GetEvaluationReport?Id=&typeId=` | GET | typeId：`2`=专业学习，`0001`~`0005`=五育；响应：TitleName（「德育成绩排名(前5%)」）, ClassName, FiveEduActionAllScore（**数字**，活动分合计，学业页签无）, FiveEduActionScore[{ActionThing,Credit,ProjectName,YearTerm,TypeName}], KSScore[]（学业页签） |
+
+**实测字段坑（2026-09-28 真实响应核对）**：
+
+- `KSScore[]`：`Score` 在首页/确认页为空，成绩在 `ZKScore`（正考）/ `BKScore`（补考）/ `HKScore`（缓考）；报告详情页 `Score` 有值。另有 `Credit`、`CourseTypeName`、`GradePoint`。
+- 所有筛选字典（YearTime/ActivityLevel/…）首项为 `{text:"",value:""}` 的「全部」占位，解析时过滤。
+- **`GetEvaluationReport` 服务端慢**：单次 2.3~4.2s（与响应体大小无关，435B 也要 2s+；同 host 其他端点 0.1~0.5s，
+  token 已缓存、鉴权 0ms）。6 个页签并发请求可重叠，约 5.5s 全部返回 → 详情页进页即并行预取全部页签，
+  结果进 `QeReportDetailCache`（内存，登出清空）。
+- **确认状态看 `JudgeScore.StatusName`**（"0" 未确认 → H5 才显示确认按钮；"1" 已确认）。
+  `OrderConfig.StatusName` 是批次级文案，本人确认后仍为「未确认」，不能用来判断（2026-09-28 实测确认前后对比）。
+- `*RankBL` 与 TitleName 中的百分比实测恒为 5，与真实名次（如 3/11）不符，语义不明，UI 不展示。
+- 首页 `FiveEduColumn`（OverNum/GetScore/JLScore，「6 次」）与实际不符（如本学年团日已签到仍显示已获得 0），**UI 不再使用**。
+  五育活动数改为自算：拉全部 `status=2` 已参与活动，`SignStatus=1` 且（`IsQD≠1` 或 `QDStatus=1`）且（`IsQT≠1` 或 `QTStatus=1`）
+  计入；`ActionType` 首字映射五育，`YearTime` 取「XXXX-XXXX学年」分组（`QeFiveEduTally`）。列表 `Score` 实测恒为空，无直接「已计入」字段。
 
 ## 3. UI 结构（Features/Campus/Qe）
 
-- `QePage`：登录门 → GetIndex → 五育统计 + 入口（活动报名 / 签到签退 / 综测报告）+
-  `IsReportConfirm == false` 时的「报告待确认」入口。
+- `QePage`：登录门 → GetIndex + GetEvaluationReportList 并行 → 「报告待确认」入口（`IsReportConfirm == false`）
+  + 最新学年报告概览（综合/学业/排名 + 五育分）+ 自算五育活动数（按学年切换，点入已参与列表）+ 入口（活动报名 / 签到签退 / 历年报告）。
 - `QeActivitiesPage` → `QeActivityDetailPage`（报名/取消报名/参与角色）。
 - `QeSignInListPage` → `QeSignPage`（按 QDType 分形态：验证码/拍照+相册/附件/定位+服务端反查/扫码内容）。
 - `QeReportPage` → `QeReportDetailPage`（学业+五育页签）；`QeReportConfirmPage` 确认。

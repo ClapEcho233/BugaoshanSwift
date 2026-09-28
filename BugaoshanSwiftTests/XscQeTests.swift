@@ -371,21 +371,46 @@ final class XscQeTests: XCTestCase {
         XCTAssertEqual(list.page.items[0].sumScore, "92.5")
         XCTAssertEqual(list.page.items[0].sumClassRank, "3/60")
 
+        // 实测形态：PageData 直接是数组；YearTime 首项为空占位
+        let arrayFixture = """
+        {"PageData":[{"Id":"7c44","StudyScore":"88.74","TypeScore1":"70.00","TypeScore2":"32.50",
+           "TypeScore3":"10.00","TypeScore4":"20.00","TypeScore5":"40.00","SumScore":"80.69",
+           "SumClassRank":"3/11","SumSpecialtyRank":"93/194","YearTime":"2025-2026学年"}],
+         "YearTime":[{"text":"","value":""},{"text":"2025-2026学年","value":"2025-2026"}]}
+        """
+        let arrayList = QeReportListResult.fromJson(
+            try SafeJSON.parseObject(arrayFixture, api: "fixture"))
+        XCTAssertEqual(arrayList.page.items.map(\.id), ["7c44"])
+        XCTAssertEqual(arrayList.page.items[0].typeScores, ["70.00", "32.50", "10.00", "20.00", "40.00"])
+        XCTAssertEqual(arrayList.yearTime.map(\.value), ["2025-2026"], "空占位项应被过滤")
+
         let orderFixture = """
         {"OrderConfig":{"OrderName":"2025-2026学年综测","YearTime":"2025-2026学年","JudgeJc":"初评",
           "StatusName":"待确认","BETime":"","Tip":"","Remark":""},
          "StudentInfo":{"Name":"张三","StudentId":"202514****09","CollegeName":"网络空间安全学院",
           "SpecialtyName":"信息安全","ClassName":"1班"},
-         "JudgeScore":{"SumScore":"92.5","StudyScore":"88.5","TypeScore":"4.0","Type":"1",
-          "SumClassRankBL":"5%","SumSpecialtyRankBL":"4%","StudyClassRankBL":"6%","StudySpecialtyRankBL":"5%","StatusName":"1"},
-         "KSScore":[{"TermNoText":"2025-2026学年第2学期","CourseName":"操作系统","Score":"91"}],
-         "ActionTypeList":{}}
+         "StudyLastScore":"88.50×80.00%=70.80",
+         "JudgeScore":{"SumScore":"92.5","StudyScore":"88.5","TypeScore1":"70.00","TypeScore2":"32.50",
+          "SumClassRankBL":"5","SumSpecialtyRankBL":"4","StudyClassRankBL":"6","StudySpecialtyRankBL":"5","StatusName":"0"},
+         "KSScore":[{"TermNoText":"2025-2026学年第2学期","CourseName":"操作系统","Score":"","ZKScore":"91.00",
+           "BKScore":"","HKScore":"","Credit":"3.00","CourseTypeName":"必修","GradePoint":"4.00"}],
+         "ActionTypeList":[{"TypeId":"0001","TypeName":"德育素质","LastScore":"35.00-0.00+0.00=70.00",
+           "AddActionList":[{"ActiveThing":"心理测评","ProjectName":"关爱自我身心健康","YearTime":"","StuScore":"5.00"}],
+           "SubActionList":[]}]}
         """
         let order = QeReportOrder.fromJson(
             try SafeJSON.parseObject(orderFixture, api: "fixture"))
         XCTAssertEqual(order.studentInfo.name, "张三")
         XCTAssertEqual(order.judgeScore.sumScore, "92.5")
-        XCTAssertEqual(order.ksScore.first?["CourseName"], "操作系统")
+        XCTAssertEqual(order.ksScore.first?.courseName, "操作系统")
+        XCTAssertEqual(order.ksScore.first?.score, "91", "Score 为空时回退正考 ZKScore，并去掉尾零")
+        XCTAssertEqual(order.ksScore.first?.credit, "3")
+        XCTAssertEqual(order.judgeScore.typeScores.prefix(2), ["70.00", "32.50"])
+        XCTAssertEqual(order.judgeScore.studyFormula, "88.50×80.00%=70.80")
+        XCTAssertTrue(order.judgeScore.canConfirm, "JudgeScore.StatusName 0 = 未确认、可确认")
+        XCTAssertFalse(order.judgeScore.isConfirmed)
+        XCTAssertEqual(order.actionTypes.first?.added.first?.name, "心理测评")
+        XCTAssertEqual(order.actionTypes.first?.added.first?.score, "5")
 
         let detailFixture = """
         {"TitleName":"德育素质","ClassName":"1班","FiveEduActionAllScore":"6 次",
@@ -396,6 +421,78 @@ final class XscQeTests: XCTestCase {
             try SafeJSON.parseObject(detailFixture, api: "fixture"))
         XCTAssertEqual(detail.titleName, "德育素质")
         XCTAssertEqual(detail.actionScores.first?.score, "2 次")
+
+        // 实测形态：ActionThing / Credit / ProjectName / YearTerm，总分为数字
+        let realDetailFixture = """
+        {"ClassName":"1班","TitleName":"德育成绩排名(前5%)","FiveEduActionAllScore":65,
+         "FiveEduActionScore":[{"YearTerm":"2025-2026学年","ProjectName":"基础性评价","Credit":"10.00",
+           "TypeName":"德育素质","ActionThing":"团校"}]}
+        """
+        let realDetail = QeReportDetail.fromJson(
+            try SafeJSON.parseObject(realDetailFixture, api: "fixture"))
+        XCTAssertEqual(realDetail.allScore, "65")
+        XCTAssertEqual(realDetail.actionScores.first?.name, "团校")
+        XCTAssertEqual(realDetail.actionScores.first?.score, "10")
+        XCTAssertEqual(realDetail.actionScores.first?.project, "基础性评价")
+        XCTAssertEqual(realDetail.actionScores.first?.time, "2025-2026学年")
+    }
+
+    func testReportConfirmFlagSemantics() throws {
+        // H5 首页：1==IsReportConfirm 时弹「请确认我的评价报告！」→ true 表示待确认
+        let pending = QeIndex.fromJson(try SafeJSON.parseObject(
+            #"{"StuInfo":{"Name":"张三"},"FiveEduColumn":[],"KSScore":[],"IsReportConfirm":true}"#, api: "fixture"))
+        XCTAssertTrue(pending.needsReportConfirm)
+        let done = QeIndex.fromJson(try SafeJSON.parseObject(
+            #"{"StuInfo":{"Name":"张三"},"FiveEduColumn":[],"KSScore":[],"IsReportConfirm":false}"#, api: "fixture"))
+        XCTAssertFalse(done.needsReportConfirm)
+        let missing = QeIndex.fromJson(try SafeJSON.parseObject(#"{"StuInfo":{}}"#, api: "fixture"))
+        XCTAssertFalse(missing.needsReportConfirm, "字段缺失时不打扰用户")
+
+        // 确认页：本人状态看 JudgeScore.StatusName（"1" 已确认），批次 OrderConfig.StatusName 恒为文案
+        let confirmed = QeReportOrder.fromJson(try SafeJSON.parseObject(
+            #"{"OrderConfig":{"StatusName":"未确认"},"JudgeScore":{"StatusName":"1"}}"#, api: "fixture"))
+        XCTAssertTrue(confirmed.judgeScore.isConfirmed)
+        XCTAssertFalse(confirmed.judgeScore.canConfirm)
+    }
+
+    func testFiveEduTallyCountsOnlyCompletedSignIns() throws {
+        // 取自真实「已参与」列表形态（status=2；Score 恒为空）
+        let fixture = """
+        {"PageData":{"CurrentPage":1,"TotalPages":1,"TotalItems":5,"Items":[
+          {"Id":"a","ActionType":"德育素质","YearTime":"2026-2027学年第1学期","SignStatus":"1","IsQD":"1","QDStatus":"1","IsQT":"0","QTStatus":"1"},
+          {"Id":"b","ActionType":"智育素质","YearTime":"2026-2027学年第1学期","SignStatus":"1","IsQD":"1","QDStatus":"0","IsQT":"0","QTStatus":"0"},
+          {"Id":"c","ActionType":"德育素质","YearTime":"2025-2026学年第1学期","SignStatus":"1","IsQD":"1","QDStatus":"1","IsQT":"1","QTStatus":"0"},
+          {"Id":"d","ActionType":"德育素质","YearTime":"2025-2026学年第2学期","SignStatus":"1","IsQD":"0","QDStatus":"","IsQT":"0","QTStatus":""},
+          {"Id":"e","ActionType":"美育素质","YearTime":"2025-2026学年第2学期","SignStatus":"0","IsQD":"1","QDStatus":"","IsQT":"0","QTStatus":""}
+        ]}}
+        """
+        let items = QeActivityListResult.fromJson(try SafeJSON.parseObject(fixture, api: "fixture")).page.items
+        let tallies = QeFiveEduTally.byAcademicYear(items)
+        XCTAssertEqual(tallies.map(\.academicYear), ["2026-2027学年", "2025-2026学年"], "学年倒序")
+
+        let current = tallies[0]
+        XCTAssertEqual(current.cells[.deyu]?.counted, 1, "需签到且已签到 → 计入")
+        XCTAssertEqual(current.cells[.zhiyu]?.counted ?? 0, 0, "需签到未签到 → 不计入")
+        XCTAssertEqual(current.cells[.zhiyu]?.incomplete, 1)
+
+        let last = tallies[1]
+        XCTAssertEqual(last.cells[.deyu]?.counted, 1, "无需签到签退、已报名 → 计入")
+        XCTAssertEqual(last.cells[.deyu]?.incomplete, 1, "需签退未签退 → 不计入")
+        XCTAssertNil(last.cells[.meiyu], "未报名不统计")
+    }
+
+    func testTimeRangeDisplay() {
+        XCTAssertEqual(
+            QeTimeRange.display("2026-09-29 19:00:00至2026-09-29 21:00:00"),
+            "09-29 19:00~21:00", "同日只显示一次日期、去秒")
+        XCTAssertEqual(
+            QeTimeRange.display("2026-09-23 12:30:00至2026-09-29 19:00:00"),
+            "09-23 12:30 ~ 09-29 19:00")
+        XCTAssertEqual(QeTimeRange.end("2026-09-23 12:30:00至2026-09-29 19:00:00"), "09-29 19:00")
+        XCTAssertEqual(QeTimeRange.display("2025-09-01 到 2026-09-29"), "2025-09-01 到 2026-09-29")
+        XCTAssertEqual(QeScoreText.trimmed("32.50"), "32.5")
+        XCTAssertEqual(QeScoreText.trimmed("88.00"), "88")
+        XCTAssertEqual(QeScoreText.count("6 次"), "6")
     }
 
     func testFiveEduTypeIds() {

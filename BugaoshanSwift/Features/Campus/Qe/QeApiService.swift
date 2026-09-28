@@ -307,6 +307,22 @@ struct QeApiService {
         }
     }
 
+    /// 拉取全部「已参与」活动（逐页直到末页；上限 20 页防异常分页死循环）
+    func getAllParticipatedActivities() async throws -> [QeActivityItem] {
+        var items: [QeActivityItem] = []
+        var page = 1
+        var totalPages = 1
+        repeat {
+            let result = try await getActivityPageList(
+                status: QeActivityListStatus.participated.rawValue, typeId: "", pageIndex: page
+            )
+            items += result.page.items
+            totalPages = result.page.totalPages
+            page += 1
+        } while page <= totalPages && page <= 20
+        return items
+    }
+
     func getActivityDetail(id: String) async throws -> QeActivityDetail {
         try await run { try await QeService.getActivityDetail(token: $0, id: id) }
     }

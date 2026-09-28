@@ -164,6 +164,7 @@ final class AppEnvironment: ObservableObject {
         await qeAuth.invalidateSession()
         await scuAuth.logout()
         profileLabels.clear()
+        QeReportDetailCache.removeAll()
     }
 
     /// wfw 资料抓取 → AuthBus.realname/username + UserDefaults 缓存（冷启动立即可显示）；
