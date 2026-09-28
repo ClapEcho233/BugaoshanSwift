@@ -269,6 +269,24 @@ final class ParserTests: XCTestCase {
         // 空体 → 未认证
         XCTAssertThrowsError(try WfwApiService.decodeResponse(makeResponse(""), api: "test"))
     }
+
+    func testWfwProfileLabelParsing() throws {
+        let json = try WfwApiService.decodeResponse(makeResponse(#"""
+            {"e":0,"m":"","d":{"labels":[
+              {"name":"图书借阅量","value":3},
+              {"name":"校园卡余额","value":"52.30"},
+              {"name":"网费余额","value":12.5},
+              {"name":"其他","value":null}
+            ]}}
+            """#), api: "real/user")
+        let raw = (json["d"] as? [String: Any])?["labels"] as? [[String: Any]] ?? []
+        let labels = raw.map(WfwApiService.ProfileLabel.fromJson)
+        XCTAssertEqual(labels.map(\.name), ["图书借阅量", "校园卡余额", "网费余额", "其他"])
+        // 数字与字符串值原样转文本（对应 Dart value.toString()），null → 占位
+        XCTAssertEqual(labels.map(\.value), ["3", "52.30", "12.5", "-"])
+        // 未知标签名原样显示
+        XCTAssertEqual(labels[3].displayName, "其他")
+    }
 }
 
 // MARK: - 成绩解析

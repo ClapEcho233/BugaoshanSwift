@@ -1415,7 +1415,6 @@
       }
     },
     "个人信息加载失败" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4309,7 +4308,6 @@
       }
     },
     "图书借阅量" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11304,7 +11302,6 @@
       }
     },
     "校园卡余额" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11559,7 +11556,6 @@
       }
     },
     "正在加载个人信息..." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12160,7 +12156,6 @@
       }
     },
     "点击重试" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14268,7 +14263,6 @@
       }
     },
     "网费余额" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

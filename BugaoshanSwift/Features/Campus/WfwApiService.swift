@@ -66,8 +66,22 @@ struct WfwApiService {
         }
     }
 
+    /// 个人信息标签（图书借阅量 / 校园卡余额 / 网费余额…，项数与顺序以服务端为准）
+    struct ProfileLabel: Equatable, Sendable {
+        /// 服务端原始名称（中文）
+        var name: String
+        var value: String
+
+        static func fromJson(_ json: [String: Any]) -> ProfileLabel {
+            ProfileLabel(
+                name: SafeJSON.string(json["name"]),
+                value: SafeJSON.string(json["value"], fallback: "-")
+            )
+        }
+    }
+
     /// GET /mashupapp/wap/real/user → d.labels
-    func fetchProfileLabels() async throws -> [[String: Any]] {
+    func fetchProfileLabels() async throws -> [ProfileLabel] {
         try await withAuthRetry({ try await self.auth.getClient() }) {
             let resp = try await $0.send(HTTPRequest(
                 method: "GET",
@@ -81,7 +95,7 @@ struct WfwApiService {
             ))
             let json = try Self.decodeResponse(resp, api: "real/user")
             let data = json["d"] as? [String: Any]
-            return (data?["labels"] as? [[String: Any]]) ?? []
+            return ((data?["labels"] as? [[String: Any]]) ?? []).map(ProfileLabel.fromJson)
         }
     }
 

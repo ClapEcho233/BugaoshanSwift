@@ -27,6 +27,8 @@ final class AppEnvironment: ObservableObject {
     let authCoordinator: AuthCoordinator
     /// 二课自动签到签退（依赖 ccylAuth；并随 bootstrap 恢复轮询）
     let ccylAutoSign: CcylAutoSignManager
+    /// 我的页个人信息标签（图书借阅量/校园卡余额/网费余额；随 fetchUserInfo 刷新）
+    let profileLabels = ProfileLabelsStore()
 
     /// 启动错误（构造/恢复失败时降级页展示）
     @Published var startupError: String?
@@ -156,9 +158,11 @@ final class AppEnvironment: ObservableObject {
         await authCoordinator.invalidateAll()
         await ccylAuth.logout()
         await scuAuth.logout()
+        profileLabels.clear()
     }
 
-    /// wfw 资料抓取 → AuthBus.realname/username + UserDefaults 缓存（冷启动立即可显示）
+    /// wfw 资料抓取 → AuthBus.realname/username + UserDefaults 缓存（冷启动立即可显示）；
+    /// 个人信息标签并行刷新（对应 Dart _attemptFetch 的 Future.wait）
     func fetchUserInfo() async {
         guard await scuAuth.isReady else { return }
         let defaults = UserDefaults.standard
@@ -167,6 +171,8 @@ final class AppEnvironment: ObservableObject {
             authBus.realname = defaults.string(forKey: StorageKeys.scuUserRealname)
         }
         let service = WfwApiService(auth: wfwAuth, log: authLogger)
+        let owner = await scuAuth.principal
+        async let labelsRefresh: Void = profileLabels.refresh(using: service, owner: owner)
         do {
             let profile = try await service.fetchUserProfile()
             authBus.realname = profile.realname.isEmpty ? authBus.realname : profile.realname
@@ -182,5 +188,6 @@ final class AppEnvironment: ObservableObject {
         } catch {
             authLogger.d("App", "fetchUserInfo failed: \(error)")
         }
+        await labelsRefresh
     }
 }

@@ -152,6 +152,11 @@ struct ProfilePage: View {
                         }
                     }
                     .padding(.vertical, 4)
+                    // 下方标签行为居中等分排布，分隔线从头像左缘起而非姓名处
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    ProfileLabelsRow(store: environment.profileLabels) {
+                        Task { await environment.fetchUserInfo() }
+                    }
                 } else {
                     Button {
                         showLogin = true
@@ -197,11 +202,87 @@ struct ProfilePage: View {
                 }
             }
         }
+        // 下拉刷新资料与标签（未登录时 fetchUserInfo 直接返回）
+        .refreshable {
+            await environment.fetchUserInfo()
+        }
         .sheet(isPresented: $showLogin) {
             NavigationStack {
                 ScuLoginPage()
                     .environmentObject(environment)
             }
+        }
+    }
+}
+
+/// 个人信息标签行（对应 user_info_card.dart）：图书借阅量 / 校园卡余额 / 网费余额
+/// 等值等分排布，点击刷新（对应 Dart onTap: provider.retry）。无数据且未在
+/// 加载/失败时不占行；有数据时刷新中数值显示为占位条，刷新失败保留旧值并提示。
+private struct ProfileLabelsRow: View {
+    @ObservedObject var store: ProfileLabelsStore
+    let onRefresh: () -> Void
+
+    var body: some View {
+        if let labels = store.labels {
+            if !labels.isEmpty {
+                Button {
+                    if !store.isLoading { onRefresh() }
+                } label: {
+                    VStack(spacing: 8) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(labels, id: \.name) { label in
+                                VStack(spacing: 4) {
+                                    Text(verbatim: label.value)
+                                        .font(.title3.bold())
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color.accentColor)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.6)
+                                        .redacted(reason: store.isLoading ? .placeholder : [])
+                                    Text(verbatim: label.displayName)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .multilineTextAlignment(.center)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .accessibilityElement(children: .combine)
+                            }
+                        }
+                        if store.hasError && !store.isLoading {
+                            Label("刷新失败，展示的是缓存数据", systemImage: "exclamationmark.circle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .animation(.default, value: store.isLoading)
+            }
+        } else if store.isLoading {
+            HStack(spacing: 12) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("正在加载个人信息...")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        } else if store.hasError {
+            Button(action: onRefresh) {
+                HStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.circle")
+                        .foregroundStyle(.red)
+                    Text("个人信息加载失败")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("点击重试")
+                        .font(.footnote)
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+            .buttonStyle(.plain)
         }
     }
 }
