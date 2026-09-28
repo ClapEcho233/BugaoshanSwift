@@ -38,6 +38,36 @@
         }
       }
     },
+    "30 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 Days"
+          }
+        }
+      }
+    },
+    "7 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 Days"
+          }
+        }
+      }
+    },
+    "90 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 Days"
+          }
+        }
+      }
+    },
     "—" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -45,6 +75,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "—"
+          }
+        }
+      }
+    },
+    "所选时段内没有余额记录；每次查询余额会记录一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No balance records in this period. A record is saved each time the balance is queried."
+          }
+        }
+      }
+    },
+    "时间范围" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time Range"
           }
         }
       }
@@ -17287,16 +17337,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dates"
-          }
-        }
-      }
-    },
-    "趋势按日聚合（每日取最后一次查询结果），记录满 2 天后展示" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trends aggregate daily (last query per day) and appear after 2 days of records"
           }
         }
       }

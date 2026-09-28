@@ -57,6 +57,13 @@ struct BalanceQueryPage: View {
     @State private var needsLogin = false
     @State private var showBindSheet = false
     @State private var trendType = BalanceType.electric
+    /// 趋势时间范围由用户选择（对应 Flutter BalanceTrendRangeSelector，默认近 7 天）
+    @State private var trendRange = BalanceTrendRange.days7
+    /// 自定义起止日期（仅年月日有效，按北京日历日解释），默认近 7 天
+    @State private var customStart = Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date()
+    @State private var customEnd = Date()
+    /// 趋势图按住拖动时选中的时间
+    @State private var selectedTrendDate: Date?
     @State private var history: [BalanceRecord] = []
     /// 采样记录折叠：默认只展示最近几条，可展开全部
     @State private var recordsExpanded = false
@@ -196,8 +203,9 @@ struct BalanceQueryPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .onChange(of: trendType) { _ in
+        .onChange(of: historyQuery) { _ in
             recordsExpanded = false
+            selectedTrendDate = nil
             Task { await loadHistory() }
         }
     }
@@ -209,47 +217,28 @@ struct BalanceQueryPage: View {
         // 切换照明/空调时主线程阻塞导致掉帧。
         let data = trendDisplayData
         Section {
-            Picker("类型", selection: $trendType) {
-                Text("照明").tag(BalanceType.electric)
-                Text("空调").tag(BalanceType.ac)
+            Picker("时间范围", selection: $trendRange) {
+                Text("7 天").tag(BalanceTrendRange.days7)
+                Text("30 天").tag(BalanceTrendRange.days30)
+                Text("90 天").tag(BalanceTrendRange.days90)
+                Text("自定义").tag(BalanceTrendRange.custom)
             }
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
 
-            if data.points.count >= 2 {
-                Chart(data.points, id: \.timestamp) { record in
-                    LineMark(
-                        x: .value("时间", record.date),
-                        y: .value("余额", record.balance)
-                    )
-                    .foregroundStyle(Color.accentColor)
-                    AreaMark(
-                        x: .value("时间", record.date),
-                        y: .value("余额", record.balance)
-                    )
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color.accentColor.opacity(0.2), .clear],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    )
-                }
-                .chartXScale(domain: data.domain)
-                .chartXAxis {
-                    AxisMarks(values: data.axisDates) { value in
-                        AxisGridLine()
-                        AxisValueLabel {
-                            if let date = value.as(Date.self) {
-                                Text(BeijingTime.format(date, pattern: data.axisPattern))
-                            }
-                        }
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .leading)
-                }
-                .frame(height: 180)
-                .padding(.vertical, 8)
+            if trendRange == .custom {
+                // 系统标准「开始/结束」两行（同日历事件编辑）；互为边界，不会出现起晚于止；
+                // 最早一年前（历史仅保留 365 天）
+                DatePicker("开始", selection: $customStart,
+                           in: earliestCustomDate...customEnd, displayedComponents: .date)
+                DatePicker("结束", selection: $customEnd,
+                           in: customStart...Date(), displayedComponents: .date)
+            }
+
+            if !data.points.isEmpty {
+                trendChart(data)
+                    .frame(height: 200)
+                    .padding(.vertical, 8)
 
                 if let first = data.points.first, let last = data.points.last,
                    last.balance < first.balance {
@@ -265,15 +254,107 @@ struct BalanceQueryPage: View {
                     }
                 }
             } else {
-                // 占住图表位置，避免分区只剩一个分段控件
+                // 占住图表位置，避免分区只剩分段控件
                 ContentUnavailableView {
                     Label("暂无数据", systemImage: "chart.line.uptrend.xyaxis")
                 } description: {
-                    Text("趋势按日聚合（每日取最后一次查询结果），记录满 2 天后展示")
+                    Text("所选时段内没有余额记录；每次查询余额会记录一次")
                 }
             }
         } header: {
-            Text("余额趋势")
+            // 照明/空调切换收进标题行菜单，分区内只保留时间范围一个分段控件
+            HStack {
+                Text("余额趋势")
+                Spacer()
+                Picker("类型", selection: $trendType) {
+                    Text("照明").tag(BalanceType.electric)
+                    Text("空调").tag(BalanceType.ac)
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+    }
+
+    /// 趋势折线：纵轴贴合数据范围（不从 0 起），只画水平网格；
+    /// 按住拖动显示该日余额（对应 Flutter 版折线图 tooltip）
+    private func trendChart(_ data: TrendDisplayData) -> some View {
+        let selected = selectedTrendDate.flatMap { data.nearestPoint(to: $0) }
+        return Chart {
+            ForEach(data.points, id: \.timestamp) { record in
+                AreaMark(
+                    x: .value("时间", record.date),
+                    yStart: .value("余额", data.yDomain.lowerBound),
+                    yEnd: .value("余额", record.balance)
+                )
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [Color.accentColor.opacity(0.25), Color.accentColor.opacity(0.02)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                )
+                LineMark(
+                    x: .value("时间", record.date),
+                    y: .value("余额", record.balance)
+                )
+                .foregroundStyle(Color.accentColor)
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+            // 末点（或唯一点）标圆点，单点时也有可见标记
+            if let last = data.points.last, selected == nil {
+                PointMark(
+                    x: .value("时间", last.date),
+                    y: .value("余额", last.balance)
+                )
+                .foregroundStyle(Color.accentColor)
+                .symbolSize(40)
+            }
+            if let selected {
+                RuleMark(x: .value("时间", selected.date))
+                    .foregroundStyle(.secondary.opacity(0.4))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .annotation(
+                        position: .top, spacing: 4,
+                        overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
+                    ) {
+                        VStack(spacing: 2) {
+                            Text(verbatim: String(format: String(localized: "%.2f 元"), selected.balance))
+                                .font(.subheadline.weight(.semibold))
+                                .monospacedDigit()
+                            Text(verbatim: BeijingTime.format(selected.date, pattern: data.selectionPattern))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.regularMaterial, in: .rect(cornerRadius: 8))
+                    }
+                PointMark(
+                    x: .value("时间", selected.date),
+                    y: .value("余额", selected.balance)
+                )
+                .foregroundStyle(Color.accentColor)
+                .symbolSize(60)
+            }
+        }
+        .chartXScale(domain: data.interval.start...data.interval.end)
+        .chartYScale(domain: data.yDomain)
+        .chartXSelection(value: $selectedTrendDate)
+        .chartXAxis {
+            AxisMarks(values: data.axisDates) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(BeijingTime.format(date, pattern: data.axisPattern))
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) {
+                AxisGridLine()
+                AxisValueLabel()
+            }
         }
     }
 
@@ -307,28 +388,63 @@ struct BalanceQueryPage: View {
 
     /// 趋势图全部绘图输入，一次聚合生成，避免 body 求值期间重复计算
     private struct TrendDisplayData {
-        /// 按北京日聚合的日代表点（每日取最后一条，对应 Flutter dailyPoints）
-        var points: [BalanceRecord] = []
-        /// 横轴坐标域：最小缩放 10 分钟 + 2% 呼吸边距
-        var domain: ClosedRange<Date> = Date()...Date().addingTimeInterval(1)
-        /// 横轴刻度：坐标域内均匀分布的内部时间点，标签不会超出图表边界
-        var axisDates: [Date] = []
-        /// 横轴标签格式：不足一天 HH:mm，否则 MM-dd
-        var axisPattern: String = "MM-dd"
+        /// 绘图点：多日范围按北京日聚合（每日取最后一条，对应 Flutter dailyPoints）；
+        /// 单日范围直接画当日各次采样
+        var points: [BalanceRecord]
+        /// 横轴坐标域 = 用户所选时间范围（不随数据自动缩放）
+        var interval: DateInterval
+        /// 横轴刻度：范围内部的日界（单日范围为 6/12/18 点）
+        var axisDates: [Date]
+        /// 横轴标签格式：单日范围 HH:mm，否则 MM-dd
+        var axisPattern: String
+        /// 纵轴范围：贴合数据并留边距
+        var yDomain: ClosedRange<Double>
+
+        /// 拖动读数的时间格式：单日画的是各次采样，需显示时刻
+        var selectionPattern: String { axisPattern == "HH:mm" ? "MM-dd HH:mm" : "MM-dd" }
+
+        /// 离选中时间最近的绘图点
+        func nearestPoint(to date: Date) -> BalanceRecord? {
+            points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+        }
     }
 
     private var trendDisplayData: TrendDisplayData {
-        let points = BalanceTrendMath.dailyPoints(from: history)
-        guard let first = points.first?.date, let last = points.last?.date else {
-            return TrendDisplayData(points: points)
-        }
-        let domain = BalanceTrendMath.domain(from: first, to: last)
+        let interval = trendInterval
+        let isSingleDay = interval.duration <= 24 * 3600
+        let points = isSingleDay ? history : BalanceTrendMath.dailyPoints(from: history)
         return TrendDisplayData(
             points: points,
-            domain: domain,
-            axisDates: BalanceTrendMath.axisDates(from: domain.lowerBound, to: domain.upperBound),
-            axisPattern: BalanceTrendMath.axisPattern(span: last.timeIntervalSince(first))
+            interval: interval,
+            axisDates: BalanceTrendMath.axisDates(in: interval),
+            axisPattern: BalanceTrendMath.axisPattern(span: interval.duration),
+            yDomain: BalanceTrendMath.yDomain(for: points.map(\.balance))
         )
+    }
+
+    /// 当前所选趋势时间范围（UTC 即时区间）
+    private var trendInterval: DateInterval {
+        switch trendRange {
+        case .days7: BalanceTrendMath.presetInterval(days: 7)
+        case .days30: BalanceTrendMath.presetInterval(days: 30)
+        case .days90: BalanceTrendMath.presetInterval(days: 90)
+        case .custom: BalanceTrendMath.customInterval(from: customStart, to: customEnd)
+        }
+    }
+
+    /// 自定义范围最早可选日：一年前（历史记录仅保留 365 天）
+    private var earliestCustomDate: Date {
+        Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
+    }
+
+    /// 历史查询条件：类型或时间范围变化时重新读取
+    private struct HistoryQuery: Equatable {
+        var type: Int
+        var interval: DateInterval
+    }
+
+    private var historyQuery: HistoryQuery {
+        HistoryQuery(type: trendType, interval: trendInterval)
     }
 
     /// 采样记录列表：默认最近 5 条，展开后全部（新→旧）
@@ -396,9 +512,17 @@ struct BalanceQueryPage: View {
         }
     }
 
+    /// 读取所选类型、所选时间范围内的历史（区间右开，until 为含端点故减 1 ms）
     private func loadHistory() async {
-        history = (try? await environment.database.getBalanceRecords(
-            roomKey: binding.roomKey, balanceType: trendType)) ?? []
+        let query = historyQuery
+        let records = (try? await environment.database.getBalanceRecords(
+            roomKey: binding.roomKey, balanceType: query.type,
+            since: Int64(query.interval.start.timeIntervalSince1970 * 1000),
+            until: Int64(query.interval.end.timeIntervalSince1970 * 1000) - 1
+        )) ?? []
+        // 读取期间用户又切换了条件时丢弃过期结果
+        guard query == historyQuery else { return }
+        history = records
     }
 
     // MARK: - 绑定持久化

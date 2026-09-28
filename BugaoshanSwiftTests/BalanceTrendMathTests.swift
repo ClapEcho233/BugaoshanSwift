@@ -82,28 +82,56 @@ final class BalanceTrendMathTests: XCTestCase {
         })
     }
 
-    // MARK: - 横轴缩放
+    // MARK: - 用户所选时间范围
 
-    func testDomainPadsShortSpanToMinimumVisible() {
-        // 最小缩放：两采样相隔 2 分钟 → 坐标域垫宽到 10 分钟
-        let first = BeijingTime.date(year: 2026, month: 9, day: 20, hour: 19, minute: 30)
-        let last = first.addingTimeInterval(2 * 60)
-        let domain = BalanceTrendMath.domain(from: first, to: last)
-        XCTAssertEqual(
-            domain.upperBound.timeIntervalSince(domain.lowerBound),
-            BalanceTrendMath.minimumVisibleSpan, accuracy: 1.0
-        )
-        XCTAssertTrue(domain.lowerBound < first)
-        XCTAssertTrue(domain.upperBound > last)
+    func testPresetIntervalCoversLastNBeijingDaysIncludingToday() {
+        // 北京 9-28 01:00（UTC 9-27 17:00）→ 近 7 天 = 9-22 00:00 ~ 9-29 00:00
+        let now = BeijingTime.date(year: 2026, month: 9, day: 28, hour: 1)
+        let interval = BalanceTrendMath.presetInterval(days: 7, now: now)
+        XCTAssertEqual(interval.start, BeijingTime.date(year: 2026, month: 9, day: 22))
+        XCTAssertEqual(interval.end, BeijingTime.date(year: 2026, month: 9, day: 29))
+        // 同一天内任意时刻求值结果一致（onChange 不会被反复触发）
+        let later = BeijingTime.date(year: 2026, month: 9, day: 28, hour: 23, minute: 59)
+        XCTAssertEqual(BalanceTrendMath.presetInterval(days: 7, now: later), interval)
     }
 
-    func testDomainAddsBreathingMarginOnLongSpan() {
-        // 一年跨度 → 两侧各留 1%（合计 2%，约 3.65 天）
-        let first = BeijingTime.date(year: 2025, month: 9, day: 20)
-        let last = first.addingTimeInterval(365 * 24 * 3600)
-        let domain = BalanceTrendMath.domain(from: first, to: last)
-        let total = domain.upperBound.timeIntervalSince(domain.lowerBound)
-        XCTAssertEqual(total, 365 * 24 * 3600 * 1.02, accuracy: 60)
+    func testCustomIntervalUsesPickerDayAndSwapsReversedEnds() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        // 设备在纽约：选择器上的 9-01 / 9-03 仍按北京日历日解释
+        let start = cal.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 22))!
+        let end = cal.date(from: DateComponents(year: 2026, month: 9, day: 3, hour: 1))!
+        let interval = BalanceTrendMath.customInterval(from: start, to: end, calendar: cal)
+        XCTAssertEqual(interval.start, BeijingTime.date(year: 2026, month: 9, day: 1))
+        XCTAssertEqual(interval.end, BeijingTime.date(year: 2026, month: 9, day: 4))
+        // 起止颠倒自动对调
+        XCTAssertEqual(BalanceTrendMath.customInterval(from: end, to: start, calendar: cal), interval)
+        // 单日范围 = 一整天
+        let single = BalanceTrendMath.customInterval(from: start, to: start, calendar: cal)
+        XCTAssertEqual(single.duration, 24 * 3600)
+    }
+
+    func testAxisDatesInRangeAreInteriorDayBoundaries() {
+        let base = BeijingTime.date(year: 2026, month: 9, day: 22)
+        func interval(days: Int) -> DateInterval {
+            DateInterval(start: base, duration: Double(days) * 24 * 3600)
+        }
+        func dayOffsets(_ days: Int) -> [Int] {
+            BalanceTrendMath.axisDates(in: interval(days: days)).map {
+                Int($0.timeIntervalSince(base) / (24 * 3600))
+            }
+        }
+        XCTAssertEqual(dayOffsets(7), [2, 4, 6])
+        XCTAssertEqual(dayOffsets(30), [8, 16, 24])
+        XCTAssertEqual(dayOffsets(90), [23, 46, 69])
+        XCTAssertEqual(dayOffsets(2), [1])
+        // 刻度落在北京日界
+        XCTAssertTrue(BalanceTrendMath.axisDates(in: interval(days: 30)).allSatisfy {
+            BeijingTime.format($0, pattern: "HH:mm") == "00:00"
+        })
+        // 单日范围：6/12/18 点
+        let single = BalanceTrendMath.axisDates(in: interval(days: 1))
+        XCTAssertEqual(single.map { BeijingTime.format($0, pattern: "HH:mm") }, ["06:00", "12:00", "18:00"])
     }
 
     func testAxisDatesAreInteriorAndEvenlySpaced() {
@@ -119,10 +147,25 @@ final class BalanceTrendMathTests: XCTestCase {
         XCTAssertTrue(BalanceTrendMath.axisDates(from: first, to: first).isEmpty)
     }
 
+    func testYDomainHugsDataInsteadOfZero() {
+        // 同值（截图场景 221.39）：上下各垫 1 再留 10% → 不从 0 起
+        let flat = BalanceTrendMath.yDomain(for: [221.39, 221.39])
+        XCTAssertEqual(flat.lowerBound, 220.19, accuracy: 1e-9)
+        XCTAssertEqual(flat.upperBound, 222.59, accuracy: 1e-9)
+        // 一般情况：两侧各留跨度的 10%
+        let range = BalanceTrendMath.yDomain(for: [80, 100, 90])
+        XCTAssertEqual(range.lowerBound, 78, accuracy: 1e-9)
+        XCTAssertEqual(range.upperBound, 102, accuracy: 1e-9)
+        // 余额接近 0 时下界不为负
+        XCTAssertEqual(BalanceTrendMath.yDomain(for: [0.5, 10]).lowerBound, 0)
+    }
+
     func testAxisPatternAdaptsToSpan() {
         XCTAssertEqual(BalanceTrendMath.axisPattern(span: 7 * 60), "HH:mm")
         XCTAssertEqual(BalanceTrendMath.axisPattern(span: 23 * 3600 + 59 * 60), "HH:mm")
-        XCTAssertEqual(BalanceTrendMath.axisPattern(span: 24 * 3600), "MM-dd")
+        // 单日范围（恰好 24 小时）仍显示时刻
+        XCTAssertEqual(BalanceTrendMath.axisPattern(span: 24 * 3600), "HH:mm")
+        XCTAssertEqual(BalanceTrendMath.axisPattern(span: 2 * 24 * 3600), "MM-dd")
         XCTAssertEqual(BalanceTrendMath.axisPattern(span: 365 * 24 * 3600), "MM-dd")
     }
 }
