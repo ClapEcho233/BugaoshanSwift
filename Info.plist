@@ -35,6 +35,10 @@
 	</dict>
 	<key>NSCalendarsWriteOnlyAccessKey</key>
 	<string>不高山下需要写入系统日历以导入课表、考试与校历日程。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>不高山下需要在综测拍照签到时使用相机。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>不高山下需要在综测位置签到时获取当前位置。</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchScreen</key>

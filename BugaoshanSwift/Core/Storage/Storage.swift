@@ -14,6 +14,7 @@ enum StorageKeys {
     static let ccylSession = "ccyl_session_v2"
     static let ccylTokenLegacy = "ccyl_token"
     static let ccylUserIdLegacy = "ccyl_user_id"
+    static let qeSession = "qe_session_v1"
 
     // UserDefaults
     static let scuLoginTimestamp = "scu_login_timestamp"

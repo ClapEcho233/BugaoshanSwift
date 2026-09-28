@@ -7,7 +7,8 @@ enum Constants {
     /// 例外：zhhq 图片上传 30s。
     static let httpTimeout: TimeInterval = 15
 
-    /// 桌面 Edge UA —— 每个请求都伪装（部分子站对 UA 敏感）
+    /// 桌面 Edge UA —— 每个请求都伪装（部分子站对 UA 敏感；id.scu 的
+    /// token 还与签发时 UA 绑定，综测 go_/sp 入口因此必须同 UA）
     static let userAgent =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         + "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"

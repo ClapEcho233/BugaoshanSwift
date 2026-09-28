@@ -72,6 +72,8 @@ struct CampusPage: View {
             ServiceHallPage()
         case "ccyl":
             CcylPage()
+        case "qe":
+            QePage()
         case "zysc":
             WebViewNoticePage(
                 url: URL(string: "https://zysc.scyol.com/fzysc/#/pages/tabbar/index")!,

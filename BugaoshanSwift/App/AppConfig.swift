@@ -263,6 +263,7 @@ enum DockRegistry {
         DockItem(id: "profile", label: "我的", icon: "person.crop.circle", accent: 0xFF5B8DEF),
         DockItem(id: "grades", label: "成绩", icon: "chart.bar", accent: 0xFF5B8DEF),
         DockItem(id: "ccyl", label: "第二课堂", icon: "calendar.badge.plus", accent: 0xFF8B7CF6),
+        DockItem(id: "qe", label: "综测", icon: "checkmark.seal", accent: 0xFFE0A458),
         DockItem(id: "plan_completion", label: "计划完成度", icon: "checkmark.circle", accent: 0xFF3FA796),
         DockItem(id: "fitness_test", label: "体测", icon: "figure.run", accent: 0xFFF27059),
         DockItem(id: "exam_plan", label: "考表", icon: "doc.text", accent: 0xFFE86A92),
@@ -278,7 +279,7 @@ enum DockRegistry {
 
     /// 校园页三节分组（顺序即展示顺序）
     static let campusSections: [(title: String, ids: [String])] = [
-        ("学业", ["grades", "ccyl", "plan_completion", "fitness_test", "exam_plan"]),
+        ("学业", ["grades", "ccyl", "qe", "plan_completion", "fitness_test", "exam_plan"]),
         ("实用工具", ["classroom", "network_device", "passpoint", "balance_query", "repair",
                       "academic_calendar", "zysc", "leave"]),
     ]

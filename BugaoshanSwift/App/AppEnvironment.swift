@@ -24,6 +24,7 @@ final class AppEnvironment: ObservableObject {
     let zhhqAuth: ZhhqAuth
     let serviceAuth: SsoRelayAuth
     let newserviceAuth: SsoRelayAuth
+    let qeAuth: XscQeAuth
     let authCoordinator: AuthCoordinator
     /// 二课自动签到签退（依赖 ccylAuth；并随 bootstrap 恢复轮询）
     let ccylAutoSign: CcylAutoSignManager
@@ -76,8 +77,9 @@ final class AppEnvironment: ObservableObject {
         let zhhqAuth = ZhhqAuth(scuAuth: scuAuth, secure: secure, bus: bus)
         let serviceAuth = SubsystemAuthFactory.service(scuAuth: scuAuth, bus: bus)
         let newserviceAuth = SubsystemAuthFactory.newservice(scuAuth: scuAuth, bus: bus)
+        let qeAuth = XscQeAuth(scuAuth: scuAuth, secure: secure, bus: bus)
         let coordinator = AuthCoordinator(
-            modules: [zhjwAuth, wfwAuth, payappAuth, fitnessAuth, ccylAuth, zhhqAuth, serviceAuth, newserviceAuth],
+            modules: [zhjwAuth, wfwAuth, payappAuth, fitnessAuth, ccylAuth, zhhqAuth, serviceAuth, newserviceAuth, qeAuth],
             log: logger
         )
 
@@ -94,6 +96,7 @@ final class AppEnvironment: ObservableObject {
         self.zhhqAuth = zhhqAuth
         self.serviceAuth = serviceAuth
         self.newserviceAuth = newserviceAuth
+        self.qeAuth = qeAuth
         self.authCoordinator = coordinator
         self.ccylAutoSign = CcylAutoSignManager(
             api: CcylApiService(auth: ccylAuth),
@@ -124,6 +127,7 @@ final class AppEnvironment: ObservableObject {
             await scuAuth.restoreFromStorage()
             await ccylAuth.restoreFromStorage()
             await zhhqAuth.restoreFromStorage()
+            await qeAuth.restoreFromStorage()
             authLogger.i("App", "boot: auth restored")
             await ccylAutoSign.startIfNeeded()
             if await scuAuth.isReady {
@@ -157,6 +161,7 @@ final class AppEnvironment: ObservableObject {
     func logout() async {
         await authCoordinator.invalidateAll()
         await ccylAuth.logout()
+        await qeAuth.invalidateSession()
         await scuAuth.logout()
         profileLabels.clear()
     }
