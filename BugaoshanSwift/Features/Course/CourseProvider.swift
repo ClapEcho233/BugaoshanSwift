@@ -39,16 +39,12 @@ final class CourseProvider: ObservableObject {
     // MARK: - 加载
 
     func reload() async {
-        do {
-            schedules = await database.getAllSchedules()
-            config = await database.getScheduleConfig()
-            currentScheduleId = await database.currentScheduleId
-            courses = await database.getCourses()
-            loadError = nil
-            WidgetUpdateService.reloadTimelines()
-        } catch {
-            loadError = error.localizedDescription
-        }
+        schedules = await database.getAllSchedules()
+        config = await database.getScheduleConfig()
+        currentScheduleId = await database.currentScheduleId
+        courses = await database.getCourses()
+        loadError = nil
+        WidgetUpdateService.reloadTimelines()
         hasLoaded = true
     }
 

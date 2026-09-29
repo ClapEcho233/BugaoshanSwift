@@ -114,9 +114,11 @@ struct CourseStyleSettingsPage: View {
 
     private var backgroundSection: some View {
         Section("背景图") {
+            // label 闭包是 @Sendable，不能直接读 MainActor 上的 config
+            let hasBackground = config.backgroundImagePath != nil
             PhotosPicker(selection: $pickerItem, matching: .images) {
                 Label(
-                    config.backgroundImagePath == nil ? "设置背景图" : "更换背景图",
+                    hasBackground ? "更换背景图" : "设置背景图",
                     systemImage: "photo.on.rectangle"
                 )
             }

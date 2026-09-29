@@ -153,8 +153,7 @@ actor XscQeAuth: SubsystemAuth {
         }
 
         var lastError: Error = SCUError.service("综测 SSO 入口为空")
-        for (i, entry) in candidates.enumerated() {
-            let (name, candidate) = entry
+        for (name, candidate) in candidates {
             let resp: HTTPResponse
             do {
                 resp = try await scuClient.followRedirects(

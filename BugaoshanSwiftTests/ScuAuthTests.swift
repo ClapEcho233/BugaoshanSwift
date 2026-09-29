@@ -187,7 +187,7 @@ final class ScuAuthTests: XCTestCase {
             (200, [:], Data(#"{"success":true}"#.utf8))
         }
 
-        let client = try await auth.getClient()
+        _ = try await auth.getClient()
         let state = await auth.state
         XCTAssertEqual(state, .ready)
         let ts = await defaults.int(StorageKeys.scuLoginTimestamp)

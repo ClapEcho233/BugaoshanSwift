@@ -79,18 +79,15 @@ final class InMemorySecureStore: SecureStore, @unchecked Sendable {
     private var storage: [String: String] = [:]
 
     func read(_ key: String) async -> String? {
-        lock.lock(); defer { lock.unlock() }
-        return storage[key]
+        lock.withLock { storage[key] }
     }
 
     func write(_ key: String, _ value: String) async {
-        lock.lock(); defer { lock.unlock() }
-        storage[key] = value
+        lock.withLock { storage[key] = value }
     }
 
     func delete(_ key: String) async {
-        lock.lock(); defer { lock.unlock() }
-        storage.removeValue(forKey: key)
+        lock.withLock { _ = storage.removeValue(forKey: key) }
     }
 }
 
@@ -103,8 +100,9 @@ protocol DefaultsStore: Sendable {
     func remove(_ key: String) async
 }
 
-/// UserDefaults 实现（标准库；小组件偏好走 App Group suite，另行构造）
-final class UserDefaultsStore: DefaultsStore {
+/// UserDefaults 实现（标准库；小组件偏好走 App Group suite，另行构造）。
+/// UserDefaults 文档保证线程安全，但 SDK 未标注 Sendable，故 @unchecked
+final class UserDefaultsStore: DefaultsStore, @unchecked Sendable {
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -144,29 +142,26 @@ final class InMemoryDefaultsStore: DefaultsStore, @unchecked Sendable {
     private var ints: [String: Int] = [:]
 
     func string(_ key: String) async -> String? {
-        lock.lock(); defer { lock.unlock() }
-        return strings[key]
+        lock.withLock { strings[key] }
     }
 
     func setString(_ key: String, _ value: String?) async {
-        lock.lock(); defer { lock.unlock() }
-        if let value { strings[key] = value } else { strings.removeValue(forKey: key) }
+        lock.withLock { strings[key] = value }
     }
 
     func int(_ key: String) async -> Int? {
-        lock.lock(); defer { lock.unlock() }
-        return ints[key]
+        lock.withLock { ints[key] }
     }
 
     func setInt(_ key: String, _ value: Int?) async {
-        lock.lock(); defer { lock.unlock() }
-        if let value { ints[key] = value } else { ints.removeValue(forKey: key) }
+        lock.withLock { ints[key] = value }
     }
 
     func remove(_ key: String) async {
-        lock.lock(); defer { lock.unlock() }
-        strings.removeValue(forKey: key)
-        ints.removeValue(forKey: key)
+        lock.withLock {
+            strings.removeValue(forKey: key)
+            ints.removeValue(forKey: key)
+        }
     }
 }
 

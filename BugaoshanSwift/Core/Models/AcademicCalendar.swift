@@ -34,7 +34,7 @@ struct AcademicCalendarEvent: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        date = try ScheduleConfig.parseDate(try c.decode(String.self, forKey: .date)) ?? Date()
+        date = try ScheduleConfig.parseDate(c.decode(String.self, forKey: .date)) ?? Date()
         endDate = try c.decodeIfPresent(String.self, forKey: .endDate).flatMap(ScheduleConfig.parseDate)
         label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
         tag = try c.decodeIfPresent(String.self, forKey: .tag) ?? "event"
@@ -131,7 +131,7 @@ struct AcademicCalendarSemester: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = try c.decode(String.self, forKey: .name)
-        startDate = try ScheduleConfig.parseDate(try c.decode(String.self, forKey: .startDate)) ?? Date()
+        startDate = try ScheduleConfig.parseDate(c.decode(String.self, forKey: .startDate)) ?? Date()
         totalWeeks = try c.decodeIfPresent(Int.self, forKey: .totalWeeks) ?? 20
         events = try c.decodeIfPresent([AcademicCalendarEvent].self, forKey: .events) ?? []
     }

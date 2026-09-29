@@ -343,7 +343,7 @@ struct FitnessTestPage: View {
         .task {
             await load()
         }
-        .onChange(of: year) { _ in
+        .onChange(of: year) {
             Task { await loadScore(allowFallback: false) }
         }
     }

@@ -52,8 +52,8 @@ enum SM2 {
 
         // 共享点 p = k * Pb
         let shared = publicKeyPoint.multiply(privateKey)
-        let x2 = try leftPadBytes(try affineX(shared), 32)
-        let y2 = try leftPadBytes(try affineY(shared), 32)
+        let x2 = try leftPadBytes(affineX(shared), 32)
+        let y2 = try leftPadBytes(affineY(shared), 32)
 
         // C3 = SM3(x2 || M || y2)
         let c3 = SM3.hash(x2 + msg + y2)
@@ -84,8 +84,8 @@ enum SM2 {
         guard let c1Point = try decodePoint(c1Hex) else { return nil }
 
         let shared = c1Point.multiply(d)
-        let x2 = try leftPadBytes(try affineX(shared), 32)
-        let y2 = try leftPadBytes(try affineY(shared), 32)
+        let x2 = try leftPadBytes(affineX(shared), 32)
+        let y2 = try leftPadBytes(affineY(shared), 32)
 
         let msg = xorKDF(c2, z: x2 + y2)
         let checkC3 = SM3.hash(x2 + msg + y2)
@@ -137,7 +137,7 @@ enum SM2 {
     }
 
     private static func pointToXYBytes(_ point: ECPoint) throws -> [UInt8] {
-        try leftPadBytes(try affineX(point), 32) + leftPadBytes(try affineY(point), 32)
+        try leftPadBytes(affineX(point), 32) + leftPadBytes(affineY(point), 32)
     }
 
     // MARK: - KDF（dart_sm 内联形态：t_i = SM3(z || ct_be32)，ct 从 1 起）

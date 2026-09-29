@@ -59,7 +59,7 @@ func queryMetadata(_ db: OpaquePointer, key: String) -> String? {
     defer { sqlite3_finalize(stmt) }
 
     // Correctly bind string parameter - use SQLITE_TRANSIENT value (-1)
-    key.withCString { cString in
+    _ = key.withCString { cString in
         sqlite3_bind_text(stmt, 1, cString, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
     }
 
@@ -100,7 +100,7 @@ func queryScheduleConfig(_ db: OpaquePointer, scheduleId: String) -> (config: Sc
     defer { sqlite3_finalize(stmt) }
 
     // Correctly bind string parameter - use SQLITE_TRANSIENT value (-1)
-    scheduleId.withCString { cString in
+    _ = scheduleId.withCString { cString in
         sqlite3_bind_text(stmt, 1, cString, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
     }
 
@@ -433,7 +433,7 @@ func queryCourses(_ db: OpaquePointer, scheduleId: String, dayOfWeek: Int, curre
     defer { sqlite3_finalize(stmt) }
 
     // Correctly bind string parameter - use SQLITE_TRANSIENT value (-1)
-    scheduleId.withCString { cString in
+    _ = scheduleId.withCString { cString in
         sqlite3_bind_text(stmt, 1, cString, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
     }
     sqlite3_bind_int(stmt, 2, Int32(dayOfWeek))

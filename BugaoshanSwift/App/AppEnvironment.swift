@@ -104,9 +104,10 @@ final class AppEnvironment: ObservableObject {
         )
 
         // 会话过期 → AuthBus 供根视图弹提示
-        Task {
+        Task { [weak bus] in
             await scuAuth.setOnSessionExpired { [weak bus] in
-                await MainActor.run { bus?.sessionExpiredTrigger += 1 }
+                guard let bus else { return }
+                await MainActor.run { bus.sessionExpiredTrigger += 1 }
             }
         }
 

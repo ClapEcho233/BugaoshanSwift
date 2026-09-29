@@ -377,7 +377,8 @@ func parseServiceDate(_ raw: Any?) -> Date? {
 // MARK: - 插件模型（service_plugin_models.dart）
 
 /// 单个表单字段（插件）。attr / attr.data 可能双重编码为 JSON 字符串，两层均解码。
-struct ServiceFormPlugin: Equatable, Sendable {
+/// raw 只装 JSONSerialization 解出的不可变值，按值语义跨并发域传递，故 @unchecked。
+struct ServiceFormPlugin: Equatable, @unchecked Sendable {
     var key: String
     var type: ServiceFieldType
     var label: String          // 插件顶层 description（attr.data.name 是绑定表达式名，仅兜底）

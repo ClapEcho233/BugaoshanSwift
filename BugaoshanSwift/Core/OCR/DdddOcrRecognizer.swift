@@ -46,15 +46,7 @@ enum DdddOcrRecognizer {
     /// 识别验证码图片数据（PNG/JPEG），失败或低可信时返回 nil
     static func recognize(imageData: Data) -> String? {
         guard let model else { return nil }
-        let provider: MLDictionaryFeatureProvider
-        do {
-            provider = makeProvider(imageData: imageData)
-        } catch {
-            #if DEBUG
-            print("[DdddOcr] provider 构造失败: \(error)")
-            #endif
-            return nil
-        }
+        let provider = makeProvider(imageData: imageData)
         let features: MLFeatureProvider
         do {
             features = try model.prediction(from: provider)

@@ -121,7 +121,7 @@ struct ZhhqApiService {
         } else {
             headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
         }
-        var request = HTTPRequest(
+        let request = HTTPRequest(
             method: method,
             url: Self.base.appendingPathComponent(path),
             headers: headers,

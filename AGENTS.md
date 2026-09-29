@@ -18,6 +18,7 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 - 单元测试（改代码后必须跑，至少跑受影响模块的测试）：`xcode_RunAllTests`
 - 仅跑单个测试类（更快）：`xcode_RunSomeTests`（如 `BugaoshanSwiftTests/ParserTests`；可用 `xcode_GetTestList` 查全部用例）
 - 查单文件编译诊断：`xcode_XcodeRefreshCodeIssuesInFile`
+- 清 warning 时要拿全量准确列表：`xcode_GetBuildLog` 会回放旧编译缓存的诊断（行号可能对不上当前代码），先 `touch` 全部 `.swift` 再 `xcode_BuildProject(buildForTesting: true)`，读其 `fullLogPath` 里的 `.swift:行:warning:`（该日志行号 0 起算，实际 +1）。Xcode 报的 warning 数还包含字符串目录的 stale 条目（见下方「字符串目录」）
 - 运行目标管理：`xcode_XcodeListRunDestinations` / `xcode_XcodeSwitchRunDestination`；运行与停止 App：`xcode_RunProject` / `xcode_StopProject`
 - 模拟器 UI 交互（tap/swipe/输入）：`xcode_DeviceInteraction*` 系列
 
@@ -32,6 +33,7 @@ SPM 依赖：SwiftSoup（HTML 解析）、BigInt（SM2 大数运算）、GRDB（
 - 同步文件夹（File System Synchronized Group）：在目录里新建文件即自动进 target，不用改 pbxproj
 - `SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated`（模板默认 MainActor 会把数据层绑死在主线程），UI 类型需要时自行标 `@MainActor`
 - 开了 `MEMBER_IMPORT_VISIBILITY`：用到 Combine 等模块的文件必须显式 `import`，不能靠别的文件间接带入
+- 保持零 warning（Swift 6 模式下多数会变错误）：async 上下文里的 NSLock 用 `lock.withLock { }`，不要 `lock()/unlock()`；持有 JSONSerialization 原始 `[String: Any]` 的值类型用 `@unchecked Sendable` 并注释理由；`onChange` 用零参或 `{ old, new in }` 两参闭包
 - App Group：`group.io.github.ClapEcho233.BugaoshanSwift`（主 App 与小组件共享 SQLite）
 - zhjw 教务是 HTTP-only 站点，`Info.plist` 已配 ATS 例外域名，新增 HTTP 站点需同样登记
 
@@ -86,6 +88,13 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - **CookieClient 语义复刻 Dart 版**：内存 per-host cookie jar、手动重定向（≤10 跳）、跨源敏感头剥离；有 `StubURLProtocol` 单测基准
 - 网络解析（zhjw 教务 HTML+AJAX JSON 混合）需 fixture 测试；周次/节次解析规则以 `docs/notes/data-model-map.md` 第 3 节为单一事实来源
 - 页面模式约定：登录门（未登录占位/自动登录中）→ loading → 错误重试 → 数据；**有缓存时刷新失败保留旧数据**
+
+### 字符串目录（`BugaoshanSwift/Localizable.xcstrings`）
+
+- 源语言 zh-Hans、键为中文原文，另有 en 翻译；编译器（`SWIFT_EMIT_LOC_STRINGS`）只提取「字面量直接处于本地化位置」的键，每个 stale 条目在 Xcode 里算一个 warning
+- **stale ≠ 没用**：运行时 `LocalizedStringKey(变量)` / `NSLocalizedString(变量)` 查的键编译器看不到，会被标 stale，删掉则英文界面回退中文。这类键必须标 `"extractionState" : "manual"`（Xcode 不会把 manual 标 stale）。当前动态键来源：`DockRegistry.all` 标签与 `campusSections` 分组名（AppConfig）、星期列头「一…日」（CourseGrid / 校历）、`QeFiveEduType.label`、`serviceAppCatalog` 的 title/desc、主题色 `presets` 名；新增这类数据源时要在目录里手动登记并标 manual
+- 其余 stale 条目（源码已不再引用，或只以普通 `String` 赋值、经 `Text(String)` verbatim 展示）直接删除。判定依据用编译器产物而非 grep：DerivedData 里 `BugaoshanSwift.build/Objects-normal/arm64/*.stringsdata` 的 `key` 集合即实际提取集合
+- 手改 xcstrings 要保持 Xcode 格式（2 空格缩进、`" : "` 分隔、空对象写成 `{` 空行 `}`、文件末尾无换行），否则 Xcode 下次保存会整文件重排
 
 ## 测试约定
 

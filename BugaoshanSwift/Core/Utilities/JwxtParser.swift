@@ -68,7 +68,6 @@ enum JwxtParser {
                 continue
             }
 
-            var producedAny = false
             for tap in timeAndPlaceList {
                 let dayOfWeek = SafeJSON.int(tap["classDay"])
                 let startSection = SafeJSON.int(tap["classSessions"])
@@ -105,7 +104,6 @@ enum JwxtParser {
                     course.weekType = segment.weekType
                     course.colorValue = courseColor
                     courses.append(course)
-                    producedAny = true
                 }
             }
             }

@@ -82,15 +82,14 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     }
 
     func request(_ request: HTTPRequest) async throws -> HTTPResponse {
-        lock.lock()
-        requests.append(request)
-        let index = stubs.firstIndex { $0.match(request) }
-        guard let index else {
-            lock.unlock()
+        let stub: Stub? = lock.withLock {
+            requests.append(request)
+            guard let index = stubs.firstIndex(where: { $0.match(request) }) else { return nil }
+            return stubs.remove(at: index)
+        }
+        guard let stub else {
             throw SCUError.service("StubTransport: 未匹配的请求 \(request.method) \(request.url)")
         }
-        let stub = stubs.remove(at: index)
-        lock.unlock()
         return try stub.response()
     }
 }

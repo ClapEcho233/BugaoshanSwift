@@ -461,7 +461,8 @@ struct QeSignItem: Identifiable, Sendable {
 /// 签到信息（GetSignInActivityInfo 返回的 Info）。
 /// 提交时须原样回传（补上用户输入字段），因此保留原始字典往返，
 /// 仅对 UI 需要读写的字段做类型化存取。
-struct QeSignInfo: Sendable {
+/// raw 只装 JSONSerialization 解出的不可变值，按值语义跨并发域传递，故 @unchecked。
+struct QeSignInfo: @unchecked Sendable {
     var raw: [String: Any]
 
     init(raw: [String: Any]) {

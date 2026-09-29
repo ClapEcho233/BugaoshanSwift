@@ -120,10 +120,10 @@ final class CcylSigningTests: XCTestCase {
             "orgName": "测试学院",
             "isSignIn": isSignIn,
             "isSignOut": isSignOut,
-            "startTime": start,
-            "endTime": end,
-            "activityLon": lon,
-            "activityLat": lat,
+            "startTime": start as Any,
+            "endTime": end as Any,
+            "activityLon": lon as Any,
+            "activityLat": lat as Any,
             "doing": true,
         ])
     }

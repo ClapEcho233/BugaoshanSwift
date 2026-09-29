@@ -65,7 +65,7 @@ struct CoursePage: View {
             environment.authLogger.i("App", "boot: CoursePage first reload done")
             resetToToday()
         }
-        .onChange(of: provider.config?.id) { _ in
+        .onChange(of: provider.config?.id) {
             resetToToday()
         }
         .sheet(item: $activeSheet) { sheet in

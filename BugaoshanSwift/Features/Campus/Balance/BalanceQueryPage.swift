@@ -799,7 +799,7 @@ private struct BindRoomDialog: View {
                 await loadUnits()
             }
         }
-        .onChange(of: state.schoolCode) { code in
+        .onChange(of: state.schoolCode) { _, code in
             state.regCode = ""
             state.unitCode = ""
             buildings = []
@@ -809,7 +809,7 @@ private struct BindRoomDialog: View {
                 buildings = (try? await api.fetchBuildings(schoolCode: code)) ?? []
             }
         }
-        .onChange(of: state.regCode) { _ in
+        .onChange(of: state.regCode) {
             state.unitCode = ""
             units = []
             unitsLoaded = false

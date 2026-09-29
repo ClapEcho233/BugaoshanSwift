@@ -292,7 +292,7 @@ final class DownloadManager: ObservableObject {
     /// 查已下载文件（url 索引优先，旧名兜底）
     static func downloadedFile(dirName: String, fileName: String, url: String?) -> String? {
         let dir = DownloadDirs.directory(dirName)
-        var index = DownloadPathIndex(directory: dir)
+        let index = DownloadPathIndex(directory: dir)
         if let url, let path = index.resolve(url: url, legacyFileName: fileName) {
             return path
         }

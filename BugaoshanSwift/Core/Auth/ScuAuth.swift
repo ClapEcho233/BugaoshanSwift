@@ -118,21 +118,17 @@ actor ScuAuth {
     // MARK: - 初始化（冷启动恢复）
 
     func restoreFromStorage() async {
-        do {
-            accessToken = (try? await secure.read(StorageKeys.scuAccessToken)) ?? nil
-            principalStorage = await restorePrincipal(accessToken)
-            loginTimestampStorage = await defaults.int(StorageKeys.scuLoginTimestamp)
+        accessToken = await secure.read(StorageKeys.scuAccessToken)
+        principalStorage = await restorePrincipal(accessToken)
+        loginTimestampStorage = await defaults.int(StorageKeys.scuLoginTimestamp)
 
-            if accessToken != nil && !isExpired {
-                log.i("ScuAuth", "init: token restored, ts=\(loginTimestampStorage ?? 0)")
-                setState(.ready)
-            } else if accessToken != nil {
-                log.w("ScuAuth", "init: token restored but expired")
-            } else {
-                log.d("ScuAuth", "init: no saved token")
-            }
-        } catch {
-            log.w("ScuAuth", "init: failed to restore session: \(error)")
+        if accessToken != nil && !isExpired {
+            log.i("ScuAuth", "init: token restored, ts=\(loginTimestampStorage ?? 0)")
+            setState(.ready)
+        } else if accessToken != nil {
+            log.w("ScuAuth", "init: token restored but expired")
+        } else {
+            log.d("ScuAuth", "init: no saved token")
         }
     }
 
@@ -472,7 +468,7 @@ actor ScuAuth {
         // 1. 清缓存，用现有 token 重新绑定
         invalidateCachedClient()
         do {
-            let client = try await bindSession()
+            _ = try await bindSession()
             if authEpoch != epoch {
                 log.w("ScuAuth", "_doRefresh: logged out during refresh")
                 return false

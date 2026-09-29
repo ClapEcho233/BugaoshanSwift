@@ -142,8 +142,6 @@ final class SM2Tests: XCTestCase {
 
     func testWrapperOutputFormat() throws {
         // 公钥 base64（无 04 前缀形态，服务端可能直接下发裸坐标）
-        let pubKeyBytes: [UInt8] = [0x04]
-            + Array(BigUInt("09F9DF311E5421A150DD7D161E4BC5C672179FAD1833FC076BB08FF356F35020", radix: 16)!.serialize())
         // 左补齐到 32 字节后拼 y
         let yBytes = SM2.leftPadBytes(
             BigUInt("CCEA490CE26775A52DC6EA718CC1AA600AED05FBF35E084A6632F6072DA9AD13", radix: 16)!, 32)

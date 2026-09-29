@@ -29,13 +29,13 @@ struct RootView: View {
                     .environmentObject(environment)
             }
         }
-        .onChange(of: authBus.sessionExpiredTrigger) { _ in
+        .onChange(of: authBus.sessionExpiredTrigger) {
             let now = Date()
             guard now.timeIntervalSince(lastExpiredNoticeAt) > 5 else { return }
             lastExpiredNoticeAt = now
             showLogin = true
         }
-        .onChange(of: authBus.autoLoginFailedTrigger) { _ in
+        .onChange(of: authBus.autoLoginFailedTrigger) {
             showAutoLoginFailedAlert = true
         }
         .alert("自动登录失败", isPresented: $showAutoLoginFailedAlert) {

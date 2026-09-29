@@ -16,9 +16,9 @@ struct ExamInfo: Identifiable, Equatable, Sendable {
     var isPast: Bool {
         // 按结束时间判断
         let parts = timeRange.split(separator: "-")
+        let endHM = parts.count == 2 ? parts[1].split(separator: ":") : []
         guard parts.count == 2,
               let day = ScheduleConfig.parseDate(date),
-              let endHM = parts[1].split(separator: ":") as? [Substring],
               endHM.count == 2,
               let hour = Int(endHM[0]), let minute = Int(endHM[1]) else {
             return false

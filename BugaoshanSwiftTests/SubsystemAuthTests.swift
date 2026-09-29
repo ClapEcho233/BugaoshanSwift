@@ -221,7 +221,6 @@ final class SubsystemAuthTests: XCTestCase {
         )
 
         // CAS 中继 → 回跳带 userinfo；login/auto 返回加密 tokenKey
-        let encryptedTokenKey = try ZhhqCrypto.encrypt("ITSOFT-WILAB-SESSION-abcdefgh")
         StubURLProtocol.handler = { request in
             switch (request.url!.host, request.url!.path) {
             case ("id.scu.edu.cn", let p) where p.hasPrefix("/enduser/sp/sso"):
@@ -277,10 +276,11 @@ final class SubsystemAuthTests: XCTestCase {
                 for dep in dependencies {
                     try await dep.ensureAuthenticated()
                 }
-                lock.lock()
-                let already = _ensured
-                _ensured = true
-                lock.unlock()
+                let already = lock.withLock {
+                    let was = _ensured
+                    _ensured = true
+                    return was
+                }
                 if shouldFail && !already {
                     throw SCUError.service("\(moduleId) 预热失败（仅一次）")
                 }
