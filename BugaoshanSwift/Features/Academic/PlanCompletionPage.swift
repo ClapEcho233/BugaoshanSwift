@@ -9,7 +9,6 @@ struct PlanCompletionPage: View {
     @State private var plans: [PlanCompletionPlan] = []
     @State private var currentPlanIndex = 0
     @State private var isLoading = false
-    @State private var isPullRefreshing = false
     @State private var hasLoaded = false
     @State private var needsLogin = false
     @State private var errorMessage: String?
@@ -49,9 +48,7 @@ struct PlanCompletionPage: View {
                 // 切换方案时重建列表，滚动位置回顶部
                 .id(currentPlan.uid)
                 .refreshable {
-                    isPullRefreshing = true
                     await load(force: true)
-                    isPullRefreshing = false
                 }
             }
         }
@@ -59,21 +56,6 @@ struct PlanCompletionPage: View {
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(PlanSwitcherMenu(plans: plans, selection: $currentPlanIndex))
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Task { await load(force: true) }
-                } label: {
-                    // 下拉刷新自带指示器，此处不再重复转圈
-                    if isLoading && !isPullRefreshing {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("刷新", systemImage: "arrow.clockwise")
-                    }
-                }
-                .disabled(isLoading)
-            }
-        }
         .task {
             if !hasLoaded {
                 await load(force: false)
