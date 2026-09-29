@@ -84,7 +84,7 @@ struct QePage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .qeRefreshable { await load() }
+        .listRefreshable { await load() }
         .overlay {
             if !isLoggedIn {
                 ContentUnavailableView {
@@ -94,7 +94,7 @@ struct QePage: View {
                 }
                 .background(Color(.systemGroupedBackground))
             } else if index == nil {
-                QeStateOverlay(
+                ListStateOverlay(
                     isLoading: isLoading || errorMessage == nil,
                     errorMessage: errorMessage,
                     loadingTitle: "正在登录综测…"
@@ -236,16 +236,6 @@ struct QeActivitiesPage: View {
 
     var body: some View {
         List {
-            // 分段控件放在列表首行而非 safeAreaBar：系统下拉刷新指示器不认 safeAreaBar/
-            // safeAreaInset 的顶部让位，会画在分段控件上、列表下沉错位（iOS 27 实测）
-            Section {
-                QeSegmentedRow {
-                    Picker("状态", selection: $status) {
-                        Text("可参与").tag(QeActivityListStatus.available)
-                        Text("已参与").tag(QeActivityListStatus.participated)
-                    }
-                }
-            }
             Section {
                 ForEach(items) { item in
                     NavigationLink {
@@ -270,20 +260,25 @@ struct QeActivitiesPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        // 首行是分段控件，收紧分组列表默认的顶部留白
-        .contentMargins(.top, 8, for: .scrollContent)
-        .qeRefreshable { await reload() }
+        .listRefreshable { await reload() }
         .overlay {
-            QeStateOverlay(
+            ListStateOverlay(
                 isLoading: !hasLoaded || (isLoading && items.isEmpty),
                 errorMessage: items.isEmpty ? errorMessage : nil,
                 isEmpty: items.isEmpty,
                 emptyTitle: status == .available ? "暂无可参与的活动" : "暂无已参与的活动",
                 emptyIcon: "calendar.badge.exclamationmark",
-                searchText: searchText,
-                // 列表始终有分段控件行（会画分组底色），覆盖层透明以免挡住分段控件
-                opaque: false
+                searchText: searchText
             ) { Task { await reload() } }
+        }
+        // 分段控件属于顶栏（原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
+        .pinnedTopBar {
+            Picker("状态", selection: $status) {
+                Text("可参与").tag(QeActivityListStatus.available)
+                Text("已参与").tag(QeActivityListStatus.participated)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -509,9 +504,9 @@ struct QeFiveEduYearPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .qeRefreshable { await reload() }
+        .listRefreshable { await reload() }
         .overlay {
-            QeStateOverlay(
+            ListStateOverlay(
                 isLoading: false,
                 errorMessage: signedUp.isEmpty ? errorMessage : nil,
                 isEmpty: signedUp.isEmpty,
@@ -568,10 +563,10 @@ struct QeActivityDetailPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .qeRefreshable { await load() }
+        .listRefreshable { await load() }
         .overlay {
             if detail == nil {
-                QeStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
+                ListStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
                     Task { await load() }
                 }
             }
@@ -789,9 +784,9 @@ struct QeSignInListPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .qeRefreshable { await reload() }
+        .listRefreshable { await reload() }
         .overlay {
-            QeStateOverlay(
+            ListStateOverlay(
                 isLoading: !hasLoaded || (isLoading && items.isEmpty),
                 errorMessage: items.isEmpty ? errorMessage : nil,
                 isEmpty: items.isEmpty,
@@ -924,7 +919,7 @@ struct QeSignPage: View {
         .scrollDismissesKeyboard(.interactively)
         .overlay {
             if info == nil {
-                QeStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
+                ListStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
                     Task { await load() }
                 }
             }
@@ -1262,9 +1257,9 @@ struct QeReportPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .qeRefreshable { await load() }
+        .listRefreshable { await load() }
         .overlay {
-            QeStateOverlay(
+            ListStateOverlay(
                 isLoading: !hasLoaded || (isLoading && items.isEmpty),
                 errorMessage: items.isEmpty ? errorMessage : nil,
                 isEmpty: items.isEmpty,
@@ -1375,10 +1370,10 @@ struct QeReportConfirmPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .qeRefreshable { await load() }
+        .listRefreshable { await load() }
         .overlay {
             if order == nil {
-                QeStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
+                ListStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
                     Task { await load() }
                 }
             }
@@ -1622,14 +1617,6 @@ struct QeReportDetailPage: View {
     var body: some View {
         // 各分段共用一个 List：切换不重建导航栏与分段控件
         List {
-            // 同活动列表：分段控件放列表首行，避免与下拉刷新指示器重叠
-            Section {
-                QeSegmentedRow {
-                    Picker("维度", selection: $selectedTab) {
-                        ForEach(Self.tabs) { Text(verbatim: $0.title).tag($0) }
-                    }
-                }
-            }
             Section {
                 header
             }
@@ -1660,14 +1647,20 @@ struct QeReportDetailPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        // 首行是分段控件，收紧分组列表默认的顶部留白
-        .contentMargins(.top, 8, for: .scrollContent)
-        .qeRefreshable {
+        .listRefreshable {
             // 刷新期间保留旧内容（先清空会让列表塌缩、刷新指示器下的内容跳动）
             await load(selectedTab, force: true)
         }
         .overlay {
             contentState
+        }
+        // 同活动列表：分段控件属于顶栏（见 ListPageSupport）
+        .pinnedTopBar {
+            Picker("维度", selection: $selectedTab) {
+                ForEach(Self.tabs) { Text(verbatim: $0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
         }
         .navigationTitle(report.yearTime)
         .navigationBarTitleDisplayMode(.inline)
@@ -1898,105 +1891,6 @@ struct QeBadge: View {
             .padding(.vertical, 2)
             .background(tint.opacity(0.14), in: .capsule)
             .foregroundStyle(tint)
-    }
-}
-
-/// 下拉刷新 + 刷新后重建 List。下拉/刷新期间若列表内容变化（如刚切页签的数据恰在
-/// 下拉时落地、刷新后条数变化、并行加载的分区落地），系统刷新控件收回时把顶部 inset
-/// 多减一个指示器高度，列表「顶部」永久上移、首行被压到导航栏下；scrollTo(edge: .top)
-/// 也救不回（顶部本身已错，iOS 27 实测）。指示器收回后重建 List，换一个 inset 正确的
-/// 滚动视图（刷新后本就停在顶部，重建无可见跳变）。须紧跟在 List 的样式修饰符之后使用，
-/// 使 `.id` 只作用于 List 本身
-private struct QeRefreshableList: ViewModifier {
-    let action: @Sendable () async -> Void
-    @State private var generation = 0
-
-    func body(content: Content) -> some View {
-        content
-            .id(generation)
-            .refreshable {
-                await action()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(450))
-                    generation += 1
-                }
-            }
-    }
-}
-
-extension View {
-    func qeRefreshable(_ action: @escaping @Sendable () async -> Void) -> some View {
-        modifier(QeRefreshableList(action: action))
-    }
-}
-
-/// 列表首行的分段控件：透明行背景、与分组卡片左右对齐
-struct QeSegmentedRow<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-    }
-}
-
-/// 页面状态覆盖层：失败 → 加载中 → 空态（有数据时不显示）
-struct QeStateOverlay: View {
-    var isLoading: Bool
-    var errorMessage: String?
-    var isEmpty = false
-    var loadingTitle: LocalizedStringKey = "加载中…"
-    var emptyTitle: LocalizedStringKey = "暂无数据"
-    var emptyIcon = "tray"
-    var emptyDescription: LocalizedStringKey? = nil
-    var searchText = ""
-    /// 列表本身为空时需不透明底色（空 List 不画分组底色）；列表有固定行时传 false
-    var opaque = true
-    let retry: () -> Void
-
-    /// 有数据时不渲染任何东西（否则下面的背景会整页盖住列表）
-    private var isShowing: Bool {
-        errorMessage != nil || isLoading || isEmpty
-    }
-
-    var body: some View {
-        // 空 List 不绘制分组底色：状态视图自带同色背景，与有数据时观感一致。
-        // 背景只能挂在「确实在显示」的分支上：对可空内容直接加 frame/background
-        // 会渲染出整页底色，把列表盖住
-        if isShowing {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(opaque ? Color(.systemGroupedBackground) : Color.clear)
-        }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if let errorMessage {
-            ContentUnavailableView {
-                Label("加载失败", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(verbatim: errorMessage)
-            } actions: {
-                Button("重试", action: retry)
-                    .buttonStyle(.borderedProminent)
-            }
-        } else if isLoading {
-            ProgressView(loadingTitle)
-        } else if isEmpty {
-            if !searchText.isEmpty {
-                ContentUnavailableView.search(text: searchText)
-            } else {
-                ContentUnavailableView {
-                    Label(emptyTitle, systemImage: emptyIcon)
-                } description: {
-                    if let emptyDescription { Text(emptyDescription) }
-                }
-            }
-        }
     }
 }
 

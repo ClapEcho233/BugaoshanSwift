@@ -128,6 +128,14 @@ final class ClassroomStore: ObservableObject {
         evictOldEntries(keeping: key)
     }
 
+    /// 下拉刷新：强制重新查询并等待请求结束，刷新指示器随请求收回
+    /// （`query` 立即返回，直接用于 refreshable 会让指示器一闪即逝、数据在收回后才落地）
+    func refresh(campus: ClassroomCampus, building: ClassroomBuilding, date: Date) async {
+        query(campus: campus, building: building, date: date, forceRefresh: true)
+        guard let key = currentKey else { return }
+        await cache[key]?.task?.value
+    }
+
     private func runQuery(key: QueryKey, building: ClassroomBuilding, searchDate: String) async {
         guard let api else { return }
         do {

@@ -1,229 +1,165 @@
 import SwiftUI
 import PhotosUI
+import Combine
 
 /// 宿舍报修页（对应 repair_page.dart）：提交报修 / 我的工单 双 Tab
 struct RepairPage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @State private var tab = 0
-
-    var body: some View {
-        // ZStack 而非 Group：Group 会把修饰符分发到各分支，切换 tab 时分段控件随分支
-        // 一起重建，胶囊滑动动画被截断；ZStack 让分段控件挂在稳定的容器上
-        ZStack {
-            if tab == 0 {
-                RepairSubmitTab()
-            } else {
-                RepairMyTicketsTab()
-            }
-        }
-        // 分段控件放在导航栏下方的系统自定义栏，不放进导航栏
-        .safeAreaBar(edge: .top) {
-            Picker("模式", selection: $tab) {
-                Text("提交报修").tag(0)
-                Text("我的工单").tag(1)
-            }
-            .pickerStyle(.segmented)
-            .scenePadding(.horizontal)
-            .padding(.bottom, 8)
-        }
-        .navigationTitle("宿舍报修")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-// MARK: - 提交报修
-
-struct RepairSubmitTab: View {
-    @EnvironmentObject private var environment: AppEnvironment
-
-    @State private var addresses: [RepairAddress] = []
-    @State private var areas: [RepairAreaNode] = []
-    @State private var projectsByArea: [String: [RepairProject]] = [:]
-    @State private var selectedAddressId = ""
-    @State private var selectedAreaId = ""
-    @State private var selectedProjectId = ""
-    @State private var description = ""
-    @State private var phone = ""
-    @State private var bookDates: [String] = []
-    @State private var bookDate = ""
-    @State private var bookTimes: [String] = []
-    @State private var bookTime = ""
-    @State private var pickedItems: [PhotosPickerItem] = []
-    @State private var uploadedPaths: [String] = []
-    @State private var isLoading = false
-    @State private var errorMessage: String?
-    @State private var successMessage: String?
+    // 两个 tab 的状态提升到页面：共用一个 Form 按 tab 换分区，切走再切回不丢表单
+    @StateObject private var submitForm = RepairSubmitModel()
+    @StateObject private var ticketList = RepairTicketsModel()
 
     private var api: ZhhqApiService {
         ZhhqApiService(auth: environment.zhhqAuth)
     }
 
     var body: some View {
+        // 两个 tab 共用同一个 Form（按 tab 切换分区），状态由页面持有
         Form {
-            addressSection
-            projectSection
-            descriptionSection
-            bookTimeSection
-            imageSection
-            messageSection
+            if tab == 0 {
+                RepairSubmitSections(model: submitForm)
+            } else {
+                RepairTicketSections(model: ticketList)
+            }
+        }
+        .listRefreshable { await refresh() }
+        .overlay {
+            if tab == 1 {
+                ticketsOverlay
+            }
+        }
+        // 分段控件属于顶栏（原生 safeAreaBar），挂在 Form 外、不随 tab 重建（胶囊滑动动画
+        // 完整）；下拉刷新用 listRefreshable 才不会压在它上面
+        .pinnedTopBar {
+            Picker("模式", selection: $tab) {
+                Text("提交报修").tag(0)
+                Text("我的工单").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
         }
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                if isLoading && !addresses.isEmpty {
-                    ProgressView()
-                } else {
-                    Button("提交") {
-                        Task { await submit() }
+            if tab == 0 {
+                ToolbarItem(placement: .confirmationAction) {
+                    if submitForm.isLoading && !submitForm.addresses.isEmpty {
+                        ProgressView()
+                    } else {
+                        Button("提交") {
+                            Task { await submitForm.submit(api: api) }
+                        }
+                        .disabled(!submitForm.canSubmit || submitForm.isLoading)
                     }
-                    .disabled(!canSubmit || isLoading)
                 }
             }
         }
-        .refreshable {
-            await loadInitial()
-        }
+        .navigationTitle("宿舍报修")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
-            if addresses.isEmpty {
-                await loadInitial()
-            }
+            await loadIfNeeded()
         }
-        .onChange(of: pickedItems) { items in
-            Task { await uploadImages(items) }
+        .onChange(of: tab) {
+            Task { await loadIfNeeded() }
         }
-        .onChange(of: selectedArea) { area in
-            Task {
-                guard let area, projectsByArea[area.id] == nil else { return }
-                projectsByArea[area.id] = (try? await api.fetchProjects(areaId: area.id)) ?? []
-                selectedProjectId = ""
-            }
+        .onChange(of: submitForm.pickedItems) { _, items in
+            Task { await submitForm.uploadImages(items, api: api) }
+        }
+        .onChange(of: submitForm.selectedAreaId) {
+            Task { await submitForm.loadProjectsForSelectedArea(api: api) }
         }
     }
 
-
+    /// 我的工单：未登录 / 首次加载 / 失败 / 空态
     @ViewBuilder
-    private var addressSection: some View {
-        Section("报修地址") {
-            if addresses.isEmpty {
-                addressPlaceholder
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                Picker("地址", selection: $selectedAddressId) {
-                    ForEach(addresses) { address in
-                        Text(address.displayName).tag(address.id)
-                    }
-                }
-            }
-            // 联系电话默认取所选地址登记的号码，与地址同组
-            LabeledContent("联系电话") {
-                TextField("联系电话", text: $phone)
-                    .keyboardType(.phonePad)
-                    .multilineTextAlignment(.trailing)
-            }
+    private var ticketsOverlay: some View {
+        if ticketList.needsLogin {
+            ContentUnavailableView("未登录", systemImage: "person.badge.key")
+                .stateOverlayBackground()
+        } else {
+            ListStateOverlay(
+                isLoading: ticketList.tickets.isEmpty && (!ticketList.hasLoaded || ticketList.isLoading),
+                errorMessage: ticketList.tickets.isEmpty ? ticketList.errorMessage : nil,
+                isEmpty: ticketList.tickets.isEmpty,
+                emptyTitle: "暂无工单",
+                emptyIcon: "wrench.and.screwdriver"
+            ) { Task { await loadTickets() } }
         }
     }
 
-    private var addressPlaceholder: Text {
-        if isLoading { return Text("加载中…") }
-        if let errorMessage { return Text(verbatim: errorMessage) }
-        return Text("暂无常用地址，请下拉刷新")
-    }
-
-    private var projectSection: some View {
-        Section("维修项目") {
-            Picker("区域", selection: $selectedAreaId) {
-                Text("请选择").tag("")
-                ForEach(flatAreas) { area in
-                    Text(area.fullName).tag(area.id)
-                }
-            }
-            Picker("项目", selection: $selectedProjectId) {
-                Text("请选择").tag("")
-                ForEach(leafProjects) { project in
-                    Text(project.label).tag(project.value)
-                }
-            }
-            .disabled(selectedAreaId.isEmpty)
+    /// 进入页面/切换 tab：当前 tab 尚无数据时加载
+    private func loadIfNeeded() async {
+        if tab == 0 {
+            guard submitForm.addresses.isEmpty, !submitForm.isLoading else { return }
+            await submitForm.loadInitial(api: api)
+        } else {
+            guard ticketList.tickets.isEmpty, !ticketList.isLoading else { return }
+            await loadTickets()
         }
     }
 
-    private var descriptionSection: some View {
-        Section("故障描述") {
-            TextField("请描述故障详细情况，便于维修师傅携带工具", text: $description, axis: .vertical)
-                .lineLimit(4, reservesSpace: true)
+    private func refresh() async {
+        if tab == 0 {
+            await submitForm.loadInitial(api: api)
+        } else {
+            await loadTickets()
         }
     }
 
-    private var bookTimeSection: some View {
-        Section("预约时间") {
-            Picker("日期", selection: $bookDate) {
-                Text("不预约").tag("")
-                ForEach(bookDates, id: \.self) { date in
-                    Text(date).tag(date)
-                }
-            }
-            Picker("时段", selection: $bookTime) {
-                Text("不限").tag("")
-                ForEach(bookTimes, id: \.self) { time in
-                    Text(time).tag(time)
-                }
-            }
-            .disabled(bookDate.isEmpty)
+    private func loadTickets() async {
+        var ready = environment.authBus.scuState == .ready
+        if !ready {
+            ready = await environment.scuAuth.isReady
         }
+        await ticketList.load(api: api, isAuthReady: ready)
     }
+}
 
-    private var imageSection: some View {
-        Section("图片（最多 3 张）") {
-            PhotosPicker(selection: $pickedItems, maxSelectionCount: 3, matching: .images) {
-                Label("选择图片", systemImage: "photo.on.rectangle")
-            }
-            if !uploadedPaths.isEmpty {
-                Text("已上传 \(uploadedPaths.count) 张")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
+// MARK: - 提交报修
 
-    @ViewBuilder
-    private var messageSection: some View {
-        if let errorMessage {
-            Section {
-                Label(errorMessage, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-            }
-        }
-        if let successMessage {
-            Section {
-                Label(successMessage, systemImage: "checkmark.circle")
-                    .foregroundStyle(.green)
-            }
-        }
-    }
+/// 提交报修表单状态（RepairPage 持有）
+@MainActor
+final class RepairSubmitModel: ObservableObject {
+    @Published var addresses: [RepairAddress] = []
+    @Published var areas: [RepairAreaNode] = []
+    @Published var projectsByArea: [String: [RepairProject]] = [:]
+    @Published var selectedAddressId = ""
+    @Published var selectedAreaId = ""
+    @Published var selectedProjectId = ""
+    @Published var faultDescription = ""
+    @Published var phone = ""
+    @Published var bookDates: [String] = []
+    @Published var bookDate = ""
+    @Published var bookTimes: [String] = []
+    @Published var bookTime = ""
+    @Published var pickedItems: [PhotosPickerItem] = []
+    @Published var uploadedPaths: [String] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var successMessage: String?
 
-    private var flatAreas: [RepairAreaNode] {
+    var flatAreas: [RepairAreaNode] {
         areas.flatMap { [ $0 ] + $0.children }
     }
 
-    private var selectedAddress: RepairAddress? {
+    var selectedAddress: RepairAddress? {
         addresses.first { $0.id == selectedAddressId }
     }
 
-    private var selectedArea: RepairAreaNode? {
+    var selectedArea: RepairAreaNode? {
         flatAreas.first { $0.id == selectedAreaId }
     }
 
-    private var leafProjects: [RepairProject] {
+    var leafProjects: [RepairProject] {
         guard let area = selectedArea else { return [] }
         return (projectsByArea[area.id] ?? []).flatMap { [$0] + $0.children }
     }
 
-    private var canSubmit: Bool {
+    var canSubmit: Bool {
         selectedAddress != nil && selectedArea != nil && !selectedProjectId.isEmpty
-            && !description.isEmpty && !phone.isEmpty
+            && !faultDescription.isEmpty && !phone.isEmpty
     }
 
-    private func loadInitial() async {
+    func loadInitial(api: ZhhqApiService) async {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
@@ -246,7 +182,14 @@ struct RepairSubmitTab: View {
         }
     }
 
-    private func uploadImages(_ items: [PhotosPickerItem]) async {
+    /// 选中区域后按需拉取其维修项目（已拉过的区域不重复请求）
+    func loadProjectsForSelectedArea(api: ZhhqApiService) async {
+        guard let area = selectedArea, projectsByArea[area.id] == nil else { return }
+        projectsByArea[area.id] = (try? await api.fetchProjects(areaId: area.id)) ?? []
+        selectedProjectId = ""
+    }
+
+    func uploadImages(_ items: [PhotosPickerItem], api: ZhhqApiService) async {
         for item in items.prefix(3) {
             guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
             if let path = try? await api.uploadImage(
@@ -256,7 +199,7 @@ struct RepairSubmitTab: View {
         }
     }
 
-    private func submit() async {
+    func submit(api: ZhhqApiService) async {
         guard let address = selectedAddress, let area = selectedArea,
               let project = leafProjects.first(where: { $0.value == selectedProjectId }) else { return }
         isLoading = true
@@ -272,7 +215,7 @@ struct RepairSubmitTab: View {
                 "phone": phone,
                 "projectId": project.value,
                 "projectName": project.label,
-                "content": description,
+                "content": faultDescription,
                 "systemCode": "newRepair",
             ]
             if let dept {
@@ -289,7 +232,7 @@ struct RepairSubmitTab: View {
             }
             try await api.submitTicket(payload: payload)
             successMessage = "提交成功"
-            description = ""
+            faultDescription = ""
             uploadedPaths = []
             pickedItems = []
         } catch {
@@ -298,88 +241,201 @@ struct RepairSubmitTab: View {
     }
 }
 
-// MARK: - 我的工单
-
-struct RepairMyTicketsTab: View {
-    @EnvironmentObject private var environment: AppEnvironment
-
-    @State private var tickets: [RepairTicket] = []
-    @State private var isLoading = false
-    @State private var needsLogin = false
-    @State private var errorMessage: String?
-
-    private var api: ZhhqApiService {
-        ZhhqApiService(auth: environment.zhhqAuth)
-    }
+/// 提交报修的表单分区（嵌在 RepairPage 的 Form 里）
+private struct RepairSubmitSections: View {
+    @ObservedObject var model: RepairSubmitModel
 
     var body: some View {
-        Group {
-            if isLoading && tickets.isEmpty {
-                ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if needsLogin {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
-            } else if let errorMessage, tickets.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("重试") {
-                        Task { await load() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
+        addressSection
+        projectSection
+        descriptionSection
+        bookTimeSection
+        imageSection
+        messageSection
+    }
+
+    @ViewBuilder
+    private var addressSection: some View {
+        Section("报修地址") {
+            if model.addresses.isEmpty {
+                addressPlaceholder
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             } else {
-                List {
-                    ForEach(tickets) { ticket in
-                        NavigationLink {
-                            RepairDetailPage(ticketId: ticket.activeId)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    (ticket.projectName.isEmpty ? Text("报修工单") : Text(verbatim: ticket.projectName))
-                                        .font(.subheadline.weight(.semibold))
-                                    Spacer()
-                                    Text(ticket.status)
-                                        .font(.caption.weight(.medium))
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 2)
-                                        .background(statusColor(ticket.status).opacity(0.12), in: Capsule())
-                                        .foregroundStyle(statusColor(ticket.status))
-                                }
-                                if !ticket.content.isEmpty {
-                                    Text(ticket.content)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                }
-                                Text(ticket.activeTime.isEmpty
-                                     ? timestampText(ticket.createTime)
-                                     : ticket.activeTime)
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.vertical, 2)
-                        }
+                Picker("地址", selection: $model.selectedAddressId) {
+                    ForEach(model.addresses) { address in
+                        Text(address.displayName).tag(address.id)
                     }
                 }
-                .listStyle(.insetGrouped)
-                .overlay {
-                    if tickets.isEmpty {
-                        ContentUnavailableView("暂无工单", systemImage: "wrench.and.screwdriver")
+            }
+            // 联系电话默认取所选地址登记的号码，与地址同组
+            LabeledContent("联系电话") {
+                TextField("联系电话", text: $model.phone)
+                    .keyboardType(.phonePad)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+    }
+
+    private var addressPlaceholder: Text {
+        if model.isLoading { return Text("加载中…") }
+        if let errorMessage = model.errorMessage { return Text(verbatim: errorMessage) }
+        return Text("暂无常用地址，请下拉刷新")
+    }
+
+    private var projectSection: some View {
+        Section("维修项目") {
+            Picker("区域", selection: $model.selectedAreaId) {
+                Text("请选择").tag("")
+                ForEach(model.flatAreas) { area in
+                    Text(area.fullName).tag(area.id)
+                }
+            }
+            Picker("项目", selection: $model.selectedProjectId) {
+                Text("请选择").tag("")
+                ForEach(model.leafProjects) { project in
+                    Text(project.label).tag(project.value)
+                }
+            }
+            .disabled(model.selectedAreaId.isEmpty)
+        }
+    }
+
+    private var descriptionSection: some View {
+        Section("故障描述") {
+            TextField("请描述故障详细情况，便于维修师傅携带工具", text: $model.faultDescription, axis: .vertical)
+                .lineLimit(4, reservesSpace: true)
+        }
+    }
+
+    private var bookTimeSection: some View {
+        Section("预约时间") {
+            Picker("日期", selection: $model.bookDate) {
+                Text("不预约").tag("")
+                ForEach(model.bookDates, id: \.self) { date in
+                    Text(date).tag(date)
+                }
+            }
+            Picker("时段", selection: $model.bookTime) {
+                Text("不限").tag("")
+                ForEach(model.bookTimes, id: \.self) { time in
+                    Text(time).tag(time)
+                }
+            }
+            .disabled(model.bookDate.isEmpty)
+        }
+    }
+
+    private var imageSection: some View {
+        Section("图片（最多 3 张）") {
+            PhotosPicker(selection: $model.pickedItems, maxSelectionCount: 3, matching: .images) {
+                Label("选择图片", systemImage: "photo.on.rectangle")
+            }
+            if !model.uploadedPaths.isEmpty {
+                Text("已上传 \(model.uploadedPaths.count) 张")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var messageSection: some View {
+        if let errorMessage = model.errorMessage {
+            Section {
+                Label(errorMessage, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+            }
+        }
+        if let successMessage = model.successMessage {
+            Section {
+                Label(successMessage, systemImage: "checkmark.circle")
+                    .foregroundStyle(.green)
+            }
+        }
+    }
+}
+
+// MARK: - 我的工单
+
+/// 我的工单列表状态（RepairPage 持有）
+@MainActor
+final class RepairTicketsModel: ObservableObject {
+    @Published var tickets: [RepairTicket] = []
+    @Published var isLoading = false
+    @Published var hasLoaded = false
+    @Published var needsLogin = false
+    @Published var errorMessage: String?
+
+    func load(api: ZhhqApiService, isAuthReady: Bool) async {
+        guard isAuthReady else {
+            needsLogin = true
+            return
+        }
+        needsLogin = false
+        isLoading = true
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
+        do {
+            // userId 从常用地址取（getCommonAddress 返回带 userId）
+            let addresses = try await api.fetchCommonAddresses()
+            let userId = addresses.first?.userId ?? ""
+            tickets = try await api.fetchMyTickets(userId: userId)
+            errorMessage = nil
+        } catch let error as SCUError where error.isUnauthenticated {
+            needsLogin = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// 我的工单分区（嵌在 RepairPage 的 Form 里；加载/空态由页面覆盖层负责）
+private struct RepairTicketSections: View {
+    @ObservedObject var model: RepairTicketsModel
+
+    var body: some View {
+        if !model.needsLogin {
+            Section {
+                ForEach(model.tickets) { ticket in
+                    NavigationLink {
+                        RepairDetailPage(ticketId: ticket.activeId)
+                    } label: {
+                        ticketRow(ticket)
                     }
                 }
             }
         }
-        .task {
-            if tickets.isEmpty {
-                await load()
+    }
+
+    private func ticketRow(_ ticket: RepairTicket) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                (ticket.projectName.isEmpty ? Text("报修工单") : Text(verbatim: ticket.projectName))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(ticket.status)
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(statusColor(ticket.status).opacity(0.12), in: Capsule())
+                    .foregroundStyle(statusColor(ticket.status))
             }
+            if !ticket.content.isEmpty {
+                Text(ticket.content)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Text(ticket.activeTime.isEmpty
+                 ? timestampText(ticket.createTime)
+                 : ticket.activeTime)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
         }
-        .refreshable {
-            await load()
-        }
+        .padding(.vertical, 2)
     }
 
     private func statusColor(_ status: String) -> Color {
@@ -395,31 +451,6 @@ struct RepairMyTicketsTab: View {
     private func timestampText(_ millis: Int) -> String {
         guard millis > 0 else { return "" }
         return BeijingTime.format(Date(timeIntervalSince1970: Double(millis) / 1000), pattern: "yyyy-MM-dd HH:mm")
-    }
-
-    private func load() async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
-            needsLogin = true
-            return
-        }
-        needsLogin = false
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            // userId 从常用地址取（getCommonAddress 返回带 userId）
-            let addresses = try await api.fetchCommonAddresses()
-            let userId = addresses.first?.userId ?? ""
-            tickets = try await api.fetchMyTickets(userId: userId)
-            errorMessage = nil
-        } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
-        } catch {
-            errorMessage = error.localizedDescription
-        }
     }
 }
 

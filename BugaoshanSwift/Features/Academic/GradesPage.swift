@@ -36,15 +36,18 @@ struct GradesPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listRefreshable {
+            await load()
+        }
         .overlay { stateOverlay }
-        .safeAreaBar(edge: .top) {
+        // 分段控件属于顶栏（原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
+        .pinnedTopBar {
             Picker("成绩类型", selection: $tab) {
                 Text("及格成绩").tag(0)
                 Text("方案成绩").tag(1)
             }
             .pickerStyle(.segmented)
-            .scenePadding(.horizontal)
-            .padding(.bottom, 8)
+            .labelsHidden()
         }
         .navigationTitle("成绩")
         .navigationBarTitleDisplayMode(.inline)
@@ -54,12 +57,9 @@ struct GradesPage: View {
                 await load()
             }
         }
-        .refreshable {
-            await load()
-        }
     }
 
-    /// 加载 / 未登录 / 失败 / 空态：覆盖在列表之上
+    /// 加载 / 未登录 / 失败 / 空态：覆盖在列表之上（此时列表无行、不画分组底色，覆盖层自带底色）
     @ViewBuilder
     private var stateOverlay: some View {
         if needsLogin {
@@ -68,6 +68,7 @@ struct GradesPage: View {
             } description: {
                 Text("请先登录统一身份认证后查看成绩")
             }
+            .stateOverlayBackground()
         } else if let errorMessage {
             ContentUnavailableView {
                 Label("加载失败", systemImage: "exclamationmark.triangle")
@@ -79,16 +80,22 @@ struct GradesPage: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
+            .stateOverlayBackground()
         } else if !hasLoaded || (isLoading && passingGroups.isEmpty && summaries.isEmpty) {
             ProgressView("加载中…")
+                .stateOverlayBackground()
         } else if tab == 0 && filteredPassingGroups.isEmpty {
-            if searchText.isEmpty {
-                ContentUnavailableView("暂无成绩", systemImage: "chart.bar")
-            } else {
-                ContentUnavailableView.search(text: searchText)
+            Group {
+                if searchText.isEmpty {
+                    ContentUnavailableView("暂无成绩", systemImage: "chart.bar")
+                } else {
+                    ContentUnavailableView.search(text: searchText)
+                }
             }
+            .stateOverlayBackground()
         } else if tab == 1 && defaultSummary == nil {
             ContentUnavailableView("暂无方案成绩", systemImage: "chart.bar.xaxis")
+                .stateOverlayBackground()
         }
     }
 

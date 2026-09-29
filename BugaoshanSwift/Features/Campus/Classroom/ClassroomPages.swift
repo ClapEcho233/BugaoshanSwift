@@ -91,7 +91,7 @@ struct ClassroomPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .refreshable {
+        .listRefreshable {
             await store.ensureIndexLoaded(forceRefresh: true)
         }
     }
@@ -180,12 +180,7 @@ struct ClassroomRoomsPage: View {
                 timeSlots: campusTimeSlots,
                 minuteOfDay: ClassroomTimeMath.minuteOfDay(of: timeline.date)
             )
-            content(currentPeriod: currentPeriod)
-                // 日期与节次筛选并排固定在导航栏下方（系统自定义栏，
-                // 自动让出安全区并模糊滚动边缘）
-                .safeAreaBar(edge: .top) {
-                    filterBar(currentPeriod: currentPeriod)
-                }
+            roomList(currentPeriod: currentPeriod)
                 .sheet(isPresented: $showPeriodSheet) {
                     ClassroomPeriodSheet(
                         initialStart: filterPeriodStart ?? 1,
@@ -206,84 +201,96 @@ struct ClassroomRoomsPage: View {
         }
     }
 
+    // MARK: 教室列表
+
+    /// 单一稳定 List：未登录/首次加载/失败走覆盖层（切换整个视图会连刷新状态一起换掉）
+    private func roomList(currentPeriod: Int?) -> some View {
+        let result = store.queryNeedsLogin ? nil : store.queryResult
+        let rooms = result.map { visibleRooms(in: $0) } ?? []
+        return List {
+            if let result {
+                // 有旧数据时刷新失败：保留列表，仅提示错误
+                if let error = store.queryError {
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if rooms.isEmpty {
+                    ContentUnavailableView(
+                        hasFilter ? "当前没有空闲教室" : "暂无教室数据",
+                        systemImage: "door.left.hand.open"
+                    )
+                    .listRowBackground(Color.clear)
+                } else {
+                    Section {
+                        ForEach(rooms) { room in
+                            NavigationLink {
+                                ClassroomDetailPage(
+                                    campus: campus,
+                                    building: building,
+                                    room: room,
+                                    timeSlots: result.slotsFor(room.classroomNumber),
+                                    queryDate: result.date,
+                                    teachingWeek: result.jxzc
+                                )
+                            } label: {
+                                roomRow(room, result: result, currentPeriod: currentPeriod)
+                            }
+                        }
+                    } header: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if isToday && result.jxzc > 0 {
+                                Text("第 \(result.jxzc) 教学周 · \(rooms.count) 间教室")
+                            } else {
+                                Text("\(rooms.count) 间教室")
+                            }
+                            legend
+                        }
+                        .textCase(nil)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .listRefreshable {
+            await store.refresh(campus: campus, building: building, date: selectedDate)
+        }
+        .overlay { stateOverlay }
+        // 日期与节次筛选属于顶栏（原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
+        .pinnedTopBar {
+            filterBar(currentPeriod: currentPeriod)
+        }
+    }
+
+    /// 未登录 / 首次加载 / 失败（无旧数据时）：此时列表无行、不画分组底色，覆盖层自带底色
     @ViewBuilder
-    private func content(currentPeriod: Int?) -> some View {
+    private var stateOverlay: some View {
         if store.queryNeedsLogin {
             ContentUnavailableView {
                 Label("未登录", systemImage: "person.badge.key")
             } description: {
                 Text("登录已过期，请重新登录后查询")
             }
-        } else if store.queryLoading && store.queryResult == nil {
-            ProgressView("查询教室占用…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if store.queryError != nil && store.queryResult == nil {
-            ContentUnavailableView {
-                Label("查询失败", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(store.queryError ?? "")
-            } actions: {
-                Button("重试") {
-                    store.query(campus: campus, building: building, date: selectedDate, forceRefresh: true)
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        } else if let result = store.queryResult {
-            roomList(result, currentPeriod: currentPeriod)
-        }
-    }
-
-    // MARK: 教室列表
-
-    @ViewBuilder
-    private func roomList(_ result: ClassroomQueryResult, currentPeriod: Int?) -> some View {
-        let rooms = visibleRooms(in: result)
-        List {
-            if let error = store.queryError, store.queryResult != nil {
-                Section {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            if rooms.isEmpty {
-                ContentUnavailableView(
-                    hasFilter ? "当前没有空闲教室" : "暂无教室数据",
-                    systemImage: "door.left.hand.open"
-                )
-                .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    ForEach(rooms) { room in
-                        NavigationLink {
-                            ClassroomDetailPage(
-                                campus: campus,
-                                building: building,
-                                room: room,
-                                timeSlots: result.slotsFor(room.classroomNumber),
-                                queryDate: result.date,
-                                teachingWeek: result.jxzc
-                            )
-                        } label: {
-                            roomRow(room, result: result, currentPeriod: currentPeriod)
-                        }
+            .stateOverlayBackground()
+        } else if store.queryResult == nil {
+            if let error = store.queryError {
+                ContentUnavailableView {
+                    Label("查询失败", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("重试") {
+                        store.query(campus: campus, building: building, date: selectedDate, forceRefresh: true)
                     }
-                } header: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if isToday && result.jxzc > 0 {
-                            Text("第 \(result.jxzc) 教学周 · \(rooms.count) 间教室")
-                        } else {
-                            Text("\(rooms.count) 间教室")
-                        }
-                        legend
-                    }
-                    .textCase(nil)
+                    .buttonStyle(.borderedProminent)
                 }
+                .stateOverlayBackground()
+            } else if store.queryLoading {
+                ProgressView("查询教室占用…")
+                    .stateOverlayBackground()
             }
-        }
-        .listStyle(.insetGrouped)
-        .refreshable {
-            store.query(campus: campus, building: building, date: selectedDate, forceRefresh: true)
         }
     }
 
@@ -334,8 +341,6 @@ struct ClassroomRoomsPage: View {
             Spacer(minLength: 0)
             periodMenu(currentPeriod: currentPeriod)
         }
-        .scenePadding(.horizontal)
-        .padding(.bottom, 8)
     }
 
     private func periodMenu(currentPeriod: Int?) -> some View {

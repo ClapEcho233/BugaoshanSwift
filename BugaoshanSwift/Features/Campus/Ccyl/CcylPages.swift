@@ -145,13 +145,6 @@ struct CcylActivitiesTab: View {
 
     var body: some View {
         list
-            // 系统自定义栏：自动让出安全区并延伸滚动边缘效果（不再手算内容边距）。
-            // 二课 TabView 嵌在二级页内，searchable 无处挂载，故页内放搜索框
-            .safeAreaBar(edge: .top) {
-                searchField
-                    .scenePadding(.horizontal)
-                    .padding(.bottom, 8)
-            }
             .task {
                 // 首次进入默认展示全部活动（空关键字即全量首页，与兄弟 tab 一致）
                 if activities.isEmpty {
@@ -188,43 +181,42 @@ struct CcylActivitiesTab: View {
         .glassEffect(.regular, in: .capsule)
     }
 
-    @ViewBuilder
     private var list: some View {
-        if let errorMessage, activities.isEmpty {
-            ContentUnavailableView {
-                Label("加载失败", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(errorMessage)
-            } actions: {
-                Button("重试") { Task { await load(loadMore: false) } }
-            }
-        } else {
-            List {
-                ForEach(activities) { activity in
-                    NavigationLink {
-                        CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: activity.activityLibraryId)
-                    } label: {
-                        CcylActivityCard(activity: activity)
-                    }
-                }
-                if hasMore {
-                    Button("加载更多") {
-                        Task { await load(loadMore: true) }
-                    }
-                    .disabled(isLoading)
-                    .frame(maxWidth: .infinity)
+        // 单一稳定 List：失败/加载/空态走覆盖层（切换整个视图会连刷新状态一起换掉）
+        List {
+            ForEach(activities) { activity in
+                NavigationLink {
+                    CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: activity.activityLibraryId)
+                } label: {
+                    CcylActivityCard(activity: activity)
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrollDismissesKeyboard(.immediately)
-            .overlay {
-                if activities.isEmpty && !isLoading && !searchText.isEmpty {
-                    ContentUnavailableView.search(text: searchText)
+            if hasMore {
+                Button("加载更多") {
+                    Task { await load(loadMore: true) }
                 }
+                .disabled(isLoading)
+                .frame(maxWidth: .infinity)
             }
-            .refreshable {
-                await load(loadMore: false)
-            }
+        }
+        .listStyle(.insetGrouped)
+        .listRefreshable {
+            await load(loadMore: false)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .overlay {
+            ListStateOverlay(
+                isLoading: isLoading && activities.isEmpty,
+                errorMessage: activities.isEmpty ? errorMessage : nil,
+                // 仅搜索无结果时提示空态（空关键字即全量，不会为空）
+                isEmpty: activities.isEmpty && !searchText.isEmpty,
+                searchText: searchText
+            ) { Task { await load(loadMore: false) } }
+        }
+        // 二课 TabView 嵌在二级页内，searchable 无处挂载，故页内放搜索框，作为顶栏
+        // （原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
+        .pinnedTopBar {
+            searchField
         }
     }
 
@@ -271,39 +263,38 @@ struct CcylMyActivitiesTab: View {
     }
 
     var body: some View {
-        Group {
-            if let errorMessage, activities.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("重试") { Task { await load(loadMore: false) } }
-                }
-            } else {
-                List {
-                    autoSignSection
-                    ForEach(activities) { activity in
-                        NavigationLink {
-                            CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id, signManager: signManager)
-                        } label: {
-                            CcylActivityCard(
-                                activity: activity,
-                                signRecord: activity.activityId.flatMap { signManager.records[$0] }
-                            )
-                        }
-                    }
-                    if hasMore {
-                        Button("加载更多") {
-                            Task { await load(loadMore: true) }
-                        }
-                        .disabled(isLoading)
-                        .frame(maxWidth: .infinity)
+        // 单一稳定 List + 覆盖层：刷新失败时不整体换成错误页（下拉途中替换滚动视图会错位）
+        List {
+            autoSignSection
+            Section {
+                ForEach(activities) { activity in
+                    NavigationLink {
+                        CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id, signManager: signManager)
+                    } label: {
+                        CcylActivityCard(
+                            activity: activity,
+                            signRecord: activity.activityId.flatMap { signManager.records[$0] }
+                        )
                     }
                 }
-                .listStyle(.insetGrouped)
-                .refreshable { await load(loadMore: false) }
+                if hasMore {
+                    Button("加载更多") {
+                        Task { await load(loadMore: true) }
+                    }
+                    .disabled(isLoading)
+                    .frame(maxWidth: .infinity)
+                }
             }
+        }
+        .listStyle(.insetGrouped)
+        .listRefreshable { await load(loadMore: false) }
+        .overlay {
+            ListStateOverlay(
+                isLoading: isLoading && activities.isEmpty,
+                errorMessage: activities.isEmpty ? errorMessage : nil,
+                // 列表始终有自动签到分区，覆盖层透明以免挡住它
+                opaque: false
+            ) { Task { await load(loadMore: false) } }
         }
         .task {
             await signManager.startIfNeeded()
@@ -373,28 +364,23 @@ struct CcylOrderedActivitiesTab: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        Group {
-            if let errorMessage, activities.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("重试") { Task { await load() } }
+        // 单一稳定 List + 覆盖层：刷新失败时不整体换成错误页（下拉途中替换滚动视图会错位）
+        List {
+            ForEach(activities) { activity in
+                NavigationLink {
+                    CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: activity.activityLibraryId)
+                } label: {
+                    CcylActivityCard(activity: activity)
                 }
-            } else {
-                List {
-                    ForEach(activities) { activity in
-                        NavigationLink {
-                            CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: activity.activityLibraryId)
-                        } label: {
-                            CcylActivityCard(activity: activity)
-                        }
-                    }
-                }
-                .listStyle(.insetGrouped)
-                .refreshable { await load() }
             }
+        }
+        .listStyle(.insetGrouped)
+        .listRefreshable { await load() }
+        .overlay {
+            ListStateOverlay(
+                isLoading: isLoading && activities.isEmpty,
+                errorMessage: activities.isEmpty ? errorMessage : nil
+            ) { Task { await load() } }
         }
         .task {
             if activities.isEmpty {
@@ -1158,34 +1144,29 @@ struct CcylCreditListPage: View {
     }
 
     var body: some View {
-        Group {
-            if let errorMessage, credits.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("重试") { Task { await load(loadMore: false) } }
+        // 单一稳定 List + 覆盖层：刷新失败时不整体换成错误页（下拉途中替换滚动视图会错位）
+        list
+            .overlay {
+                ListStateOverlay(
+                    isLoading: isLoading && credits.isEmpty,
+                    errorMessage: credits.isEmpty ? errorMessage : nil
+                ) { Task { await load(loadMore: false) } }
+            }
+            .task {
+                if credits.isEmpty {
+                    await load(loadMore: false)
                 }
-            } else {
-                list
             }
-        }
-        .task {
-            if credits.isEmpty {
-                await load(loadMore: false)
+            .alert("提示", isPresented: Binding(
+                get: { toastMessage != nil }, set: { if !$0 { toastMessage = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(toastMessage ?? "")
             }
-        }
-        .alert("提示", isPresented: Binding(
-            get: { toastMessage != nil }, set: { if !$0 { toastMessage = nil } }
-        )) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(toastMessage ?? "")
-        }
-        .sheet(isPresented: $showEmailDialog) {
-            emailSheet
-        }
+            .sheet(isPresented: $showEmailDialog) {
+                emailSheet
+            }
     }
 
     private var list: some View {
@@ -1243,7 +1224,7 @@ struct CcylCreditListPage: View {
         }
         .listStyle(.insetGrouped)
         .environment(\.editMode, .constant(selecting ? .active : .inactive))
-        .refreshable { await load(loadMore: false) }
+        .listRefreshable { await load(loadMore: false) }
     }
 
     private func creditRow(_ credit: CyclCredit) -> some View {
