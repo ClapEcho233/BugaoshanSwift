@@ -175,7 +175,8 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - OCR 走 sidecar（`server/ocr-sidecar`，Python ddddocr，py3.10–3.12）：只在重登要验证码时触发；本机开发 `uv venv --python 3.12`（onnxruntime 无 3.14 轮子）
 - 验证码/登录探测用 `go run ./cmd/probe`（凭据走环境变量）；新部署机必须先用 probe 验证出口 IP 不被创宇盾 483
 - 凭据安全：服务端存 SCU 密码用信封加密（独立 DEK，KEK 环境变量注入不落盘，`guardian kek` 生成）；配对令牌 App 端存 Keychain；服务器地址用户自填（缺协议头自动补 https://，换地址即清状态，无任何默认地址）
-- App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）；推送 entitlement 在 `BugaoshanSwift.entitlements`（aps-environment）
+- App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）
+- **推送 entitlement 当前已移除**：开发者账号是免费个人团队（DR3D7VMQ32），不支持 Push Notifications capability——带 `aps-environment` 时自动签名生成不了描述文件，真机装不上（模拟器编译不受影响，所以之前没暴露）。服务端 APNs p8 密钥同样要付费会员。App 端 `registerForRemoteNotifications` 失败走 `didFailToRegister` 静默，守护轮询/同步照常，只是收不到推送。**不要再往 `BugaoshanSwift.entitlements` 加 `aps-environment`**；将来加入付费 Apple Developer Program 后在 Signing & Capabilities 里重新添加 Push Notifications 即可
 - 已实测坑：`@UIApplicationDelegateAdaptor` 在 iOS 27 SDK 下必须用 `.self` 构造语法（`@UIApplicationDelegateAdaptor(X.self) var y`），wrappedValue 赋值形式报 extraneous label；`Date.FormatStyle(dateFormat:)` 不存在，自定义格式用 DateFormatter
 
 ## 维护本文件
