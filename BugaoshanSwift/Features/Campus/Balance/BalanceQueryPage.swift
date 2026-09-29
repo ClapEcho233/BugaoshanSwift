@@ -62,11 +62,12 @@ struct BalanceQueryPage: View {
     /// 自定义起止日期（仅年月日有效，按北京日历日解释），默认近 7 天
     @State private var customStart = Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date()
     @State private var customEnd = Date()
-    /// 趋势图按住拖动时选中的时间
-    @State private var selectedTrendDate: Date?
-    @State private var history: [BalanceRecord] = []
-    /// 采样记录折叠：默认只展示最近几条，可展开全部
-    @State private var recordsExpanded = false
+    /// 各类型全部历史（数据库仅保留 365 天，按时间升序）。时间范围在内存中筛选：
+    /// 切换 7/30/90 天时坐标域与数据同一帧更新，不会先按新坐标域画旧数据、
+    /// 等异步读库回来再跳一次（图表「抽搐」的原因）
+    @State private var histories: [Int: [BalanceRecord]] = [:]
+    /// 采样记录展开时对应的查询条件；条件变化即自动收起（同帧生效，无需 onChange）
+    @State private var expandedQuery: HistoryQuery?
     private let collapsedRecordCount = 5
 
     private var api: PayAppApiService {
@@ -121,13 +122,13 @@ struct BalanceQueryPage: View {
         }
         .task {
             if isBound {
-                await loadAll()
+                // 先读本地历史，查询结束展示内容时图表已有数据；新采样由 refresh 写入后回读
                 await loadHistory()
+                await loadAll()
             }
         }
         .refreshable {
             await loadAll()
-            await loadHistory()
         }
         .sheet(isPresented: $showBindSheet) {
             NavigationStack {
@@ -136,10 +137,10 @@ struct BalanceQueryPage: View {
                     showBindSheet = false
                     infos = [:]
                     errors = [:]
-                    history = []
+                    histories = [:]
                     Task {
-                        await loadAll()
                         await loadHistory()
+                        await loadAll()
                     }
                 }
             }
@@ -166,10 +167,15 @@ struct BalanceQueryPage: View {
         }
     }
 
+    @ViewBuilder
     private var balanceContent: some View {
+        // 一次算齐全部绘图派生数据：SwiftUI 计算属性每次访问都会重算，
+        // 若在 body 多处直接访问，同一帧内筛选与日聚合会重复执行多次
+        let data = trendDisplayData
         List {
             Section {
-                // 照明 / 空调余额并排大数字（与「我的」页标签行同一视觉语言）
+                // 照明 / 空调余额并排大数字（与「我的」页标签行同一视觉语言），
+                // 点击各自重新查询（同「我的」页校园卡余额）
                 HStack(alignment: .top, spacing: 12) {
                     BalanceFigure(
                         title: "照明", icon: "bolt.fill", tint: .orange,
@@ -196,26 +202,16 @@ struct BalanceQueryPage: View {
                 Text(verbatim: binding.displayName)
             }
 
-            trendSection
+            trendSection(data)
 
-            if !history.isEmpty {
-                recordsSection
+            if !data.records.isEmpty {
+                recordsSection(data.records)
             }
         }
         .listStyle(.insetGrouped)
-        .onChange(of: historyQuery) { _ in
-            recordsExpanded = false
-            selectedTrendDate = nil
-            Task { await loadHistory() }
-        }
     }
 
-    @ViewBuilder
-    private var trendSection: some View {
-        // 一次算齐全部绘图派生数据：SwiftUI 计算属性每次访问都会重算，
-        // 若在 body 多处直接访问 chartData，同一帧内日聚合会重复执行多次，
-        // 切换照明/空调时主线程阻塞导致掉帧。
-        let data = trendDisplayData
+    private func trendSection(_ data: TrendDisplayData) -> some View {
         Section {
             Picker("时间范围", selection: $trendRange) {
                 Text("7 天").tag(BalanceTrendRange.days7)
@@ -235,31 +231,29 @@ struct BalanceQueryPage: View {
                            in: customStart...Date(), displayedComponents: .date)
             }
 
-            if !data.points.isEmpty {
-                trendChart(data)
-                    .frame(height: 200)
-                    .padding(.vertical, 8)
+            // 图表与空态同高、用量两行常驻：切换范围时分区高度不变，列表不跳动
+            Group {
+                if data.points.isEmpty {
+                    TrendEmptyPlaceholder()
+                } else {
+                    // 以查询条件为身份：切换范围/类型时拖动选中态随之清空，
+                    // 不会把旧范围的选中时间套到新数据上闪一帧
+                    BalanceTrendChart(data: data)
+                        .id(historyQuery)
+                }
+            }
+            .frame(height: 200)
+            .padding(.vertical, 8)
 
-                if let first = data.points.first, let last = data.points.last,
-                   last.balance < first.balance {
-                    let consumed = first.balance - last.balance
-                    let price = infos[trendType]?.price ?? 0
-                    LabeledContent("期间用量") {
-                        Text(verbatim: price > 0 ? String(format: String(localized: "%.2f 度"), consumed / price) : "—")
-                            .monospacedDigit()
-                    }
-                    LabeledContent("期间电费") {
-                        Text(verbatim: String(format: String(localized: "%.2f 元"), consumed))
-                            .monospacedDigit()
-                    }
-                }
-            } else {
-                // 占住图表位置，避免分区只剩分段控件
-                ContentUnavailableView {
-                    Label("暂无数据", systemImage: "chart.line.uptrend.xyaxis")
-                } description: {
-                    Text("所选时段内没有余额记录；每次查询余额会记录一次")
-                }
+            let consumed = data.consumed
+            let price = infos[trendType]?.price ?? data.points.last?.price ?? 0
+            LabeledContent("期间用量") {
+                Text(verbatim: consumed.map { price > 0 ? String(format: String(localized: "%.2f 度"), $0 / price) : "—" } ?? "—")
+                    .monospacedDigit()
+            }
+            LabeledContent("期间电费") {
+                Text(verbatim: consumed.map { String(format: String(localized: "%.2f 元"), $0) } ?? "—")
+                    .monospacedDigit()
             }
         } header: {
             // 照明/空调切换收进标题行菜单，分区内只保留时间范围一个分段控件
@@ -277,11 +271,304 @@ struct BalanceQueryPage: View {
         }
     }
 
-    /// 趋势折线：纵轴贴合数据范围（不从 0 起），只画水平网格；
-    /// 按住拖动显示该日余额（对应 Flutter 版折线图 tooltip）
-    private func trendChart(_ data: TrendDisplayData) -> some View {
-        let selected = selectedTrendDate.flatMap { data.nearestPoint(to: $0) }
-        return Chart {
+    /// 采样记录：默认最近几条，可展开全部（新→旧）
+    private func recordsSection(_ records: [BalanceRecord]) -> some View {
+        let expanded = expandedQuery == historyQuery
+        let newestFirst = records.reversed()
+        let visible = expanded ? Array(newestFirst) : Array(newestFirst.prefix(collapsedRecordCount))
+        return Section {
+            ForEach(visible, id: \.timestamp) { record in
+                LabeledContent {
+                    Text(verbatim: String(format: String(localized: "%.2f 元"), record.balance))
+                        .monospacedDigit()
+                } label: {
+                    Text(verbatim: BeijingTime.format(record.date, pattern: "MM-dd HH:mm"))
+                        .monospacedDigit()
+                }
+            }
+            if records.count > collapsedRecordCount {
+                Button {
+                    withAnimation {
+                        expandedQuery = expanded ? nil : historyQuery
+                    }
+                } label: {
+                    expanded ? Text("收起") : Text("展开全部（\(records.count)）")
+                }
+            }
+        } header: {
+            Text("采样记录（\(records.count)）")
+        }
+    }
+
+    // MARK: - 趋势图派生数据
+
+    private var trendDisplayData: TrendDisplayData {
+        let interval = trendInterval
+        let records = BalanceTrendMath.records(histories[trendType] ?? [], in: interval)
+        let isSingleDay = interval.duration <= 24 * 3600
+        let points = isSingleDay ? records : BalanceTrendMath.dailyPoints(from: records)
+        return TrendDisplayData(
+            records: records,
+            points: points,
+            interval: interval,
+            axisDates: BalanceTrendMath.axisDates(in: interval),
+            axisPattern: BalanceTrendMath.axisPattern(span: interval.duration),
+            yDomain: BalanceTrendMath.yDomain(for: points.map(\.balance))
+        )
+    }
+
+    /// 当前所选趋势时间范围（UTC 即时区间）
+    private var trendInterval: DateInterval {
+        switch trendRange {
+        case .days7: BalanceTrendMath.presetInterval(days: 7)
+        case .days30: BalanceTrendMath.presetInterval(days: 30)
+        case .days90: BalanceTrendMath.presetInterval(days: 90)
+        case .custom: BalanceTrendMath.customInterval(from: customStart, to: customEnd)
+        }
+    }
+
+    /// 自定义范围最早可选日：一年前（历史记录仅保留 365 天）
+    private var earliestCustomDate: Date {
+        Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
+    }
+
+    /// 趋势查询条件：类型或时间范围变化即视为新查询（重置选中态与记录展开）
+    private struct HistoryQuery: Hashable {
+        var type: Int
+        var interval: DateInterval
+    }
+
+    private var historyQuery: HistoryQuery {
+        HistoryQuery(type: trendType, interval: trendInterval)
+    }
+
+    // MARK: - 查询与采样（对应 balance_query_provider.dart _loadBalanceFor/_recordHistory）
+
+    private func ensureAuthReady() async -> Bool {
+        if environment.authBus.scuState == .ready { return true }
+        return await environment.scuAuth.isReady
+    }
+
+    private func loadAll() async {
+        guard await ensureAuthReady() else {
+            needsLogin = true
+            return
+        }
+        needsLogin = false
+        // 并发查询照明（type=1）与空调（type=2）
+        async let e: Void = refresh(type: BalanceType.electric)
+        async let a: Void = refresh(type: BalanceType.ac)
+        _ = await (e, a)
+    }
+
+    private func refresh(type: Int) async {
+        guard await ensureAuthReady() else {
+            needsLogin = true
+            return
+        }
+        needsLogin = false
+        // 点击刷新与下拉刷新可能重叠：同类型已在查询时不重复发起
+        guard !loadingTypes.contains(type) else { return }
+        loadingTypes.insert(type)
+        defer { loadingTypes.remove(type) }
+        do {
+            let info = try await api.queryRoomInfo(cusNo: cusNo, type: type, cusName: cusName)
+            infos[type] = info
+            errors[type] = nil
+            await record(info, type: type)
+            await loadHistory(types: [type])
+        } catch let error as SCUError where error.isUnauthenticated {
+            needsLogin = true
+        } catch {
+            errors[type] = error.localizedDescription
+        }
+    }
+
+    /// 每次成功查询记录一条历史快照，保留 365 天（与 Flutter 版一致；失败不影响主流程）
+    private func record(_ info: PayAppApiService.RoomInfo, type: Int) async {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let record = BalanceRecord(
+            id: nil,
+            roomKey: binding.roomKey,
+            balanceType: type,
+            timestamp: nowMs,
+            balance: info.balance,
+            price: info.price
+        )
+        do {
+            try await environment.database.insertBalanceRecord(record)
+            try await environment.database.deleteBalanceRecordsBefore(
+                threshold: nowMs - 365 * 24 * 3600 * 1000)
+        } catch {
+            // 采样失败忽略
+        }
+    }
+
+    /// 读取各类型全部历史（数据库只保留 365 天，量级为每日数条，整读无压力）；
+    /// 时间范围由 trendDisplayData 在内存中筛选
+    private func loadHistory(types: [Int] = [BalanceType.electric, BalanceType.ac]) async {
+        let key = binding.roomKey
+        for type in types {
+            let records = (try? await environment.database.getBalanceRecords(
+                roomKey: key, balanceType: type)) ?? []
+            // 读取期间换绑/解绑了房间时丢弃过期结果
+            guard key == binding.roomKey else { return }
+            histories[type] = records
+        }
+    }
+
+    // MARK: - 绑定持久化
+
+    private func save(_ bound: RoomBinding) {
+        schoolCode = bound.schoolCode
+        regCode = bound.regCode
+        unitCode = bound.unitCode
+        roomNo = bound.roomNo
+        schoolName = bound.schoolName
+        regName = bound.regName
+        unitName = bound.unitName
+        cusNo = bound.cusNo
+        cusName = bound.cusName
+        bindingVersion = 2
+    }
+
+    private func unbind() async {
+        let key = binding.roomKey
+        schoolCode = ""; regCode = ""; unitCode = ""; roomNo = ""
+        schoolName = ""; regName = ""; unitName = ""
+        cusNo = ""; cusName = ""
+        bindingVersion = 0
+        infos = [:]
+        errors = [:]
+        histories = [:]
+        // 同步删除该房间的历史记录，避免残留（对应 removeBinding）
+        try? await environment.database.deleteBalanceRecordsByRoom(roomKey: key)
+    }
+}
+
+// MARK: - 余额数字（对应 balance_card.dart）
+
+/// 单类余额：类型标签 + 圆体大数字（低于 10 元标红）+ 单价；整块点击重新查询
+///（同「我的」页校园卡余额，对应 Dart onTap: retry）。首次加载转圈；
+/// 有旧值时刷新中数字显示为占位条，失败保留旧值并提示
+private struct BalanceFigure: View {
+    let title: LocalizedStringKey
+    let icon: String
+    let tint: Color
+    let info: PayAppApiService.RoomInfo?
+    let isLoading: Bool
+    let errorMessage: String?
+    let onRefresh: () -> Void
+
+    /// 标题行固定高度：闪电与雪花图标高度不同，不固定会让两列数字上下错位
+    @ScaledMetric(relativeTo: .subheadline) private var titleHeight: CGFloat = 22
+
+    var body: some View {
+        Button {
+            if !isLoading { onRefresh() }
+        } label: {
+            VStack(spacing: 6) {
+                HStack(spacing: 4) {
+                    Image(systemName: icon)
+                    Text(title)
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(tint)
+                .frame(height: titleHeight)
+                if let info {
+                    Text(verbatim: String(format: "%.2f", info.balance))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(info.balance < 10 ? .red : .primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .redacted(reason: isLoading ? .placeholder : [])
+                    // 失败提示顶替单价行，行高不变
+                    if errorMessage != nil && !isLoading {
+                        HStack(spacing: 2) {
+                            Image(systemName: "exclamationmark.circle")
+                            Text("刷新失败")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    } else if info.price > 0 {
+                        Text(verbatim: String(format: String(localized: "单价 %.4f 元/度"), info.price))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if isLoading {
+                    ProgressView()
+                        .frame(minHeight: 40)
+                } else if let errorMessage {
+                    Text(verbatim: errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                    Text("点击重试")
+                        .font(.footnote)
+                        .foregroundStyle(Color.accentColor)
+                } else {
+                    Text(verbatim: "—")
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+        }
+        // 非默认样式：同一行两个按钮各自响应点击，不会点一处触发整行
+        .buttonStyle(.plain)
+        .animation(.default, value: isLoading)
+    }
+}
+
+// MARK: - 余额趋势图
+
+/// 趋势图全部绘图输入，一次筛选聚合生成，避免 body 求值期间重复计算
+private struct TrendDisplayData {
+    /// 所选范围内的原始采样（升序），供采样记录列表
+    var records: [BalanceRecord]
+    /// 绘图点：多日范围按北京日聚合（每日取最后一条，对应 Flutter dailyPoints）；
+    /// 单日范围直接画当日各次采样
+    var points: [BalanceRecord]
+    /// 横轴坐标域 = 用户所选时间范围（不随数据自动缩放）
+    var interval: DateInterval
+    /// 横轴刻度：范围内部的日界（单日范围为 6/12/18 点）
+    var axisDates: [Date]
+    /// 横轴标签格式：单日范围 HH:mm，否则 MM-dd
+    var axisPattern: String
+    /// 纵轴范围：贴合数据并留边距
+    var yDomain: ClosedRange<Double>
+
+    /// 拖动读数的时间格式：单日画的是各次采样，需显示时刻
+    var selectionPattern: String { axisPattern == "HH:mm" ? "MM-dd HH:mm" : "MM-dd" }
+
+    /// 期间消耗金额：首尾余额下降时为差值；无数据或期间充值（余额上升）时为 nil
+    var consumed: Double? {
+        guard let first = points.first, let last = points.last, last.balance < first.balance else {
+            return nil
+        }
+        return first.balance - last.balance
+    }
+
+    /// 离选中时间最近的绘图点
+    func nearestPoint(to date: Date) -> BalanceRecord? {
+        points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+}
+
+/// 趋势折线：纵轴贴合数据范围（不从 0 起），只画水平网格；
+/// 按住拖动显示该日余额（对应 Flutter 版折线图 tooltip）。
+/// 拖动选中态放在本视图内：拖动时只重算图表，不牵动整页 body
+private struct BalanceTrendChart: View {
+    let data: TrendDisplayData
+
+    @State private var selectedDate: Date?
+
+    var body: some View {
+        let selected = selectedDate.flatMap { data.nearestPoint(to: $0) }
+        Chart {
             ForEach(data.points, id: \.timestamp) { record in
                 AreaMark(
                     x: .value("时间", record.date),
@@ -340,7 +627,9 @@ struct BalanceQueryPage: View {
         }
         .chartXScale(domain: data.interval.start...data.interval.end)
         .chartYScale(domain: data.yDomain)
-        .chartXSelection(value: $selectedTrendDate)
+        // 坐标域外的标记裁掉，任何情况下都不会画出绘图区
+        .chartPlotStyle { $0.clipped() }
+        .chartXSelection(value: $selectedDate)
         .chartXAxis {
             AxisMarks(values: data.axisDates) { value in
                 AxisValueLabel {
@@ -357,259 +646,24 @@ struct BalanceQueryPage: View {
             }
         }
     }
-
-    /// 采样记录：默认最近几条，可展开全部（新→旧）
-    private var recordsSection: some View {
-        Section {
-            ForEach(visibleRecords, id: \.timestamp) { record in
-                LabeledContent {
-                    Text(verbatim: String(format: String(localized: "%.2f 元"), record.balance))
-                        .monospacedDigit()
-                } label: {
-                    Text(verbatim: BeijingTime.format(record.date, pattern: "MM-dd HH:mm"))
-                        .monospacedDigit()
-                }
-            }
-            if history.count > collapsedRecordCount {
-                Button {
-                    withAnimation {
-                        recordsExpanded.toggle()
-                    }
-                } label: {
-                    recordsExpanded ? Text("收起") : Text("展开全部（\(history.count)）")
-                }
-            }
-        } header: {
-            Text("采样记录（\(history.count)）")
-        }
-    }
-
-    // MARK: - 趋势图派生数据
-
-    /// 趋势图全部绘图输入，一次聚合生成，避免 body 求值期间重复计算
-    private struct TrendDisplayData {
-        /// 绘图点：多日范围按北京日聚合（每日取最后一条，对应 Flutter dailyPoints）；
-        /// 单日范围直接画当日各次采样
-        var points: [BalanceRecord]
-        /// 横轴坐标域 = 用户所选时间范围（不随数据自动缩放）
-        var interval: DateInterval
-        /// 横轴刻度：范围内部的日界（单日范围为 6/12/18 点）
-        var axisDates: [Date]
-        /// 横轴标签格式：单日范围 HH:mm，否则 MM-dd
-        var axisPattern: String
-        /// 纵轴范围：贴合数据并留边距
-        var yDomain: ClosedRange<Double>
-
-        /// 拖动读数的时间格式：单日画的是各次采样，需显示时刻
-        var selectionPattern: String { axisPattern == "HH:mm" ? "MM-dd HH:mm" : "MM-dd" }
-
-        /// 离选中时间最近的绘图点
-        func nearestPoint(to date: Date) -> BalanceRecord? {
-            points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-        }
-    }
-
-    private var trendDisplayData: TrendDisplayData {
-        let interval = trendInterval
-        let isSingleDay = interval.duration <= 24 * 3600
-        let points = isSingleDay ? history : BalanceTrendMath.dailyPoints(from: history)
-        return TrendDisplayData(
-            points: points,
-            interval: interval,
-            axisDates: BalanceTrendMath.axisDates(in: interval),
-            axisPattern: BalanceTrendMath.axisPattern(span: interval.duration),
-            yDomain: BalanceTrendMath.yDomain(for: points.map(\.balance))
-        )
-    }
-
-    /// 当前所选趋势时间范围（UTC 即时区间）
-    private var trendInterval: DateInterval {
-        switch trendRange {
-        case .days7: BalanceTrendMath.presetInterval(days: 7)
-        case .days30: BalanceTrendMath.presetInterval(days: 30)
-        case .days90: BalanceTrendMath.presetInterval(days: 90)
-        case .custom: BalanceTrendMath.customInterval(from: customStart, to: customEnd)
-        }
-    }
-
-    /// 自定义范围最早可选日：一年前（历史记录仅保留 365 天）
-    private var earliestCustomDate: Date {
-        Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
-    }
-
-    /// 历史查询条件：类型或时间范围变化时重新读取
-    private struct HistoryQuery: Equatable {
-        var type: Int
-        var interval: DateInterval
-    }
-
-    private var historyQuery: HistoryQuery {
-        HistoryQuery(type: trendType, interval: trendInterval)
-    }
-
-    /// 采样记录列表：默认最近 5 条，展开后全部（新→旧）
-    private var visibleRecords: [BalanceRecord] {
-        let newestFirst = history.reversed()
-        return recordsExpanded ? Array(newestFirst) : Array(newestFirst.prefix(collapsedRecordCount))
-    }
-
-    // MARK: - 查询与采样（对应 balance_query_provider.dart _loadBalanceFor/_recordHistory）
-
-    private func ensureAuthReady() async -> Bool {
-        if environment.authBus.scuState == .ready { return true }
-        return await environment.scuAuth.isReady
-    }
-
-    private func loadAll() async {
-        guard await ensureAuthReady() else {
-            needsLogin = true
-            return
-        }
-        needsLogin = false
-        // 并发查询照明（type=1）与空调（type=2）
-        async let e: Void = refresh(type: BalanceType.electric)
-        async let a: Void = refresh(type: BalanceType.ac)
-        _ = await (e, a)
-    }
-
-    private func refresh(type: Int) async {
-        guard await ensureAuthReady() else {
-            needsLogin = true
-            return
-        }
-        needsLogin = false
-        loadingTypes.insert(type)
-        defer { loadingTypes.remove(type) }
-        do {
-            let info = try await api.queryRoomInfo(cusNo: cusNo, type: type, cusName: cusName)
-            infos[type] = info
-            errors[type] = nil
-            await record(info, type: type)
-        } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
-        } catch {
-            errors[type] = error.localizedDescription
-        }
-    }
-
-    /// 每次成功查询记录一条历史快照，保留 365 天（与 Flutter 版一致；失败不影响主流程）
-    private func record(_ info: PayAppApiService.RoomInfo, type: Int) async {
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        let record = BalanceRecord(
-            id: nil,
-            roomKey: binding.roomKey,
-            balanceType: type,
-            timestamp: nowMs,
-            balance: info.balance,
-            price: info.price
-        )
-        do {
-            try await environment.database.insertBalanceRecord(record)
-            try await environment.database.deleteBalanceRecordsBefore(
-                threshold: nowMs - 365 * 24 * 3600 * 1000)
-        } catch {
-            // 采样失败忽略
-        }
-    }
-
-    /// 读取所选类型、所选时间范围内的历史（区间右开，until 为含端点故减 1 ms）
-    private func loadHistory() async {
-        let query = historyQuery
-        let records = (try? await environment.database.getBalanceRecords(
-            roomKey: binding.roomKey, balanceType: query.type,
-            since: Int64(query.interval.start.timeIntervalSince1970 * 1000),
-            until: Int64(query.interval.end.timeIntervalSince1970 * 1000) - 1
-        )) ?? []
-        // 读取期间用户又切换了条件时丢弃过期结果
-        guard query == historyQuery else { return }
-        history = records
-    }
-
-    // MARK: - 绑定持久化
-
-    private func save(_ bound: RoomBinding) {
-        schoolCode = bound.schoolCode
-        regCode = bound.regCode
-        unitCode = bound.unitCode
-        roomNo = bound.roomNo
-        schoolName = bound.schoolName
-        regName = bound.regName
-        unitName = bound.unitName
-        cusNo = bound.cusNo
-        cusName = bound.cusName
-        bindingVersion = 2
-    }
-
-    private func unbind() async {
-        let key = binding.roomKey
-        schoolCode = ""; regCode = ""; unitCode = ""; roomNo = ""
-        schoolName = ""; regName = ""; unitName = ""
-        cusNo = ""; cusName = ""
-        bindingVersion = 0
-        infos = [:]
-        errors = [:]
-        history = []
-        // 同步删除该房间的历史记录，避免残留（对应 removeBinding）
-        try? await environment.database.deleteBalanceRecordsByRoom(roomKey: key)
-    }
 }
 
-// MARK: - 余额数字（对应 balance_card.dart）
-
-/// 单类余额：类型标签 + 圆体大数字（低于 10 元标红）+ 单价；
-/// 首次加载转圈，失败显示原因与重试（有旧值时保留旧值）
-private struct BalanceFigure: View {
-    let title: LocalizedStringKey
-    let icon: String
-    let tint: Color
-    let info: PayAppApiService.RoomInfo?
-    let isLoading: Bool
-    let errorMessage: String?
-    let onRetry: () -> Void
-
-    /// 标题行固定高度：闪电与雪花图标高度不同，不固定会让两列数字上下错位
-    @ScaledMetric(relativeTo: .subheadline) private var titleHeight: CGFloat = 22
-
+/// 趋势空态：与图表同高占位，切换到无数据的范围时分区高度不变
+private struct TrendEmptyPlaceholder: View {
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                Text(title)
-            }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(tint)
-            .frame(height: titleHeight)
-            if let info {
-                Text(verbatim: String(format: "%.2f", info.balance))
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(info.balance < 10 ? .red : .primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                if info.price > 0 {
-                    Text(verbatim: String(format: String(localized: "单价 %.4f 元/度"), info.price))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            } else if isLoading {
-                ProgressView()
-                    .frame(minHeight: 40)
-            } else if let errorMessage {
-                Text(verbatim: errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                Button("重试", action: onRetry)
-                    .font(.footnote)
-                    .buttonStyle(.borderless)
-            } else {
-                Text(verbatim: "—")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .foregroundStyle(.secondary)
-            }
+        VStack(spacing: 8) {
+            Image(systemName: "chart.line.uptrend.xyaxis")
+                .font(.title)
+                .foregroundStyle(.secondary)
+            Text("暂无数据")
+                .font(.headline)
+            Text("所选时段内没有余额记录；每次查询余额会记录一次")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 

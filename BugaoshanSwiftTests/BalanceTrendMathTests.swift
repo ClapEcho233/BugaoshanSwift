@@ -95,6 +95,24 @@ final class BalanceTrendMathTests: XCTestCase {
         XCTAssertEqual(BalanceTrendMath.presetInterval(days: 7, now: later), interval)
     }
 
+    func testRecordsInIntervalIsHalfOpen() {
+        // 全量历史在内存中按范围筛选：含起点 00:00，不含终点 00:00
+        let history = [
+            record(2026, 9, 21, 23, 59, balance: 60),
+            record(2026, 9, 22, 0, 0, balance: 55),
+            record(2026, 9, 25, 12, 0, balance: 50),
+            record(2026, 9, 28, 23, 59, balance: 45),
+            record(2026, 9, 29, 0, 0, balance: 40),
+        ]
+        let now = BeijingTime.date(year: 2026, month: 9, day: 28, hour: 1)
+        let week = BalanceTrendMath.presetInterval(days: 7, now: now)
+        XCTAssertEqual(BalanceTrendMath.records(history, in: week).map(\.balance), [55, 50, 45])
+        // 更宽的范围包含更多，保持升序
+        let month = BalanceTrendMath.presetInterval(days: 30, now: now)
+        XCTAssertEqual(BalanceTrendMath.records(history, in: month).map(\.balance), [60, 55, 50, 45])
+        XCTAssertTrue(BalanceTrendMath.records([], in: week).isEmpty)
+    }
+
     func testCustomIntervalUsesPickerDayAndSwapsReversedEnds() {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "America/New_York")!

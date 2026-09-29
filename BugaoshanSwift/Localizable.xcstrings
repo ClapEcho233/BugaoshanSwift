@@ -3189,6 +3189,16 @@
         }
       }
     },
+    "刷新失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh failed"
+          }
+        }
+      }
+    },
     "刷新失败，展示的是缓存数据" : {
       "localizations" : {
         "en" : {

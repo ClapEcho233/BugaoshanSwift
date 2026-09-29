@@ -119,6 +119,8 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 分段控件/筛选条 → 顶部 safeAreaBar，不放 `ToolbarItem(.principal)`；年份/学期切换 → `toolbarTitleMenu`
 - 次要维度（如照明/空调）收进分区标题行的 `.pickerStyle(.menu)`；自定义日期范围用系统「开始/结束」两行 DatePicker，不要并排大号日期胶囊
 - 趋势折线图纵轴贴合数据（不从 0 起），只留水平网格
+- 图表切换时间范围/类型时，坐标域与数据必须同一帧更新：历史一次读全、内存按范围筛选（见 `BalanceQueryPage` / `BalanceTrendMath.records`）。按范围 `onChange` 异步重读库会先按新坐标域画旧数据、回读后再跳一次（电费趋势图曾因此「抽搐」）；空态占位与图表同高、统计行常驻，避免分区高度随范围跳动
+- 并排的余额/统计大数字可点击单独刷新（同「我的」页标签行）：`.buttonStyle(.plain)` 让同一行多个按钮各自响应，刷新中数字 `.redacted(.placeholder)`，失败保留旧值并提示
 
 ### 列表页骨架（`App/ListPageSupport.swift`）
 

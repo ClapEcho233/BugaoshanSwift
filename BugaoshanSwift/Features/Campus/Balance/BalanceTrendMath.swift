@@ -26,6 +26,14 @@ enum BalanceTrendMath {
         return byDay.values.sorted { $0.timestamp < $1.timestamp }
     }
 
+    /// 筛出时间范围内的采样，区间右开 [start, end)（与原按范围读库的 since/until−1ms 口径一致）。
+    /// 输入为升序全量历史，输出保持原顺序。
+    static func records(_ records: [BalanceRecord], in interval: DateInterval) -> [BalanceRecord] {
+        let start = Int64(interval.start.timeIntervalSince1970 * 1000)
+        let end = Int64(interval.end.timeIntervalSince1970 * 1000)
+        return records.filter { $0.timestamp >= start && $0.timestamp < end }
+    }
+
     private static let day: TimeInterval = 24 * 3600
 
     /// 预设范围「近 N 天」：含今天在内的 N 个北京日历日，
