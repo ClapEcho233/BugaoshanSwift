@@ -380,10 +380,13 @@ struct ClassroomRoomsPage: View {
                 Image(systemName: "line.3.horizontal.decrease")
             }
             .labelStyle(.titleAndIcon)
+            // 未激活时只把文字压成 primary、不染底色：tint(.primary) 会把 bordered 底色
+            // 变成 primary 低透明度填充，比旁边 DatePicker 的灰底深一档
+            .foregroundStyle(active ? Color.accentColor : .primary)
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
-        .tint(active ? Color.accentColor : .primary)
+        .tint(active ? Color.accentColor : nil)
     }
 
     /// 菜单单选项：选中项前置勾号
