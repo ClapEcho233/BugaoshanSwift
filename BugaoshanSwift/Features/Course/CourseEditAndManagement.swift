@@ -137,7 +137,7 @@ struct CourseEditPage: View {
         }
     }
 
-    private var navigationTitle: String {
+    private var navigationTitle: LocalizedStringKey {
         switch mode {
         case .create: return "添加课程"
         case .edit: return "编辑课程"

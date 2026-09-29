@@ -111,29 +111,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · %lld courses"
+            "value" : "%1$@ · %2$lld courses"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld 门"
-          }
-        }
-      }
-    },
-    "%@ · 到期时间: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Expires: %1$@→%2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · 到期时间: %2$@"
           }
         }
       }
@@ -194,9 +178,6 @@
         }
       }
     },
-    "%@成绩" : {
-
-    },
     "%@校区" : {
       "localizations" : {
         "en" : {
@@ -218,7 +199,14 @@
       }
     },
     "%lld 个未签" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pending"
+          }
+        }
+      }
     },
     "%lld 座" : {
       "localizations" : {
@@ -523,7 +511,14 @@
       }
     },
     "· %lld 个未签" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %lld pending"
+          }
+        }
+      }
     },
     "一" : {
       "extractionState" : "manual",
@@ -1014,6 +1009,28 @@
         }
       }
     },
+    "体育" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Physical"
+          }
+        }
+      }
+    },
+    "体育成绩" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Physical Score"
+          }
+        }
+      }
+    },
     "余额" : {
       "localizations" : {
         "en" : {
@@ -1308,6 +1325,16 @@
         }
       }
     },
+    "创建课程副本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate Course"
+          }
+        }
+      }
+    },
     "删除" : {
       "localizations" : {
         "en" : {
@@ -1346,6 +1373,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this course?"
+          }
+        }
+      }
+    },
+    "到期时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire Time"
           }
         }
       }
@@ -1511,6 +1548,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "动画时长"
+          }
+        }
+      }
+    },
+    "劳育" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labor"
+          }
+        }
+      }
+    },
+    "劳育成绩" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labor Score"
           }
         }
       }
@@ -1737,6 +1796,16 @@
         }
       }
     },
+    "取消报名成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-up cancelled successfully"
+          }
+        }
+      }
+    },
     "取消无感认证" : {
       "localizations" : {
         "en" : {
@@ -1775,6 +1844,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消预约"
+          }
+        }
+      }
+    },
+    "取消预约成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription cancelled successfully"
           }
         }
       }
@@ -2224,7 +2303,14 @@
       }
     },
     "学业成绩" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Academic Score"
+          }
+        }
+      }
     },
     "学业折算" : {
 
@@ -2421,6 +2507,16 @@
         }
       }
     },
+    "审批中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processing"
+          }
+        }
+      }
+    },
     "宿舍报修" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2432,12 +2528,32 @@
         }
       }
     },
+    "密码重置成功，请使用新密码登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password reset successfully. Please log in with your new password."
+          }
+        }
+      }
+    },
     "导入" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import"
+          }
+        }
+      }
+    },
+    "导入失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import failed"
           }
         }
       }
@@ -2500,6 +2616,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导出到邮箱"
+          }
+        }
+      }
+    },
+    "导出失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export failed"
           }
         }
       }
@@ -2726,6 +2852,16 @@
     },
     "已报名且需要签到的活动会出现在这里" : {
 
+    },
+    "已添加到系统日历（%lld 个事件）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %lld events to Calendar"
+          }
+        }
+      }
     },
     "已登录" : {
       "localizations" : {
@@ -3024,6 +3160,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This account has not signed up for the activity, so the server will reject check-in"
+          }
+        }
+      }
+    },
+    "德育" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moral"
+          }
+        }
+      }
+    },
+    "德育成绩" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moral Score"
           }
         }
       }
@@ -3443,6 +3601,16 @@
         }
       }
     },
+    "报名成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed up successfully"
+          }
+        }
+      }
+    },
     "报名时间" : {
       "localizations" : {
         "en" : {
@@ -3518,6 +3686,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Submit"
+          }
+        }
+      }
+    },
+    "提交失败，请稍后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to submit. Please try again."
           }
         }
       }
@@ -3663,6 +3841,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Withdraw this ticket?"
+          }
+        }
+      }
+    },
+    "操作失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action failed"
+          }
+        }
+      }
+    },
+    "操作成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operation successful"
           }
         }
       }
@@ -4151,6 +4349,28 @@
         }
       }
     },
+    "智育" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intellectual"
+          }
+        }
+      }
+    },
+    "智育成绩" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intellectual Score"
+          }
+        }
+      }
+    },
     "暂无可参与的活动" : {
 
     },
@@ -4281,6 +4501,16 @@
         }
       }
     },
+    "暂无能力类型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ability types available"
+          }
+        }
+      }
+    },
     "暂无记录" : {
 
     },
@@ -4359,6 +4589,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End User License Agreement"
+          }
+        }
+      }
+    },
+    "最长有效期6年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max 6 years"
           }
         }
       }
@@ -5965,6 +6205,16 @@
         }
       }
     },
+    "结束时间需晚于开始时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End time must be after start time"
+          }
+        }
+      }
+    },
     "结束节次" : {
       "localizations" : {
         "en" : {
@@ -6062,6 +6312,16 @@
         }
       }
     },
+    "编辑课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Course"
+          }
+        }
+      }
+    },
     "缴费账户" : {
       "localizations" : {
         "en" : {
@@ -6100,6 +6360,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网费余额"
+          }
+        }
+      }
+    },
+    "美育" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aesthetic"
+          }
+        }
+      }
+    },
+    "美育成绩" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aesthetic Score"
           }
         }
       }
@@ -6359,8 +6641,25 @@
         }
       }
     },
+    "草稿" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft"
+          }
+        }
+      }
+    },
     "获取当前位置" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Current Location"
+          }
+        }
+      }
     },
     "行高" : {
       "localizations" : {
@@ -6645,6 +6944,16 @@
         }
       }
     },
+    "请假申请已提交" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave request submitted"
+          }
+        }
+      }
+    },
     "请先在「我的」页面完成统一身份认证登录" : {
       "localizations" : {
         "en" : {
@@ -6657,6 +6966,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先在「我的」页面完成统一身份认证登录"
+          }
+        }
+      }
+    },
+    "请先登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please log in first"
           }
         }
       }
@@ -6742,6 +7061,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请勿频繁刷新，请稍后再试"
+          }
+        }
+      }
+    },
+    "请填写%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please fill in %@"
           }
         }
       }
@@ -7170,6 +7499,16 @@
         }
       }
     },
+    "进行中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Progress"
+          }
+        }
+      }
+    },
     "连续 3 次验证码识别失败，请手动重新登录。" : {
       "localizations" : {
         "en" : {
@@ -7385,7 +7724,14 @@
       }
     },
     "重新定位" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Location"
+          }
+        }
+      }
     },
     "重新绑定" : {
       "localizations" : {
@@ -7409,6 +7755,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重置"
+          }
+        }
+      }
+    },
+    "重置失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset failed"
           }
         }
       }
@@ -7543,6 +7899,16 @@
         }
       }
     },
+    "预约成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribed successfully"
+          }
+        }
+      }
+    },
     "预约时间" : {
       "localizations" : {
         "en" : {
@@ -7613,6 +7979,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "验证码"
+          }
+        }
+      }
+    },
+    "验证码加载失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load captcha"
           }
         }
       }

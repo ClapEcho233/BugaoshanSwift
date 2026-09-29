@@ -728,14 +728,14 @@ struct CcylActivityLibDetailPage: View {
         do {
             if detail.subscribed {
                 try await api.cancelSubscribe(activityLibraryId: activityLibraryId)
-                toastMessage = "取消预约成功"
+                toastMessage = String(localized: "取消预约成功")
             } else {
                 try await api.subscribeActivity(activityLibraryId: activityLibraryId)
-                toastMessage = "预约成功"
+                toastMessage = String(localized: "预约成功")
             }
             await load()
         } catch {
-            toastMessage = (error as? LocalizedError)?.errorDescription ?? "操作失败"
+            toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
 
@@ -1067,9 +1067,9 @@ struct CcylActivityDetailPage: View {
             do {
                 try await api.cancelSignUp(activityId: activityId)
                 signedUp = false
-                toastMessage = "取消报名成功"
+                toastMessage = String(localized: "取消报名成功")
             } catch {
-                toastMessage = (error as? LocalizedError)?.errorDescription ?? "操作失败"
+                toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
             }
         } else {
             actionLoading = true
@@ -1077,17 +1077,17 @@ struct CcylActivityDetailPage: View {
             do {
                 guard let libId = detail?.activity.activityLibraryId ?? detail?.activityLib?.activityLibraryId,
                       !libId.isEmpty else {
-                    toastMessage = "操作失败"
+                    toastMessage = String(localized: "操作失败")
                     return
                 }
                 let scoreTypes = try await api.getActivityScoreTypes(activityLibraryId: libId)
                 if scoreTypes.isEmpty {
-                    toastMessage = "暂无能力类型"
+                    toastMessage = String(localized: "暂无能力类型")
                     return
                 }
                 scoreTypePicker = scoreTypes
             } catch {
-                toastMessage = (error as? LocalizedError)?.errorDescription ?? "操作失败"
+                toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
             }
         }
     }
@@ -1098,9 +1098,9 @@ struct CcylActivityDetailPage: View {
         do {
             try await api.signUpActivity(activityId: activityId, scoreType: type.code ?? "")
             signedUp = true
-            toastMessage = "报名成功"
+            toastMessage = String(localized: "报名成功")
         } catch {
-            toastMessage = (error as? LocalizedError)?.errorDescription ?? "操作失败"
+            toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
 
@@ -1287,7 +1287,7 @@ struct CcylCreditListPage: View {
             selecting = false
             selectedIds.removeAll()
         } catch {
-            toastMessage = (error as? LocalizedError)?.errorDescription ?? "导出失败"
+            toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "导出失败")
         }
     }
 

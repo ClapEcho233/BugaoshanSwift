@@ -160,10 +160,12 @@ struct QePage: View {
                         .font(.title2.bold())
                         .monospacedDigit()
                         .foregroundStyle(cell.counted == 0 ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
-                    Text(verbatim: type.label)
+                    Text(LocalizedStringKey(type.label))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text(cell.incomplete > 0 ? "\(cell.incomplete) 个未签" : " ")
+                    Group {
+                        cell.incomplete > 0 ? Text("\(cell.incomplete) 个未签") : Text(" ")
+                    }
                         .font(.caption2)
                         .foregroundStyle(.orange)
                         .lineLimit(1)
@@ -306,7 +308,7 @@ struct QeActivitiesPage: View {
             Picker("五育", selection: $fiveEdu) {
                 Text("全部").tag(QeFiveEduType?.none)
                 ForEach(QeFiveEduType.allCases) { type in
-                    Text(verbatim: type.label).tag(Optional(type))
+                    Text(LocalizedStringKey(type.label)).tag(Optional(type))
                 }
             }
             .pickerStyle(.inline)
@@ -522,7 +524,7 @@ struct QeFiveEduYearPage: View {
         let counted = rows.filter(\.countsTowardQe).count
         let incomplete = rows.count - counted
         return HStack {
-            Text(verbatim: type.label)
+            Text(LocalizedStringKey(type.label))
             Spacer()
             Text("计入 \(counted)")
             if incomplete > 0 {
@@ -1090,7 +1092,7 @@ struct QeSignPage: View {
                     HStack(spacing: 12) {
                         Image(systemName: "location")
                             .frame(width: 24)
-                        Text(info.signPlcae.isEmpty ? "获取当前位置" : "重新定位")
+                        info.signPlcae.isEmpty ? Text("获取当前位置") : Text("重新定位")
                         Spacer(minLength: 0)
                         if isLocating { ProgressView() }
                     }
@@ -1657,7 +1659,7 @@ struct QeReportDetailPage: View {
         // 同活动列表：分段控件属于顶栏（见 ListPageSupport）
         .pinnedTopBar {
             Picker("维度", selection: $selectedTab) {
-                ForEach(Self.tabs) { Text(verbatim: $0.title).tag($0) }
+                ForEach(Self.tabs) { Text(LocalizedStringKey($0.title)).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -1683,7 +1685,11 @@ struct QeReportDetailPage: View {
                     .font(.largeTitle.bold())
                     .monospacedDigit()
                     .foregroundStyle(.tint)
-                Text(selectedTab.scoreIndex == nil ? "学业成绩" : "\(selectedTab.title)成绩")
+                Group {
+                    selectedTab.scoreIndex == nil
+                        ? Text("学业成绩")
+                        : Text(LocalizedStringKey(selectedTab.title + "成绩"))
+                }
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

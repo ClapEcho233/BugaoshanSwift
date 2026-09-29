@@ -155,7 +155,7 @@ struct ScuResetPasswordPage: View {
             captchaCode = result.code
             captchaText = ""
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "验证码加载失败"
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "验证码加载失败")
         }
     }
 
@@ -290,9 +290,9 @@ struct ScuResetPasswordPage: View {
             try await service.submit(
                 token: resetToken, password: newPassword, username: username, channel: channel
             )
-            doneMessage = "密码重置成功，请使用新密码登录"
+            doneMessage = String(localized: "密码重置成功，请使用新密码登录")
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "重置失败"
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "重置失败")
         }
     }
 }

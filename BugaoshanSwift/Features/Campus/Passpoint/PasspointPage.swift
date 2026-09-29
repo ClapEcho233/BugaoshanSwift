@@ -195,10 +195,10 @@ struct PasspointPage: View {
         defer { cancellingMac = nil }
         do {
             try await api.cancelDevice(userMac: device.userMac)
-            operationMessage = "操作成功"
+            operationMessage = String(localized: "操作成功")
             await load(force: true)
         } catch {
-            operationMessage = (error as? LocalizedError)?.errorDescription ?? "操作失败"
+            operationMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
 }
@@ -211,12 +211,19 @@ private struct PasspointDeviceRow: View {
     let onCancel: () -> Void
 
     private var expireText: String {
-        guard let date = device.macExpireTime else { return "最长有效期6年" }
+        guard let date = device.macExpireTime else { return String(localized: "最长有效期6年") }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
         return formatter.string(from: date)
+    }
+
+    /// 在线状态 + 到期时间；String(localized:) 不嵌套在插值里，
+    /// 否则 Xcode 字符串目录的实时引用索引解析不到该 key（会误报 stale）
+    private var statusLine: String {
+        let state = device.isOnline ? String(localized: "在线") : String(localized: "离线")
+        return state + " · " + String(localized: "到期时间") + ": " + expireText
     }
 
     var body: some View {
@@ -234,7 +241,7 @@ private struct PasspointDeviceRow: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                Text("\(device.isOnline ? "在线" : "离线") · 到期时间: \(expireText)")
+                Text(verbatim: statusLine)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let exitLabel = PasspointExit.label(for: device.defaultServiceName), !exitLabel.isEmpty,
@@ -390,7 +397,7 @@ private struct PasspointAddSheet: View {
             onSuccess()
         } catch {
             // 优先展示服务端具体文案（如「MAC 已绑定」）
-            errorText = (error as? LocalizedError)?.errorDescription ?? "操作失败"
+            errorText = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
 }

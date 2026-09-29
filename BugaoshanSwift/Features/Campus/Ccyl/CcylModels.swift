@@ -38,7 +38,9 @@ struct CyclActivity: Identifiable, Equatable, Sendable {
     var subscribed: Bool
 
     /// 状态展示：进行中 / 已结束
-    var statusText: String { doing ? "进行中" : "已结束" }
+    var statusText: String {
+        doing ? String(localized: "进行中") : String(localized: "已结束")
+    }
 
     static func fromJson(_ json: [String: Any]) -> CyclActivity {
         CyclActivity(

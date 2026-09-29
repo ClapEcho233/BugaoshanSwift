@@ -504,9 +504,9 @@ struct ServiceFormPage: View {
             if issue.kind == .required {
                 let label = controller.schema.pluginByKey(issue.fieldKey)
                     .map { controller.labelOf($0) } ?? issue.fieldKey
-                toastMessage = "请填写\(label)"
+                toastMessage = String(localized: "请填写\(label)")
             } else {
-                toastMessage = issue.message ?? "结束时间需晚于开始时间"
+                toastMessage = issue.message ?? String(localized: "结束时间需晚于开始时间")
             }
             return
         }
@@ -551,14 +551,14 @@ struct ServiceFormPage: View {
                 }
                 throw error
             }
-            toastMessage = "请假申请已提交"
+            toastMessage = String(localized: "请假申请已提交")
             controller.resetToPrefill()
             resetCounter += 1
         } catch let error as SCUError where error.isUnauthenticated {
-            toastMessage = "请先登录"
+            toastMessage = String(localized: "请先登录")
         } catch {
             AuthLogger.shared.e("SERVICE", "Submit error: \(error.localizedDescription)")
-            toastMessage = "提交失败，请稍后重试"
+            toastMessage = String(localized: "提交失败，请稍后重试")
         }
     }
 }
@@ -1049,9 +1049,9 @@ struct MyApplicationsPage: View {
 
     private func labelForStatus(_ status: String) -> String {
         switch status {
-        case "1", "7": return "审批中"
-        case "0": return "草稿"
-        case "2", "4": return "已完成"
+        case "1", "7": return String(localized: "审批中")
+        case "0": return String(localized: "草稿")
+        case "2", "4": return String(localized: "已完成")
         default: return status.isEmpty ? "—" : status
         }
     }

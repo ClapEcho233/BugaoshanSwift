@@ -237,9 +237,9 @@ struct IcsPreviewSheet: View {
                     Task {
                         do {
                             try importService.importEvents(events, calendarIdentifier: calendar.identifier)
-                            importMessage = "已添加到系统日历（\(events.count) 个事件）"
+                            importMessage = String(localized: "已添加到系统日历（\(events.count) 个事件）")
                         } catch {
-                            importMessage = (error as? LocalizedError)?.errorDescription ?? "导入失败"
+                            importMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "导入失败")
                         }
                     }
                 } label: {
