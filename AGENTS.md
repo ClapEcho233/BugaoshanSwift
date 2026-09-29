@@ -12,7 +12,7 @@
 
 ## 构建与测试
 
-Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行一律使用 xcode MCP 工具（`mcp__xcode` 命名空间），禁止使用 `xcodebuild` CLI**：
+Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行一律使用 xcode MCP 工具（`mcp__xcode` 命名空间），禁止使用 `xcodebuild` CLI**（本机 xcode-select 指向 CommandLineTools，CLI 跑不起来）：
 
 - 编译：`xcode_BuildProject`（失败时用 `xcode_GetBuildLog` 取日志）
 - 单元测试（改代码后必须跑，至少跑受影响模块的测试）：`xcode_RunAllTests`
@@ -26,6 +26,14 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 Targets：`BugaoshanSwift`（主 App）、`CourseWidgetExtension`（WidgetKit 小组件）、`BugaoshanSwiftTests`、`BugaoshanSwiftUITests`。
 
 SPM 依赖：SwiftSoup（HTML 解析）、BigInt（SM2 大数运算）、GRDB（SQLite）。
+
+### 工程配置要点
+
+- 同步文件夹（File System Synchronized Group）：在目录里新建文件即自动进 target，不用改 pbxproj
+- `SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated`（模板默认 MainActor 会把数据层绑死在主线程），UI 类型需要时自行标 `@MainActor`
+- 开了 `MEMBER_IMPORT_VISIBILITY`：用到 Combine 等模块的文件必须显式 `import`，不能靠别的文件间接带入
+- App Group：`group.io.github.ClapEcho233.BugaoshanSwift`（主 App 与小组件共享 SQLite）
+- zhjw 教务是 HTTP-only 站点，`Info.plist` 已配 ATS 例外域名，新增 HTTP 站点需同样登记
 
 ## 架构
 
@@ -85,6 +93,48 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 解析器（Parser、WeekParser、JwxtParser、CalendarLocationMapper）、加密（SM2）、认证状态机都有既有测试基准，修改实现前先读对应测试理解契约
 - `docs/notes/data-model-map.md` 第 10 节有测试覆盖清单
 
+## 逆向接口与业务口径
+
+- **先核对真实响应再改 UI**：逆向接口的测试 fixture 常是按猜测字段写的，测试全绿不代表解析对。用户说「UI 有问题」时，空白/错值往往是解析错（综测曾出现：报告列表 `PageData` 实为数组、成绩在 `ZKScore` 不在 `Score`、`IsReportConfirm` 语义猜反、`*RankBL` 恒为 5）。做法：模拟器已登录态临时 `print` 响应体（去掉大数组）核对字段 → 把真实形态补进 fixture → 再改 UI → 删掉调试 print
+- 字段语义拿不准时去 H5 前端源码查判定逻辑：移动 UA 可直接下载 JS（如 `xsc.scu.edu.cn/QEPhone/Phone/static/js/`，manifest 里有 chunk 表），grep 端点名即可；查不到宁可不展示
+- 综测五育活动数**自算，不用** `GetIndex.FiveEduColumn`（服务端统计与实际签到对不上）：已报名，且需要签到的已签到、需要签退的已签退才计入，实现为 `QeFiveEduTally.byAcademicYear(getAllParticipatedActivities())`；活动列表 status 1=可参与、2=已参与。将来若发现能直接标明「已计入」的字段，改用它并告知用户
+- 正则移植坑：HTML 属性值要按引号类型分组匹配——单引号属性（`value='…'`）内可合法含双引号（JSON），`[^'"]*` 会截断，须用 `([^']*)`；zhjw `xkxx` 数组元素是多门课的 map，需遍历全部 key/value
+- **已知环境限制（非代码 bug）**：service.scu.edu.cn、dekt.scu.edu.cn 的创宇盾 WAF 按出口 IP 拦截（HTTP 483，与 UA/客户端无关），代理/VPN 下办事大厅、无感认证、第二课堂绑定不可用，校园网/移动数据正常；App 对 483 已给「断代理换网」提示
+
+## UI 约定（用户已拍板，不要推翻）
+
+### 导航与 tab bar
+
+- tab bar 与 tab 根页面同层：push 二级页时新页面连同 tab bar 一起盖过去。结构固定为 `NavigationStack { TabView { … }.toolbar(.hidden, for: .navigationBar) }`（见 `App/MainTabView.swift`），**不要**改成每个 tab 各自一个 NavigationStack（tab bar 会浮在二级页上，用户否决过）
+- 因此根页面标题/操作只能放在页面内容里：课表页内顶栏用 `.buttonStyle(.glass)` 圆钮 + Menu 标题菜单；校园/我的用内容内 largeTitle，左缘对齐 16pt
+- 已实测排除的方案：每 tab 独立栈 + UIKit `hidesBottomBarWhenPushed`（SwiftUI 在中间插了 TabHostingController，无效）；外层栈里每 tab 再套 NavigationStack（被压平，导航栏不显示）；`.toolbar(.hidden, for: .tabBar)`（胶囊先行退场、转场生硬）
+- 二级页内嵌 TabView（如第二课堂）时 `Tab(role: .search)` + `.searchable` 不出搜索框，改用 `.safeAreaBar(edge: .top)` 放页内搜索框
+
+### 原生化 ≠ 全部塞进列表
+
+用户要原生控件、符合 HIG，但信息密度与扫读效率优先。被否决过：成绩统计改成 LabeledContent 逐行、签到/签退拆两行按钮、校历换系统 UICalendarView、同一分区叠两个分段控件。
+
+- 多个并列数字 → Grid/HStack 大数字 + caption 标签（与「我的」页统计行同一视觉语言）
+- 成对操作 → 同一行并排按钮；主操作 → 底部 `.safeAreaBar(edge: .bottom)` 通栏玻璃按钮
+- 分段控件/筛选条 → 顶部 safeAreaBar，不放 `ToolbarItem(.principal)`；年份/学期切换 → `toolbarTitleMenu`
+- 次要维度（如照明/空调）收进分区标题行的 `.pickerStyle(.menu)`；自定义日期范围用系统「开始/结束」两行 DatePicker，不要并排大号日期胶囊
+- 趋势折线图纵轴贴合数据（不从 0 起），只留水平网格
+
+### 列表页骨架（`App/ListPageSupport.swift`）
+
+- **顶部控件栏用 `.pinnedTopBar { … }`**（原生 safeAreaBar，内容滚入呈系统毛玻璃——用户明确要这个效果），**下拉刷新用 `.listRefreshable` 代替 `.refreshable`**。原因：iOS 27 下 List 默认登记为导航栏内容滚动视图，刷新控件由导航栏托管，转圈压在控件上、下拉把控件一起推下、刷新后列表永久上移。被否决的替代：控件放 List 首行（会随下拉被拉下来）、VStack 把控件放列表外（没有毛玻璃）、`ToolbarItem(.subtitle)`（标题被挤小）
+- 加载/错误/空态：单一稳定 List + `.overlay { ListStateOverlay(…) }`，不要在 Group 里切换整个视图（会重建导航栏，按钮/分段动画被截断）
+- iOS 27 空 List 不画 insetGrouped 灰底：状态覆盖层自带 `.stateOverlayBackground()`，且只能挂在「确实在显示」的分支上——对可空内容整体加 frame/background 会渲染整页底色、盖住列表
+- 分段切换两个不同视图时外层用 `ZStack` 而非 `Group`（Group 会把 safeAreaBar 分发到各分支，分段控件随分支重建、动画被截断）；更好的做法是共用一个 Form/List 按 tab 换分区，各 tab 状态由页面持有的 ObservableObject 保存（参考宿舍报修页）
+
+### SwiftUI / iOS 27 实测坑
+
+- List 行内复合布局里不要用 `Label`（放进 HStack 或 LabeledContent 值位会吞标题、行高暴涨、图标被放大成行图标尺寸）：手排 `Image + Text`，参考 `CcylPages.swift` 的 `CcylInfoRow`；小状态点用 `Circle().frame(width: 8, height: 8)`。整行就是一个 Label 时照常用
+- `confirmationDialog` 在 iOS 26+ 是从来源视图弹出的气泡：挂在触发它的按钮上，挂页面根部会指向顶部卡片
+- 与系统灰底控件（如 compact DatePicker）并排的 `.bordered` 按钮不要 `.tint(.primary)`：tint 会把底色染成 primary 低透明度填充、深一档；要黑字就用 `.foregroundStyle(.primary)`
+- `ShapeStyle` 没有 `.accent` 成员，用 `Color.accentColor`；tab bar 收起用 `.tabBarMinimizeBehavior`
+- WKWebView 不是 KVC 合规的：绝不能 `setValue(_:forKey:)` 自造属性（通知页曾因此必崩）；`estimatedProgress` 用 `NSKeyValueObservation` 回调直接更新 `@State`
+
 ## 权威参考文档
 
 | 文档 | 用途 |
@@ -96,9 +146,20 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 
 涉及数据格式、解析规则、认证流程的改动，**先查上述文档再动手**；文档与 Flutter 版源码冲突时以文档为准。
 
+## Git 工作流
+
+- 单人项目：用户说「提交推送」时直接在 `main` 上提交并 `git push origin main`，**不开分支、不走 PR**
+- 提交信息用中文；只 `git add` 本次改动的文件，不要 `git add -A`（`.pi/`、`.claude/` 等本地目录不提交）
+- 会有多个 agent 并行开发同一仓库：提交前 `git status` / `git diff --staged` 确认只含自己的改动；推送被拒时 `git pull --rebase` 后再推，不要强推
+
+## 维护本文件
+
+多个不同 agent 共用本文件作为项目知识来源。用户拍板的偏好、实测出的平台坑、接口字段的真实语义等**项目级结论写进本文件对应小节**，不要只存在某个 agent 的私有记忆里；写明原因，附上被否决的方案，避免后来者重走弯路。
+
 ## 其他
 
 - `scripts/generate_app_icon.swift` — 程序化生成 App 图标：`swift scripts/generate_app_icon.swift`（改图标后需重跑）
 - App 图标：原版「不高山上」图标整体倒置 180°（倒山；源图 `scripts/original-app-icon.png`，生成脚本自动取用）
 - 检查更新走 GitHub Releases/TestFlight 链接，不做应用内自更新
 - 范围外（不做）：桌面平台、Android 专属功能、F-Droid 类打包
+- 许可：原项目 AGPL-3.0，本仓库作为衍生作品须以同协议开源
