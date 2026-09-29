@@ -28,6 +28,12 @@ struct MainTabView: View {
                         .tag(id)
                 }
             }
+            // 守护推送深链：切到指定 tab（消费后清空，避免返回时重复跳转）
+            .onChange(of: environment.pendingTab) { _, pending in
+                guard let pending, visibleIds.contains(pending) else { return }
+                selection = pending
+                environment.pendingTab = nil
+            }
             // 根级所有 tab 统一隐藏导航栏：标题由页面内容承担。
             // 规避单栈架构下共享导航栏大标题的滚动跟踪在 tab 间切换不重绑的
             // 系统缺陷，以及按 tab 切换导航栏显隐造成的中间帧闪烁。

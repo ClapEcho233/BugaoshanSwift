@@ -208,6 +208,9 @@
         }
       }
     },
+    "%lld 元" : {
+
+    },
     "%lld 座" : {
       "localizations" : {
         "en" : {
@@ -584,6 +587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上传中…"
+          }
+        }
+      }
+    },
+    "上传凭据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload Credentials"
           }
         }
       }
@@ -982,12 +995,32 @@
         }
       }
     },
+    "会话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session"
+          }
+        }
+      }
+    },
     "位置" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Location"
+          }
+        }
+      }
+    },
+    "低额提醒阈值" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low Balance Alert"
           }
         }
       }
@@ -1347,6 +1380,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除"
+          }
+        }
+      }
+    },
+    "删除服务器全部数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete All Server Data"
           }
         }
       }
@@ -2444,6 +2487,36 @@
         }
       }
     },
+    "守护" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard"
+          }
+        }
+      }
+    },
+    "守护状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard Status"
+          }
+        }
+      }
+    },
+    "守护配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard Configuration"
+          }
+        }
+      }
+    },
     "完成" : {
       "localizations" : {
         "en" : {
@@ -2666,6 +2739,16 @@
         }
       }
     },
+    "尚未获取状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status not fetched yet"
+          }
+        }
+      }
+    },
     "展开全部（%lld）" : {
       "localizations" : {
         "en" : {
@@ -2844,6 +2927,16 @@
         }
       }
     },
+    "已应用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applied"
+          }
+        }
+      }
+    },
     "已报名" : {
 
     },
@@ -2954,6 +3047,16 @@
         }
       }
     },
+    "应用到服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply to Server"
+          }
+        }
+      }
+    },
     "座位号 %@" : {
       "localizations" : {
         "en" : {
@@ -2990,6 +3093,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Developer Options"
+          }
+        }
+      }
+    },
+    "开启低额推送提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable Low Balance Notifications"
           }
         }
       }
@@ -3504,6 +3617,16 @@
         }
       }
     },
+    "房间取自「电费查询」页的绑定；余额低于阈值时推送提醒，充值回到阈值 5 元以上后恢复提醒。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room comes from the Balance Query page. Alerts fire below the threshold and re-arm after topping up 5 yuan above it."
+          }
+        }
+      }
+    },
     "房间号" : {
       "localizations" : {
         "en" : {
@@ -3956,6 +4079,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "教师"
+          }
+        }
+      }
+    },
+    "断开连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
           }
         }
       }
@@ -4593,6 +4726,16 @@
         }
       }
     },
+    "最近采样" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Sample"
+          }
+        }
+      }
+    },
     "最长有效期6年" : {
       "localizations" : {
         "en" : {
@@ -4615,6 +4758,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有效期需在 0-365 之间"
+          }
+        }
+      }
+    },
+    "服务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Services"
+          }
+        }
+      }
+    },
+    "服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        }
+      }
+    },
+    "服务器地址" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server Address"
+          }
+        }
+      }
+    },
+    "服务端以信封加密存储（独立数据密钥，主密钥不落盘），仅用于登录查询电费。修改校园密码后需重新上传。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored with envelope encryption on the server (dedicated data key; master key never written to disk), used solely for balance queries. Re-upload after changing your campus password."
           }
         }
       }
@@ -4702,6 +4885,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未通过"
+          }
+        }
+      }
+    },
+    "未配置完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setup Incomplete"
           }
         }
       }
@@ -5503,6 +5696,36 @@
         }
       }
     },
+    "申请系统通知权限并绑定本设备；余额不足与守护异常时推送。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requests notification permission and registers this device; alerts on low balance and guard failures."
+          }
+        }
+      }
+    },
+    "电费守护" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Power Guard"
+          }
+        }
+      }
+    },
+    "电费守护为自建增强服务：按仓库 server/README.md 部署（约 10 分钟），部署时生成的配对令牌填在这里。服务器保存统一认证密码（加密存储），用于定时代查电费（默认每 1 小时）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Power Guard is a self-hosted enhancement: deploy it in ~10 minutes (see server/README.md in the repo) and paste the pairing token generated during deployment. The server stores your SSO password (encrypted) to check your balance on a schedule (every 1 hour by default)."
+          }
+        }
+      }
+    },
     "电费查询" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6238,6 +6461,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Violet"
+          }
+        }
+      }
+    },
+    "统一认证凭据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "University SSO Credentials"
+          }
+        }
+      }
+    },
+    "统一认证密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSO Password"
+          }
+        }
+      }
+    },
+    "统一认证账号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSO Account"
           }
         }
       }
@@ -7094,6 +7347,16 @@
         }
       }
     },
+    "请稍候…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please wait…"
+          }
+        }
+      }
+    },
     "请获取位置" : {
 
     },
@@ -7472,6 +7735,16 @@
     "输入现场公布的验证码" : {
 
     },
+    "运行中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        }
+      }
+    },
     "返校报备" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7505,6 +7778,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In Progress"
+          }
+        }
+      }
+    },
+    "连接并验证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect & Verify"
           }
         }
       }
@@ -7671,6 +7954,16 @@
         }
       }
     },
+    "通知" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
     "通过门数" : {
       "localizations" : {
         "en" : {
@@ -7699,6 +7992,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "邮箱"
+          }
+        }
+      }
+    },
+    "配对令牌" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing Token"
           }
         }
       }

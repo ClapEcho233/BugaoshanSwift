@@ -1,0 +1,104 @@
+# Guardian 服务端（电费守护 · 自建）
+
+**非官方服务**：App 不预置任何服务器地址。这是给用户自己部署的增强后端——
+定时电费查询守护（默认 1 小时一轮，可配）+ 低额 APNs 推送 + 不缺天的趋势样本。
+**单用户模式**：一台服务器只服务部署者本人，认证 = 部署时生成的配对令牌（`GUARDIAN_TOKEN`），
+无注册/邀请/多用户体系。使用者接入指南见 `../docs/guardian-user-guide.md`，
+设计方案见 `../docs/server-design.md`（单一事实来源）。
+
+## 结构
+
+```
+server/
+├── cmd/guardian/       服务入口（serve / kek / token / admin audit|backup|healthcheck）
+├── internal/
+│   ├── gmsm/           SM2/SM3（自 dart_sm→Swift→Go 逐行移植，测试向量与 App 侧一致）
+│   ├── httpclient/     CookieClient 移植（per-host jar、手动重定向≤10跳、敏感头剥离）
+│   ├── scu/            统一身份认证登录链（captcha→OCR→sm2_key→rest_token→session/save）
+│   ├── wfw/            微服务预热（get-info 匿名链路）
+│   ├── payapp/         缴费平台 SSO 中继 + 电费查询 + 会话失效识别
+│   ├── ocr/            OCR sidecar 客户端
+│   ├── config/         环境变量配置
+│   ├── cryptoutil/     信封加密（AES-256-GCM + KEK）/ 配对令牌生成
+│   ├── store/          SQLite（modernc 纯 Go，样本表与客户端 balance_records 同构）
+│   ├── guardian/       调度引擎（10min ticker + 相位错峰 + 指数退避 + 滞回告警）
+│   └── api/            HTTP API v1（Bearer 令牌 + auth 限流）
+├── ocr-sidecar/        Python FastAPI + ddddocr（验证码识别，py3.10–3.12）
+└── deploy/             docker-compose + caddy + 每日备份脚本
+```
+
+## 本机开发
+
+```bash
+go test ./...                       # 全部单测（无需网络/凭据）
+go run ./cmd/probe                  # M0 探测 CLI（真实账号验证登录/查询链）
+cd ocr-sidecar && uvicorn app:app   # OCR sidecar（先 pip install -r requirements.txt）
+```
+
+## 部署（VPS，一条命令）
+
+前提：装好 Docker（`apt install -y docker.io docker-compose-plugin git`）+ 一个域名 A 记录指到 VPS（80/443 放行）。
+密钥（KEK/配对令牌）零配置：首启自动生成并持久化到数据卷。
+
+```bash
+git clone <本仓库> && cd BugaoshanSwift/server/deploy
+./setup.sh guardian.yourdomain.com     # 编译 + 起服务 + 打印 App 配对令牌
+```
+
+App 端：我的 → 软件设置 → 服务 → 电费守护 → 填服务器地址与令牌 → 连接并验证。
+
+### 小内存 VPS（≤1GB）
+
+setup.sh 默认在 golang 容器里交叉编译，1GB 机器可能 OOM——在自己电脑上编译后把
+`deploy/guardian-linux` 传上去再跑 setup.sh（compose 默认走 `Dockerfile.prebuilt`）：
+```bash
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o deploy/guardian-linux ./cmd/guardian
+```
+另：国内网络给 Docker 配镜像加速（/etc/docker/daemon.json 加 registry-mirrors，如腾讯云 mirror.ccs.tencentyun.com）；Go 走 goproxy.cn、pip 走清华源（Dockerfile 已内置）。
+
+### App 端接入
+
+设置 → 软件设置 → 服务 → 电费守护：填服务器地址 + 配对令牌 → 连接并验证 →
+上传统一认证凭据 → 应用房间配置（取自电费查询页绑定）→ 开启推送。
+
+### APNs 推送（可选，但推荐）
+
+1. Apple Developer → Keys 生成 APNs p8 密钥，记下 Key ID 与 Team ID
+2. p8 文件放服务器（如 `/opt/secrets/AuthKey_XXXX.p8`），`.env` 填：
+   `GUARDIAN_APNS_KEY_PATH=/opt/secrets/AuthKey_XXXX.p8`、`GUARDIAN_APNS_KEY_ID`、`GUARDIAN_APNS_TEAM_ID`、
+   `GUARDIAN_APNS_TOPIC=io.github.ClapEcho233.BugaoshanSwift`
+3. `docker compose up -d` 重启
+4. 开发调试（Xcode 直装版）topic 需临时加 `.dev` 后缀；TestFlight/App Store 版用裸 Bundle ID
+
+### 备份与恢复
+
+```bash
+# 每日备份（VACUUM INTO 一致快照，无需停服；保留 7 天）
+./deploy/backup.sh
+# crontab: 0 4 * * * cd /path/to/server/deploy && ./backup.sh
+
+# 恢复：
+docker compose down
+docker compose run --rm -v "$(pwd)/backups/guardian-XXXX.db:/restore.db" guardian \
+  sh -c 'cp /restore.db /data/guardian.db'
+docker compose up -d
+```
+
+### 监控
+
+- `GET /v1/health`：可用性探针（uptime-kuma/任意拨测可接，建议 1 分钟间隔）
+- `docker compose ps`：容器 healthcheck（60s 间隔）
+- `docker compose exec guardian /app/guardian admin audit 50`：认证/告警/凭据审计
+- `docker compose logs -f guardian`：轮询与推送日志（推送未配置 APNs 时以 `[push:log]` 输出）
+
+### 运维要点
+
+- **KEK 轮换**：新 KEK 生成后需写迁移脚本重封所有 credentials（`cryptoutil.RotateEnvelope`），
+  当前版本未内置（≤5 用户，重传凭据即可）
+- 单用户模式：换令牌即改 `.env` 重启；配对令牌泄露同此处理
+- 样本保留 366 天，进程内每日自动清理
+
+## 许可
+
+本目录是 BugaoshanSwift（AGPL-3.0）的组成部分，随仓库同协议开源。
+按 AGPL 第 13 条，通过网络提供服务即触发源码公开义务——源码即本仓库。

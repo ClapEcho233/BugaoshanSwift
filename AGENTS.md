@@ -156,6 +156,8 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 | `docs/notes/data-model-map.md` | 数据层逐字段对照（模型/SQL/解析规则，单一事实来源） |
 | `docs/notes/ui-map.md` | UI 结构对照 |
 | `docs/notes/auth-api-map.md` | 认证与 API 端点对照 |
+| `docs/server-design.md` | 服务端（Guardian）设计方案：电费守护、认证链 Go 移植、客户端同步策略 |
+| `docs/guardian-user-guide.md` | 面向使用者的守护接入指南（可直接发给用户） |
 
 涉及数据格式、解析规则、认证流程的改动，**先查上述文档再动手**；文档与 Flutter 版源码冲突时以文档为准。
 
@@ -164,6 +166,17 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 单人项目：用户说「提交推送」时直接在 `main` 上提交并 `git push origin main`，**不开分支、不走 PR**
 - 提交信息用中文；只 `git add` 本次改动的文件，不要 `git add -A`（`.pi/`、`.claude/` 等本地目录不提交）
 - 会有多个 agent 并行开发同一仓库：提交前 `git status` / `git diff --staged` 确认只含自己的改动；推送被拒时 `git pull --rebase` 后再推，不要强推
+
+## 服务端（server/，Go）
+
+- 电费守护全栈已完成（M0–M3）：定时查询（默认 1 小时，`GUARDIAN_POLL_INTERVAL` 可配）+ 低额 APNs 推送。**定位：非官方服务，用户自建**（App 不预置任何服务器地址）；**单用户模式**：一台服务器只服务一个客户端，认证 = 配对令牌（环境变量或首启自动生成持久化到数据卷 `guardian.env`，`admin token` 随时查看），无注册/邀请/多用户；新用户部署入口是 `deploy/setup.sh <域名>` 一条命令（密钥零配置自举，见 config.BootstrapState）。选课功能范围外。设计见 `docs/server-design.md`，部署手册见 `server/README.md`，使用指南见 `docs/guardian-user-guide.md`
+- `server/` 是独立 Go module，与本仓库 AGPL 同协议；构建/测试用本机 `go`（`cd server && go test ./...`），与 Xcode 无关
+- 认证链（SM2/SM3/CookieClient/scu/wfw/payapp）是 Swift 版 `Core/` 的逐行移植：改动任一侧时同步另一侧，测试向量保持一致（`gmsm` 测试自 `SM2Tests.swift` 移植，含真实服务端公钥烟测）；国密不引第三方库（密文格式必须与 App 字节级一致：`04‖C1‖C2‖C3` base64）
+- OCR 走 sidecar（`server/ocr-sidecar`，Python ddddocr，py3.10–3.12）：只在重登要验证码时触发；本机开发 `uv venv --python 3.12`（onnxruntime 无 3.14 轮子）
+- 验证码/登录探测用 `go run ./cmd/probe`（凭据走环境变量）；新部署机必须先用 probe 验证出口 IP 不被创宇盾 483
+- 凭据安全：服务端存 SCU 密码用信封加密（独立 DEK，KEK 环境变量注入不落盘，`guardian kek` 生成）；配对令牌 App 端存 Keychain；服务器地址用户自填（缺协议头自动补 https://，换地址即清状态，无任何默认地址）
+- App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）；推送 entitlement 在 `BugaoshanSwift.entitlements`（aps-environment）
+- 已实测坑：`@UIApplicationDelegateAdaptor` 在 iOS 27 SDK 下必须用 `.self` 构造语法（`@UIApplicationDelegateAdaptor(X.self) var y`），wrappedValue 赋值形式报 extraneous label；`Date.FormatStyle(dateFormat:)` 不存在，自定义格式用 DateFormatter
 
 ## 维护本文件
 

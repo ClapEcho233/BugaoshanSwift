@@ -1,0 +1,198 @@
+import Foundation
+import XCTest
+@testable import BugaoshanSwift
+
+/// 电费守护 M2 测试：本地采样策略真值表、API 客户端编解码（StubURLProtocol）、
+/// 云端样本同步落库与游标推进。
+final class GuardianTests: XCTestCase {
+
+    override func setUp() {
+        super.setUp()
+        StubURLProtocol.reset()
+    }
+
+    // MARK: - 本地采样策略
+
+    func testShouldRecordLocalSamplePolicy() {
+        let now: Int64 = 1_000_000_000_000
+        let window = GuardianManager.freshWindowMs(pollIntervalMs: nil) // 默认 1h → 2h05m
+        let fresh: Int64 = now - window / 2          // 窗口中点：新鲜
+        let stale: Int64 = now - window - 1          // 刚超窗：过期
+
+        // 未开启守护：完全保留原有行为（总是写）
+        XCTAssertTrue(GuardianManager.shouldRecordLocalSample(
+            guardianEnabled: false, lastKnownCloudSampleTs: fresh, nowMs: now))
+        XCTAssertTrue(GuardianManager.shouldRecordLocalSample(
+            guardianEnabled: false, lastKnownCloudSampleTs: nil, nowMs: now))
+
+        // 开启守护 + 云端新鲜：不写（历史只来自云端）
+        XCTAssertFalse(GuardianManager.shouldRecordLocalSample(
+            guardianEnabled: true, lastKnownCloudSampleTs: fresh, nowMs: now))
+
+        // 轮询周期缩短 → 窗口收紧（服务端 poll_interval_ms 生效）
+        let shortWindow = GuardianManager.freshWindowMs(pollIntervalMs: 10 * 60 * 1000)
+        XCTAssertEqual(shortWindow, 25 * 60 * 1000) // 2×10min + 5min
+        XCTAssertTrue(GuardianManager.shouldRecordLocalSample(
+            guardianEnabled: true, lastKnownCloudSampleTs: now - 30 * 60 * 1000,
+            nowMs: now, freshWindowMs: shortWindow))
+
+        // 开启守护 + 云端过期 / 状态未知：写（冗余兜底）
+        XCTAssertTrue(GuardianManager.shouldRecordLocalSample(
+            guardianEnabled: true, lastKnownCloudSampleTs: stale, nowMs: now))
+        XCTAssertTrue(GuardianManager.shouldRecordLocalSample(
+            guardianEnabled: true, lastKnownCloudSampleTs: nil, nowMs: now))
+    }
+
+    // MARK: - API 客户端
+
+    /// 多路由桩：不同路由共存（StubURLProtocol 只有一个 handler，逐次覆盖会顶掉前者）
+    private var stubRoutes: [String: (Int, String)] = [:]
+
+    private func stubJSON(_ url: String, status: Int = 200, body: String) {
+        stubRoutes[url] = (status, body)
+        let routes = stubRoutes
+        StubURLProtocol.handler = { request in
+            for (key, resp) in routes where request.url?.absoluteString.contains(key) == true {
+                return (resp.0, ["Content-Type": "application/json"], Data(resp.1.utf8))
+            }
+            return nil
+        }
+    }
+
+    @MainActor
+    func testConfigurePairing() async throws {
+        // 状态端点按令牌区分：正确令牌返回状态，错误令牌 401
+        StubURLProtocol.handler = { request in
+            guard request.url?.absoluteString.contains("/v1/status") == true else { return nil }
+            let auth = request.value(forHTTPHeaderField: "Authorization") ?? ""
+            if auth == "Bearer good-token" {
+                let body = #"{"active":true,"watch_configured":true,"credentials_set":true,"last_sample_ts":2000,"last_error":"","session_state":"ok","threshold":20}"#
+                return (200, ["Content-Type": "application/json"], Data(body.utf8))
+            }
+            return (401, ["Content-Type": "application/json"], Data(#"{"error":"令牌无效"}"#.utf8))
+        }
+        let defaults = UserDefaults(suiteName: "guardian-cfg-\(UUID().uuidString)")!
+        let manager = GuardianManager(
+            secure: InMemorySecureStore(), defaults: defaults,
+            session: URLSession(configuration: StubURLProtocol.makeConfig()))
+
+        // 错误令牌 → unauthorized，未配对
+        do {
+            try await manager.configure(serverURL: "guardian.example", token: "bad-token")
+            XCTFail("应抛 unauthorized")
+        } catch let error as GuardianClient.GuardianError {
+            XCTAssertEqual(error, .unauthorized)
+        }
+        XCTAssertFalse(manager.loggedIn)
+
+        // 正确令牌 → 配对成功（地址自动补 https://，云样本时间已同步）
+        try await manager.configure(serverURL: "guardian.example", token: "good-token")
+        XCTAssertTrue(manager.loggedIn)
+        XCTAssertEqual(manager.serverURLString, "https://guardian.example")
+        XCTAssertEqual(manager.lastKnownCloudSampleTs, 2000)
+    }
+
+    func testClientSamplesAndStatus() async throws {
+        stubJSON("/v1/samples", body: """
+        {"samples":[{"room_key":"01_02_03_601B","type":1,"ts":1000,"balance":221.39,"price":0.5464},
+                    {"room_key":"01_02_03_601B","type":1,"ts":2000,"balance":220.01,"price":0.5464}],
+         "server_time":2999}
+        """)
+        stubJSON("/v1/status", body: """
+        {"active":true,"watch_configured":true,"credentials_set":true,
+         "last_sample_ts":2000,"last_error":"","session_state":"ok","threshold":20}
+        """)
+
+        let client = GuardianClient(
+            baseURL: URL(string: "https://guardian.example")!,
+            token: "tok", session: URLSession(configuration: StubURLProtocol.makeConfig()))
+
+        let samples = try await client.getSamples(type: 1, since: 1000)
+        XCTAssertEqual(samples.samples.count, 2)
+        XCTAssertEqual(samples.samples.last?.balance ?? 0, 220.01, accuracy: 0.001)
+        XCTAssertEqual(samples.serverTime, 2999)
+
+        let status = try await client.getStatus()
+        XCTAssertTrue(status.active)
+        XCTAssertEqual(status.lastSampleTs, 2000)
+        XCTAssertEqual(status.sessionState, "ok")
+        XCTAssertEqual(status.threshold, 20)
+
+        // 请求带令牌
+        let req = StubURLProtocol.recordedRequests.first { $0.url.path.contains("status") }
+        XCTAssertEqual(req?.headers["authorization"], "Bearer tok")
+    }
+
+    func testClientUnauthorizedAndServerError() async throws {
+        stubJSON("/v1/status", status: 401, body: #"{"error":"令牌无效"}"#)
+        let client = GuardianClient(
+            baseURL: URL(string: "https://guardian.example")!,
+            token: "tok", session: URLSession(configuration: StubURLProtocol.makeConfig()))
+        do {
+            _ = try await client.getStatus()
+            XCTFail("应抛 unauthorized")
+        } catch let error as GuardianClient.GuardianError {
+            XCTAssertEqual(error, .unauthorized)
+        }
+
+        StubURLProtocol.reset()
+        stubJSON("/v1/status", status: 400, body: #"{"error":"参数错误"}"#)
+        do {
+            _ = try await client.getStatus()
+            XCTFail("应抛 server")
+        } catch let error as GuardianClient.GuardianError {
+            guard case .server(let msg) = error else { return XCTFail("应为 server 错误") }
+            XCTAssertEqual(msg, "参数错误")
+        }
+    }
+
+    // MARK: - 同步落库与游标
+
+    @MainActor
+    func testSyncSamplesInsertsRecordsAndAdvancesCursor() async throws {
+        let defaults = UserDefaults(suiteName: "guardian-test-\(UUID().uuidString)")!
+        stubJSON("/v1/samples", body: """
+        {"samples":[{"room_key":"01_02_03_601B","type":1,"ts":1000,"balance":221.39,"price":0.5464},
+                    {"room_key":"01_02_03_601B","type":1,"ts":2000,"balance":220.01,"price":0.5464},
+                    {"room_key":"其他房间","type":1,"ts":3000,"balance":1,"price":1}],
+         "server_time":2999}
+        """)
+        stubJSON("/v1/status", body: """
+        {"active":true,"watch_configured":true,"credentials_set":true,
+         "last_sample_ts":2000,"last_error":"","session_state":"ok","threshold":20}
+        """)
+
+        defaults.set("https://guardian.example", forKey: "guardian_server_url")
+        let secure = InMemorySecureStore()
+        await secure.write("guardian_token", "tok")
+        let manager = GuardianManager(
+            secure: secure, defaults: defaults,
+            session: URLSession(configuration: StubURLProtocol.makeConfig()))
+        // 等 restoreSession 跑完（地址+令牌齐备即置 loggedIn）
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(manager.loggedIn)
+
+        let database = DatabaseService()
+        let tmp = NSTemporaryDirectory() + "guardian-\(UUID().uuidString).db"
+        defer { try? FileManager.default.removeItem(atPath: tmp) }
+        try await database.open(atPath: tmp)
+
+        let inserted = await manager.syncSamples(database: database, roomKey: "01_02_03_601B", types: [1])
+        // 第三条 room_key 不匹配被过滤
+        XCTAssertEqual(inserted, 2)
+
+        let records = try await database.getBalanceRecords(roomKey: "01_02_03_601B", balanceType: 1)
+        XCTAssertEqual(records.count, 2)
+        XCTAssertEqual(records.last?.balance ?? 0, 220.01, accuracy: 0.001)
+
+        // 游标推进到本批最大 ts（含被过滤的其他房间行：服务端实际只存本房间样本，
+        // 游标按全部拉取推进避免重复拉取）
+        XCTAssertEqual(defaults.double(forKey: "guardian_sync_cursor_01_02_03_601B_1"), 3000)
+
+        // 云端样本新鲜 → 本地查询不写历史（默认 1h 轮询 → 窗口 2h05m）
+        XCTAssertFalse(manager.shouldRecordLocalSample(nowMs: 2500))
+        XCTAssertFalse(manager.shouldRecordLocalSample(nowMs: 2000 + 2 * 60 * 60 * 1000))
+        // 超过 2 周期+缓冲 → 恢复写入
+        XCTAssertTrue(manager.shouldRecordLocalSample(nowMs: 2000 + 3 * 60 * 60 * 1000))
+    }
+}

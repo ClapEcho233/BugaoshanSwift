@@ -1,0 +1,12 @@
+# Caddy 反代：自动 HTTPS（Let's Encrypt，域名 app.clapecho233.com）。
+# 历史教训：sslip.io 在国内被 DNSPod 拦截（webblock）不可用；裸 IP 证书需
+# shortlived profile + 手动续期（caddy 不支持）不采用。换域名改 .env 的 GUARDIAN_DOMAIN。
+{$GUARDIAN_DOMAIN} {
+	reverse_proxy guardian:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+}

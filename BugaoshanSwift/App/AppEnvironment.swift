@@ -30,6 +30,10 @@ final class AppEnvironment: ObservableObject {
     let ccylAutoSign: CcylAutoSignManager
     /// 我的页个人信息标签（图书借阅量/校园卡余额/网费余额；随 fetchUserInfo 刷新）
     let profileLabels = ProfileLabelsStore()
+    /// 电费守护（服务端同步 + 低额推送；未开启时全部行为不变）
+    let guardian: GuardianManager
+    /// 通知深链：推送点击后要切换到的 tab（MainTabView 消费后清空）
+    @Published var pendingTab: String?
 
     /// 启动错误（构造/恢复失败时降级页展示）
     @Published var startupError: String?
@@ -98,6 +102,7 @@ final class AppEnvironment: ObservableObject {
         self.newserviceAuth = newserviceAuth
         self.qeAuth = qeAuth
         self.authCoordinator = coordinator
+        self.guardian = GuardianManager(secure: secure, defaults: UserDefaults.standard)
         self.ccylAutoSign = CcylAutoSignManager(
             api: CcylApiService(auth: ccylAuth),
             defaults: defaults

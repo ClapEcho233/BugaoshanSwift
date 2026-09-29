@@ -341,6 +341,13 @@ struct SoftwareSettingsPage: View {
                     Label("Dock 设置", systemImage: "square.grid.2x2")
                 }
             }
+            Section("服务") {
+                NavigationLink {
+                    GuardianSettingsPage()
+                } label: {
+                    Label("电费守护", systemImage: "bolt.shield")
+                }
+            }
             Section {
                 Button(role: .destructive) {
                     confirmWipe = true

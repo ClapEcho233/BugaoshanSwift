@@ -44,6 +44,15 @@ struct RootView: View {
         } message: {
             Text("连续 3 次验证码识别失败，请手动重新登录。")
         }
+        // 守护推送接线：APNs 令牌上报 / 通知点击切校园 tab
+        .onReceive(NotificationCenter.default.publisher(for: .guardianDeviceToken)) { note in
+            if let token = note.object as? Data {
+                Task { await environment.guardian.didRegisterForRemoteNotifications(deviceToken: token) }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .guardianNotificationTapped)) { _ in
+            environment.pendingTab = "campus"
+        }
     }
 }
 

@@ -124,10 +124,12 @@ struct BalanceQueryPage: View {
             if isBound {
                 // 先读本地历史，查询结束展示内容时图表已有数据；新采样由 refresh 写入后回读
                 await loadHistory()
+                await syncCloudSamples()
                 await loadAll()
             }
         }
         .refreshable {
+            await syncCloudSamples()
             await loadAll()
         }
         .sheet(isPresented: $showBindSheet) {
@@ -361,6 +363,16 @@ struct BalanceQueryPage: View {
         _ = await (e, a)
     }
 
+    /// 云端样本增量同步（未开启守护时为空操作）
+    private func syncCloudSamples() async {
+        guard environment.guardian.loggedIn, isBound else { return }
+        let inserted = await environment.guardian.syncSamples(
+            database: environment.database, roomKey: binding.roomKey)
+        if inserted > 0 {
+            await loadHistory()
+        }
+    }
+
     private func refresh(type: Int) async {
         guard await ensureAuthReady() else {
             needsLogin = true
@@ -384,9 +396,12 @@ struct BalanceQueryPage: View {
         }
     }
 
-    /// 每次成功查询记录一条历史快照，保留 365 天（与 Flutter 版一致；失败不影响主流程）
+    /// 每次成功查询记录一条历史快照，保留 365 天（与 Flutter 版一致；失败不影响主流程）。
+    /// M2 守护策略：开启守护且云端样本新鲜（≤1h）时不写——历史与图表只来自云端样本；
+    /// 云端异常/未开启时恢复写入（充余兄底；云端恢复后同日更晚样本 last-wins 自然覆盖）
     private func record(_ info: PayAppApiService.RoomInfo, type: Int) async {
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        guard environment.guardian.shouldRecordLocalSample(nowMs: nowMs) else { return }
         let record = BalanceRecord(
             id: nil,
             roomKey: binding.roomKey,
