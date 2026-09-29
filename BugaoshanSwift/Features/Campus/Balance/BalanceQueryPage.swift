@@ -172,7 +172,7 @@ struct BalanceQueryPage: View {
     @ViewBuilder
     private var balanceContent: some View {
         // 一次算齐全部绘图派生数据：SwiftUI 计算属性每次访问都会重算，
-        // 若在 body 多处直接访问，同一帧内筛选与日聚合会重复执行多次
+        // 若在 body 多处直接访问，同一帧内范围筛选会重复执行多次
         let data = trendDisplayData
         List {
             Section {
@@ -235,7 +235,7 @@ struct BalanceQueryPage: View {
 
             // 图表与空态同高、用量两行常驻：切换范围时分区高度不变，列表不跳动
             Group {
-                if data.points.isEmpty {
+                if data.records.isEmpty {
                     TrendEmptyPlaceholder()
                 } else {
                     // 以查询条件为身份：切换范围/类型时拖动选中态随之清空，
@@ -248,7 +248,7 @@ struct BalanceQueryPage: View {
             .padding(.vertical, 8)
 
             let consumed = data.consumed
-            let price = infos[trendType]?.price ?? data.points.last?.price ?? 0
+            let price = infos[trendType]?.price ?? data.records.last?.price ?? 0
             LabeledContent("期间用量") {
                 Text(verbatim: consumed.map { price > 0 ? String(format: String(localized: "%.2f 度"), $0 / price) : "—" } ?? "—")
                     .monospacedDigit()
@@ -307,15 +307,12 @@ struct BalanceQueryPage: View {
     private var trendDisplayData: TrendDisplayData {
         let interval = trendInterval
         let records = BalanceTrendMath.records(histories[trendType] ?? [], in: interval)
-        let isSingleDay = interval.duration <= 24 * 3600
-        let points = isSingleDay ? records : BalanceTrendMath.dailyPoints(from: records)
         return TrendDisplayData(
             records: records,
-            points: points,
             interval: interval,
             axisDates: BalanceTrendMath.axisDates(in: interval),
             axisPattern: BalanceTrendMath.axisPattern(span: interval.duration),
-            yDomain: BalanceTrendMath.yDomain(for: points.map(\.balance))
+            yDomain: BalanceTrendMath.yDomain(for: records.map(\.balance))
         )
     }
 
@@ -398,7 +395,7 @@ struct BalanceQueryPage: View {
 
     /// 每次成功查询记录一条历史快照，保留 365 天（与 Flutter 版一致；失败不影响主流程）。
     /// M2 守护策略：开启守护且云端样本新鲜（≤1h）时不写——历史与图表只来自云端样本；
-    /// 云端异常/未开启时恢复写入（充余兄底；云端恢复后同日更晚样本 last-wins 自然覆盖）
+    /// 云端异常/未开启时恢复写入（冗余兜底；本地与云端样本同为真实读数，曲线上并存，无需清理）
     private func record(_ info: PayAppApiService.RoomInfo, type: Int) async {
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         guard environment.guardian.shouldRecordLocalSample(nowMs: nowMs) else { return }
@@ -540,13 +537,10 @@ private struct BalanceFigure: View {
 
 // MARK: - 余额趋势图
 
-/// 趋势图全部绘图输入，一次筛选聚合生成，避免 body 求值期间重复计算
+/// 趋势图全部绘图输入，一次筛选生成，避免 body 求值期间重复计算
 private struct TrendDisplayData {
-    /// 所选范围内的原始采样（升序），供采样记录列表
+    /// 所选范围内的全部采样（升序）：绘图点与采样记录列表共用，不做日聚合
     var records: [BalanceRecord]
-    /// 绘图点：多日范围按北京日聚合（每日取最后一条，对应 Flutter dailyPoints）；
-    /// 单日范围直接画当日各次采样
-    var points: [BalanceRecord]
     /// 横轴坐标域 = 用户所选时间范围（不随数据自动缩放）
     var interval: DateInterval
     /// 横轴刻度：范围内部的日界（单日范围为 6/12/18 点）
@@ -556,25 +550,12 @@ private struct TrendDisplayData {
     /// 纵轴范围：贴合数据并留边距
     var yDomain: ClosedRange<Double>
 
-    /// 拖动读数的时间格式：单日画的是各次采样，需显示时刻
-    var selectionPattern: String { axisPattern == "HH:mm" ? "MM-dd HH:mm" : "MM-dd" }
-
-    /// 期间消耗金额：首尾余额下降时为差值；无数据或期间充值（余额上升）时为 nil
-    var consumed: Double? {
-        guard let first = points.first, let last = points.last, last.balance < first.balance else {
-            return nil
-        }
-        return first.balance - last.balance
-    }
-
-    /// 离选中时间最近的绘图点
-    func nearestPoint(to date: Date) -> BalanceRecord? {
-        points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-    }
+    /// 期间用电金额：相邻采样降幅累加，充值不抵扣用电；不足 2 条采样时为 nil
+    var consumed: Double? { BalanceTrendMath.consumption(of: records) }
 }
 
-/// 趋势折线：纵轴贴合数据范围（不从 0 起），只画水平网格；
-/// 按住拖动显示该日余额（对应 Flutter 版折线图 tooltip）。
+/// 趋势折线：画所选范围内全部采样，纵轴贴合数据范围（不从 0 起），只画水平网格；
+/// 按住拖动显示最近一次采样的余额与时刻（对应 Flutter 版折线图 tooltip）。
 /// 拖动选中态放在本视图内：拖动时只重算图表，不牵动整页 body
 private struct BalanceTrendChart: View {
     let data: TrendDisplayData
@@ -582,29 +563,24 @@ private struct BalanceTrendChart: View {
     @State private var selectedDate: Date?
 
     var body: some View {
-        let selected = selectedDate.flatMap { data.nearestPoint(to: $0) }
+        let selected = selectedDate.flatMap { BalanceTrendMath.nearest(in: data.records, to: $0) }
         Chart {
-            ForEach(data.points, id: \.timestamp) { record in
-                AreaMark(
-                    x: .value("时间", record.date),
-                    yStart: .value("余额", data.yDomain.lowerBound),
-                    yEnd: .value("余额", record.balance)
-                )
+            // 矢量化整体绘制：定时采样量级为数千点，逐点 ForEach 出 Mark 拖动会卡顿。
+            // 面积从 0 起、由绘图区裁剪掉纵轴下界以下部分；渐变对齐绘图区，
+            // 不随各范围数据高度伸缩
+            AreaPlot(data.records, x: .value("时间", \.date), y: .value("余额", \.balance))
                 .foregroundStyle(
                     LinearGradient(
                         colors: [Color.accentColor.opacity(0.25), Color.accentColor.opacity(0.02)],
                         startPoint: .top, endPoint: .bottom
                     )
                 )
-                LineMark(
-                    x: .value("时间", record.date),
-                    y: .value("余额", record.balance)
-                )
+                .alignsMarkStylesWithPlotArea()
+            LinePlot(data.records, x: .value("时间", \.date), y: .value("余额", \.balance))
                 .foregroundStyle(Color.accentColor)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            }
             // 末点（或唯一点）标圆点，单点时也有可见标记
-            if let last = data.points.last, selected == nil {
+            if let last = data.records.last, selected == nil {
                 PointMark(
                     x: .value("时间", last.date),
                     y: .value("余额", last.balance)
@@ -624,7 +600,7 @@ private struct BalanceTrendChart: View {
                             Text(verbatim: String(format: String(localized: "%.2f 元"), selected.balance))
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
-                            Text(verbatim: BeijingTime.format(selected.date, pattern: data.selectionPattern))
+                            Text(verbatim: BeijingTime.format(selected.date, pattern: "MM-dd HH:mm"))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }

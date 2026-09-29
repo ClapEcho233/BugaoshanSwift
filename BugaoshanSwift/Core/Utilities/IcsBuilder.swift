@@ -218,8 +218,8 @@ import CryptoKit
 enum BeijingTime {
     static let timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
 
-    /// 复用 Gregorian 日历：Calendar 构造/桥接成本高，而 dayBucket 在趋势
-    /// 日聚合中对每条采样记录调用一次，必须避免反复创建。
+    /// 复用 Gregorian 日历：Calendar 构造/桥接成本高，而 date/startOfDayUtc
+    /// 在电费趋势图每次 body 求值计算时间范围时都会调用，必须避免反复创建。
     /// Calendar 为值类型、所调方法均为只读，静态共享安全（语义与逐次创建一致）。
     private static let calendar = Calendar(identifier: .gregorian)
 
@@ -249,11 +249,6 @@ enum BeijingTime {
 
     static func startOfTodayUtc() -> Date {
         startOfDayUtc(of: Date())
-    }
-
-    /// 北京日 bucket key（当日 00:00 的 Date）
-    static func dayBucket(of utcTime: Date) -> Date {
-        startOfDayUtc(of: utcTime)
     }
 
     /// 按北京时区格式化

@@ -155,8 +155,8 @@ final class GuardianManager: ObservableObject {
     }
 
     /// 增量同步云端样本到本地 balance_records。
-    /// 游标 = 本地该 (roomKey, type) 的最大 ts，同步后推进；图表按日取最后一条，
-    /// 云端定时采样天然兼容（按日取最后一条）。返回本次写入条数。
+    /// 游标 = 本地该 (roomKey, type) 的最大 ts，同步后推进；图表直接画范围内全部采样，
+    /// 云端定时采样即曲线上的点。返回本次写入条数。
     @discardableResult
     func syncSamples(database: DatabaseService, roomKey: String, types: [Int] = [1, 2]) async -> Int {
         guard let client = await client, loggedIn else { return 0 }
@@ -202,8 +202,8 @@ final class GuardianManager: ObservableObject {
     /// 本地查询成功后是否写入历史：
     /// - 未开启守护 → 写（原有行为完全保留）
     /// - 已开启且云端样本新鲜（≤1h）→ 不写（历史只来自云端）
-    /// - 已开启但云端缺失/过期/未知 → 写（冗余兜底；云端恢复后同日更晚的样本
-    ///   会以 last-wins 规则自然覆盖当日代表点，无需清理）
+    /// - 已开启但云端缺失/过期/未知 → 写（冗余兜底；本地与云端样本同为真实读数，
+    ///   云端恢复后两者在曲线上并存，无需清理）
     nonisolated static func shouldRecordLocalSample(
         guardianEnabled: Bool, lastKnownCloudSampleTs: Int64?, nowMs: Int64,
         freshWindowMs: Int64? = nil

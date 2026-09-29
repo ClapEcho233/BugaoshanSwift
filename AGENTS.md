@@ -131,6 +131,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 次要维度（如照明/空调）收进分区标题行的 `.pickerStyle(.menu)`；自定义日期范围用系统「开始/结束」两行 DatePicker，不要并排大号日期胶囊
 - 趋势折线图纵轴贴合数据（不从 0 起），只留水平网格
 - 图表切换时间范围/类型时，坐标域与数据必须同一帧更新：历史一次读全、内存按范围筛选（见 `BalanceQueryPage` / `BalanceTrendMath.records`）。按范围 `onChange` 异步重读库会先按新坐标域画旧数据、回读后再跳一次（电费趋势图曾因此「抽搐」）；空态占位与图表同高、统计行常驻，避免分区高度随范围跳动
+- 电费趋势图画所选范围内**全部采样**，不做日聚合（用户拍板；Flutter 版「每日取最后一条」已废弃——接入守护后每小时一条采样，日聚合会丢掉日内用电与充值时刻）。量级数千点，必须用矢量化 `LinePlot`/`AreaPlot`，不要回退成 `ForEach` 逐点 Mark（拖动读数会卡）；`AreaPlot` 只有 keyPath 投影、没法传常量下界，所以面积从 0 起、靠 `chartPlotStyle { $0.clipped() }` 裁掉纵轴下界以下部分，渐变用 `.alignsMarkStylesWithPlotArea()` 对齐绘图区；拖动读数用 `BalanceTrendMath.nearest` 二分查找。「期间用量/电费」= 相邻采样降幅累加（`BalanceTrendMath.consumption`，充值区间不计），不用首尾差值——后者遇到期间充值只能显示「—」；余额不变时显示 0，不足 2 条采样才显示「—」
 - 并排的余额/统计大数字可点击单独刷新（同「我的」页标签行）：`.buttonStyle(.plain)` 让同一行多个按钮各自响应，刷新中数字 `.redacted(.placeholder)`，失败保留旧值并提示
 
 ### 列表页骨架（`App/ListPageSupport.swift`）

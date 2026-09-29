@@ -1,7 +1,7 @@
 import XCTest
 @testable import BugaoshanSwift
 
-/// 电费趋势图纯函数测试（模拟数据：同日密集采样、充值跳变、一年期长期使用）
+/// 电费趋势图纯函数测试（模拟数据：云端每小时采样、一年期长期使用）
 final class BalanceTrendMathTests: XCTestCase {
 
     private func record(
@@ -18,68 +18,88 @@ final class BalanceTrendMathTests: XCTestCase {
         )
     }
 
-    // MARK: - 日聚合（对应 Flutter BalanceTrendCalculator.dailyPoints）
+    // MARK: - 全量采样绘图（不做日聚合）
 
-    func testDailyPointsTakesLastRecordPerDay() {
-        let records = [
-            record(2026, 9, 1, 8, 0, balance: 50),
-            record(2026, 9, 1, 22, 0, balance: 40),
-            record(2026, 9, 2, 9, 0, balance: 100),   // 充值
-            record(2026, 9, 2, 23, 0, balance: 90),
-            record(2026, 9, 3, 7, 0, balance: 80),
-        ]
-        let points = BalanceTrendMath.dailyPoints(from: records)
-        XCTAssertEqual(points.count, 3)
-        XCTAssertEqual(points.map(\.balance), [40, 90, 80])
-        // 每日取的是当天最后一条（时间戳最大）
-        XCTAssertEqual(points[0].timestamp, records[1].timestamp)
-        XCTAssertEqual(points[1].timestamp, records[3].timestamp)
-    }
-
-    func testDailyPointsSingleDayCollapsesToOnePoint() {
-        // 用户截图场景：7 分钟内刷新 13 次全部同值 → 图表只画 1 个点
-        let records = (0..<13).map {
-            record(2026, 9, 20, 19, 30 + $0, balance: 237.36)
-        }
-        let points = BalanceTrendMath.dailyPoints(from: records)
-        XCTAssertEqual(points.count, 1)
-        XCTAssertEqual(points[0].timestamp, records.last?.timestamp)
-    }
-
-    func testDailyPointsUnsortedInputAndEmpty() {
-        let records = [
-            record(2026, 9, 2, 23, 0, balance: 90),
-            record(2026, 9, 1, 22, 0, balance: 40),
-        ]
-        // 未排序输入也应输出升序
-        let points = BalanceTrendMath.dailyPoints(from: records)
-        XCTAssertEqual(points.map(\.balance), [40, 90])
-        XCTAssertTrue(BalanceTrendMath.dailyPoints(from: []).isEmpty)
-    }
-
-    func testDailyPointsFullYearDownsampling() {
-        // 长期使用：一年 365 天 × 每天 5 次 = 1825 条 → 日代表点最多 365
-        var records: [BalanceRecord] = []
-        let cal = Calendar(identifier: .gregorian)
-        let base = BeijingTime.date(year: 2025, month: 9, day: 20)
-        for dayOffset in 0..<365 {
-            let day = cal.date(byAdding: .day, value: dayOffset, to: base)!
-            let comps = cal.dateComponents(in: BeijingTime.timeZone, from: day)
-            for hour in [8, 12, 16, 20, 23] {
-                records.append(record(
-                    comps.year!, comps.month!, comps.day!, hour,
-                    balance: 200 - Double(dayOffset) * 0.3 - Double(hour) * 0.01
-                ))
+    func testRecordsKeepEverySampleWithinDay() {
+        // 云端每小时采样 10 天 → 近 7 天范围保留全部 7 × 24 条，而非每日 1 条
+        var history: [BalanceRecord] = []
+        for day in 19...28 {
+            for hour in 0..<24 {
+                history.append(record(2026, 9, day, hour, balance: 300 - Double(history.count) * 0.1))
             }
         }
-        let points = BalanceTrendMath.dailyPoints(from: records)
-        XCTAssertEqual(points.count, 365)
-        // 升序
-        XCTAssertEqual(points.map(\.timestamp), points.map(\.timestamp).sorted())
-        // 每个点是当日 23 点那条
-        XCTAssertTrue(points.allSatisfy {
-            BeijingTime.format($0.date, pattern: "HH") == "23"
-        })
+        let now = BeijingTime.date(year: 2026, month: 9, day: 28, hour: 12)
+        let week = BalanceTrendMath.presetInterval(days: 7, now: now)
+        let inRange = BalanceTrendMath.records(history, in: week)
+        XCTAssertEqual(inRange.count, 7 * 24)
+        XCTAssertEqual(inRange.first?.timestamp, record(2026, 9, 22, 0, balance: 0).timestamp)
+        XCTAssertEqual(inRange.last?.timestamp, record(2026, 9, 28, 23, balance: 0).timestamp)
+    }
+
+    func testConsumptionSumsDropsAcrossRecharge() {
+        let records = [
+            record(2026, 9, 1, 8, balance: 50),
+            record(2026, 9, 1, 22, balance: 40),
+            record(2026, 9, 2, 9, balance: 100),   // 充值：上升区间不计
+            record(2026, 9, 2, 23, balance: 90),
+            record(2026, 9, 3, 7, balance: 80),
+        ]
+        // 10 + 10 + 10；首尾差值口径下此时余额上升，只能显示「—」
+        XCTAssertEqual(try XCTUnwrap(BalanceTrendMath.consumption(of: records)), 30, accuracy: 1e-9)
+    }
+
+    func testConsumptionEdgeCases() {
+        let falling = [
+            record(2026, 9, 1, 8, balance: 100),
+            record(2026, 9, 1, 9, balance: 99.5),
+            record(2026, 9, 1, 10, balance: 98),
+        ]
+        XCTAssertEqual(try XCTUnwrap(BalanceTrendMath.consumption(of: falling)), 2, accuracy: 1e-9)
+        // 余额不变：有采样可比，用量为 0 而非未知
+        let flat = (0..<13).map { record(2026, 9, 20, 19, 30 + $0, balance: 237.36) }
+        XCTAssertEqual(BalanceTrendMath.consumption(of: flat), 0)
+        // 不足 2 条无从比较
+        XCTAssertNil(BalanceTrendMath.consumption(of: [falling[0]]))
+        XCTAssertNil(BalanceTrendMath.consumption(of: []))
+    }
+
+    func testNearestPicksClosestSample() {
+        let records = [
+            record(2026, 9, 20, 8, 0, balance: 50),
+            record(2026, 9, 20, 9, 0, balance: 49),
+            record(2026, 9, 20, 12, 0, balance: 47),
+        ]
+        func nearest(_ h: Int, _ mi: Int) -> Double? {
+            BalanceTrendMath.nearest(
+                in: records, to: BeijingTime.date(year: 2026, month: 9, day: 20, hour: h, minute: mi)
+            )?.balance
+        }
+        XCTAssertEqual(nearest(9, 0), 49)     // 恰好命中
+        XCTAssertEqual(nearest(9, 20), 49)    // 更靠近前一条
+        XCTAssertEqual(nearest(11, 0), 47)    // 更靠近后一条
+        XCTAssertEqual(nearest(10, 30), 49)   // 等距取较早者
+        XCTAssertEqual(nearest(6, 0), 50)     // 早于首条 → 首条
+        XCTAssertEqual(nearest(23, 0), 47)    // 晚于末条 → 末条
+        XCTAssertNil(BalanceTrendMath.nearest(in: [], to: Date()))
+    }
+
+    func testNearestMatchesLinearScanOnDenseYear() {
+        // 一年每小时一条（8760 条）：二分结果与线性最小距离一致
+        let base = BeijingTime.date(year: 2025, month: 9, day: 29)
+        let records = (0..<(365 * 24)).map { i in
+            BalanceRecord(
+                id: nil, roomKey: "test_room", balanceType: 1,
+                timestamp: Int64((base.timeIntervalSince1970 + Double(i) * 3600) * 1000),
+                balance: 200 - Double(i) * 0.01, price: 0.55
+            )
+        }
+        for offset in stride(from: -7200.0, through: 366 * 24 * 3600, by: 86_413) {
+            let date = base.addingTimeInterval(offset)
+            let linear = records.min {
+                abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
+            }
+            XCTAssertEqual(BalanceTrendMath.nearest(in: records, to: date)?.timestamp, linear?.timestamp)
+        }
     }
 
     // MARK: - 用户所选时间范围

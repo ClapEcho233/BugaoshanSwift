@@ -7,24 +7,10 @@ enum BalanceTrendRange: Hashable, CaseIterable {
 }
 
 /// 电费余额趋势纯函数工具。
-/// 对应 Flutter 版 BalanceTrendCalculator 的绘图规则：
-/// 按北京日历日（UTC+8）聚合，每日取最后一条采样作为日代表点绘图，
-/// 长期使用时图表最多 365 点（DB 保留一年），保证可读性。
+/// 图表直接画所选范围内的全部采样（不再按日聚合取最后一条）：接入电费守护后
+/// 云端按轮询周期（默认 1 小时）定时采样，日内用电变化与充值时刻都能在曲线上体现。
+/// 采样量级：每小时一条时 90 天约 2k 点、一年约 9k 点，由矢量化 LinePlot/AreaPlot 承载。
 enum BalanceTrendMath {
-
-    /// 按北京日历日聚合：同一日取最后一条作为日代表点（按时间升序返回）。
-    /// 未排序输入亦正确（以时间戳比较，不依赖输入顺序）。
-    static func dailyPoints(from records: [BalanceRecord]) -> [BalanceRecord] {
-        var byDay: [Date: BalanceRecord] = [:]
-        for record in records {
-            let day = BeijingTime.dayBucket(of: record.date)
-            if let existing = byDay[day], existing.timestamp >= record.timestamp {
-                continue
-            }
-            byDay[day] = record
-        }
-        return byDay.values.sorted { $0.timestamp < $1.timestamp }
-    }
 
     /// 筛出时间范围内的采样，区间右开 [start, end)（与原按范围读库的 since/until−1ms 口径一致）。
     /// 输入为升序全量历史，输出保持原顺序。
@@ -32,6 +18,34 @@ enum BalanceTrendMath {
         let start = Int64(interval.start.timeIntervalSince1970 * 1000)
         let end = Int64(interval.end.timeIntervalSince1970 * 1000)
         return records.filter { $0.timestamp >= start && $0.timestamp < end }
+    }
+
+    /// 期间用电金额：相邻采样的余额降幅累加，余额上升（充值）的区间不计。
+    /// 相比首尾差值，期间充值也能算出实际用电；代价是两次采样之间既充值又用电时
+    /// 只看得到净增、这段用电漏计（每小时采样下影响很小）。
+    /// 输入为升序采样；少于 2 条无从比较，返回 nil（界面显示「—」）
+    static func consumption(of records: [BalanceRecord]) -> Double? {
+        guard records.count >= 2 else { return nil }
+        return zip(records, records.dropFirst()).reduce(0) { sum, pair in
+            sum + max(0, pair.0.balance - pair.1.balance)
+        }
+    }
+
+    /// 升序采样中离给定时刻最近的一条（等距取较早者）。拖动读数每帧调用，
+    /// 全量采样可达上万条，二分查找避免逐帧线性扫描。
+    static func nearest(in records: [BalanceRecord], to date: Date) -> BalanceRecord? {
+        guard !records.isEmpty else { return nil }
+        let target = Int64(date.timeIntervalSince1970 * 1000)
+        // 首个 timestamp >= target 的下标
+        var lo = 0, hi = records.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if records[mid].timestamp < target { lo = mid + 1 } else { hi = mid }
+        }
+        if lo == 0 { return records[0] }
+        if lo == records.count { return records[lo - 1] }
+        let before = records[lo - 1], after = records[lo]
+        return target - before.timestamp <= after.timestamp - target ? before : after
     }
 
     private static let day: TimeInterval = 24 * 3600
