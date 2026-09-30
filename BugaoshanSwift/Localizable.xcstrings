@@ -209,7 +209,14 @@
       }
     },
     "%lld 元" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¥%lld"
+          }
+        }
+      }
     },
     "%lld 座" : {
       "localizations" : {
@@ -601,6 +608,26 @@
         }
       }
     },
+    "上传凭据并应用守护配置后自动开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts once you upload credentials and apply the configuration"
+          }
+        }
+      }
+    },
+    "上传统一认证凭据后自动开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts once you upload your SSO credentials"
+          }
+        }
+      }
+    },
     "上课中" : {
       "localizations" : {
         "en" : {
@@ -679,6 +706,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Next Month"
+          }
+        }
+      }
+    },
+    "下拉可重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pull down to retry"
           }
         }
       }
@@ -995,22 +1032,22 @@
         }
       }
     },
-    "会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session"
-          }
-        }
-      }
-    },
     "位置" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Location"
+          }
+        }
+      }
+    },
+    "低额推送提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low Balance Alerts"
           }
         }
       }
@@ -1070,6 +1107,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Balance"
+          }
+        }
+      }
+    },
+    "余额低于阈值或守护连续异常时推送到本设备。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends alerts to this device when the balance drops below the threshold or the guard keeps failing."
+          }
+        }
+      }
+    },
+    "余额低于阈值时推送提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts you when the balance drops below your threshold"
           }
         }
       }
@@ -1384,12 +1441,22 @@
         }
       }
     },
-    "删除服务器全部数据" : {
+    "删除服务器上的全部数据" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete All Server Data"
+          }
+        }
+      }
+    },
+    "删除服务器上的全部数据？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete all data on the server?"
           }
         }
       }
@@ -1466,6 +1533,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go to Download"
+          }
+        }
+      }
+    },
+    "前往设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
           }
         }
       }
@@ -2209,6 +2286,16 @@
         }
       }
     },
+    "填写部署脚本 setup.sh 输出的服务器地址与配对令牌，地址可省略 https://。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the server address and pairing token printed by setup.sh. The https:// prefix is optional."
+          }
+        }
+      }
+    },
     "墨灰" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2487,22 +2574,32 @@
         }
       }
     },
-    "守护" : {
+    "守护尚未开始" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guard"
+            "value" : "Guard Not Started"
           }
         }
       }
     },
-    "守护状态" : {
+    "守护已启动" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guard Status"
+            "value" : "Guard Started"
+          }
+        }
+      }
+    },
+    "守护运行中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard Running"
           }
         }
       }
@@ -2553,6 +2650,16 @@
         }
       }
     },
+    "定时查询照明与空调余额" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks lighting and A/C balances on a schedule"
+          }
+        }
+      }
+    },
     "实用工具" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2597,6 +2704,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dorm Repair"
+          }
+        }
+      }
+    },
+    "密码加密保存在你自己的服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your password stays encrypted on your own server"
           }
         }
       }
@@ -2719,6 +2836,16 @@
         }
       }
     },
+    "将清空服务器保存的统一认证凭据、守护配置与采样历史并断开连接，此操作不可撤销。本机已同步的电费历史不受影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This erases the SSO credentials, guard configuration and sample history stored on the server, then disconnects. This can't be undone. History already synced to this device is kept."
+          }
+        }
+      }
+    },
     "小" : {
       "localizations" : {
         "en" : {
@@ -2735,16 +2862,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No room bound"
-          }
-        }
-      }
-    },
-    "尚未获取状态" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status not fetched yet"
           }
         }
       }
@@ -2820,6 +2937,16 @@
         }
       }
     },
+    "已保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        }
+      }
+    },
     "已修学分" : {
       "localizations" : {
         "en" : {
@@ -2852,6 +2979,26 @@
         }
       }
     },
+    "已允许通知，但本机未能注册远程推送（当前安装包未开通推送能力）。守护照常运行，只是收不到提醒。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are allowed, but this device couldn't register for remote push (this build lacks the push capability). The guard keeps running; you just won't get alerts."
+          }
+        }
+      }
+    },
+    "已关闭" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
     "已参与" : {
 
     },
@@ -2861,6 +3008,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passed Courses"
+          }
+        }
+      }
+    },
+    "已同步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synced"
           }
         }
       }
@@ -2927,12 +3084,12 @@
         }
       }
     },
-    "已应用" : {
+    "已开启" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Applied"
+            "value" : "On"
           }
         }
       }
@@ -3057,6 +3214,16 @@
         }
       }
     },
+    "应用守护配置后自动开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts once you apply the configuration"
+          }
+        }
+      }
+    },
     "座位号 %@" : {
       "localizations" : {
         "en" : {
@@ -3097,12 +3264,12 @@
         }
       }
     },
-    "开启低额推送提醒" : {
+    "开启" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enable Low Balance Notifications"
+            "value" : "Turn On"
           }
         }
       }
@@ -3617,12 +3784,12 @@
         }
       }
     },
-    "房间取自「电费查询」页的绑定；余额低于阈值时推送提醒，充值回到阈值 5 元以上后恢复提醒。" : {
+    "房间取自「电费查询」页的绑定，点按可前往换绑；余额低于阈值时推送提醒，充值回到阈值 5 元以上后恢复提醒。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Room comes from the Balance Query page. Alerts fire below the threshold and re-arm after topping up 5 yuan above it."
+            "value" : "The room comes from the Balance Query page; tap it to change. Alerts fire below the threshold and re-arm after topping up 5 yuan above it."
           }
         }
       }
@@ -3912,6 +4079,16 @@
         }
       }
     },
+    "提醒阈值" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert Threshold"
+          }
+        }
+      }
+    },
     "搜索活动名称" : {
       "localizations" : {
         "en" : {
@@ -4079,6 +4256,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "教师"
+          }
+        }
+      }
+    },
+    "断开与守护服务器的连接？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect from the guard server?"
           }
         }
       }
@@ -4251,6 +4438,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取所选图片，请换一张试试。"
+          }
+        }
+      }
+    },
+    "无法连接守护服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't Reach Guard Server"
           }
         }
       }
@@ -4716,6 +4913,26 @@
         }
       }
     },
+    "更新凭据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Credentials"
+          }
+        }
+      }
+    },
+    "更新服务器配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Server Configuration"
+          }
+        }
+      }
+    },
     "最终用户许可协议" : {
       "localizations" : {
         "en" : {
@@ -4742,6 +4959,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Max 6 years"
+          }
+        }
+      }
+    },
+    "有改动未应用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unapplied Changes"
           }
         }
       }
@@ -4782,6 +5009,16 @@
         }
       }
     },
+    "服务器上的数据会保留，重新填写配对令牌即可恢复。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data on the server is kept. Enter the pairing token again to reconnect."
+          }
+        }
+      }
+    },
     "服务器地址" : {
       "localizations" : {
         "en" : {
@@ -4792,12 +5029,32 @@
         }
       }
     },
-    "服务端以信封加密存储（独立数据密钥，主密钥不落盘），仅用于登录查询电费。修改校园密码后需重新上传。" : {
+    "服务器正在定时代查电费" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stored with envelope encryption on the server (dedicated data key; master key never written to disk), used solely for balance queries. Re-upload after changing your campus password."
+            "value" : "The server is checking your balance on schedule"
+          }
+        }
+      }
+    },
+    "服务器连续登录失败，可能是校园密码已修改，请重新上传凭据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server keeps failing to sign in. If you changed your password, upload your credentials again"
+          }
+        }
+      }
+    },
+    "服务端以信封加密存储，仅用于登录查询电费。修改校园密码后需在此重新上传。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored on the server with envelope encryption and used only to sign in and check your balance. Upload again here after changing your password."
           }
         }
       }
@@ -4822,12 +5079,42 @@
         }
       }
     },
+    "未上传" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Uploaded"
+          }
+        }
+      }
+    },
     "未完成" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Incomplete"
+          }
+        }
+      }
+    },
+    "未应用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Applied"
+          }
+        }
+      }
+    },
+    "未开启" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Enabled"
           }
         }
       }
@@ -4844,6 +5131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未开学"
+          }
+        }
+      }
+    },
+    "未注册推送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push Not Registered"
           }
         }
       }
@@ -4873,6 +5170,26 @@
     "未签退" : {
 
     },
+    "未绑定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Bound"
+          }
+        }
+      }
+    },
+    "未绑定房间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Room Bound"
+          }
+        }
+      }
+    },
     "未通过" : {
       "localizations" : {
         "en" : {
@@ -4885,16 +5202,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未通过"
-          }
-        }
-      }
-    },
-    "未配置完成" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setup Incomplete"
           }
         }
       }
@@ -4986,6 +5293,16 @@
         }
       }
     },
+    "查看部署指南" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Deployment Guide"
+          }
+        }
+      }
+    },
     "查询中…" : {
       "localizations" : {
         "en" : {
@@ -4996,12 +5313,32 @@
         }
       }
     },
+    "查询周期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Interval"
+          }
+        }
+      }
+    },
     "查询失败" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Query Failed"
+          }
+        }
+      }
+    },
+    "查询已中断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks Interrupted"
           }
         }
       }
@@ -5267,12 +5604,32 @@
         }
       }
     },
+    "正在获取守护状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetching Guard Status"
+          }
+        }
+      }
+    },
     "正在获取账号信息…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fetching account…"
+          }
+        }
+      }
+    },
+    "正在进行首次查询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running the first check"
           }
         }
       }
@@ -5554,6 +5911,16 @@
         }
       }
     },
+    "点按刷新守护状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to refresh guard status"
+          }
+        }
+      }
+    },
     "照明" : {
       "localizations" : {
         "en" : {
@@ -5686,6 +6053,16 @@
         }
       }
     },
+    "由你自己部署的服务器替你定时查电费。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A server you deploy yourself checks your electricity balance on a schedule."
+          }
+        }
+      }
+    },
     "申请人信息" : {
       "localizations" : {
         "en" : {
@@ -5696,32 +6073,12 @@
         }
       }
     },
-    "申请系统通知权限并绑定本设备；余额不足与守护异常时推送。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requests notification permission and registers this device; alerts on low balance and guard failures."
-          }
-        }
-      }
-    },
     "电费守护" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Power Guard"
-          }
-        }
-      }
-    },
-    "电费守护为自建增强服务：按仓库 server/README.md 部署（约 10 分钟），部署时生成的配对令牌填在这里。服务器保存统一认证密码（加密存储），用于定时代查电费（默认每 1 小时）。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Power Guard is a self-hosted enhancement: deploy it in ~10 minutes (see server/README.md in the repo) and paste the pairing token generated during deployment. The server stores your SSO password (encrypted) to check your balance on a schedule (every 1 hour by default)."
           }
         }
       }
@@ -6485,6 +6842,16 @@
         }
       }
     },
+    "统一认证登录失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSO Sign-In Failed"
+          }
+        }
+      }
+    },
     "统一认证账号" : {
       "localizations" : {
         "en" : {
@@ -7207,6 +7574,16 @@
         }
       }
     },
+    "请先在「我的」页登录统一身份认证。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with university SSO on the Me tab first."
+          }
+        }
+      }
+    },
     "请先在「我的」页面完成统一身份认证登录" : {
       "localizations" : {
         "en" : {
@@ -7343,16 +7720,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请描述故障详细情况，便于维修师傅携带工具"
-          }
-        }
-      }
-    },
-    "请稍候…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Please wait…"
           }
         }
       }
@@ -7645,6 +8012,26 @@
         }
       }
     },
+    "超过两个查询周期没有新的采样" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new samples for over two check intervals"
+          }
+        }
+      }
+    },
+    "趋势图采样连续，不必每天打开 App" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuous trend data without opening the app every day"
+          }
+        }
+      }
+    },
     "距离放假还有 %lld 天" : {
       "localizations" : {
         "en" : {
@@ -7732,18 +8119,18 @@
         }
       }
     },
-    "输入现场公布的验证码" : {
-
-    },
-    "运行中" : {
+    "输入新密码以更新" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Running"
+            "value" : "Enter a new password to update"
           }
         }
       }
+    },
+    "输入现场公布的验证码" : {
+
     },
     "返校报备" : {
       "extractionState" : "manual",
@@ -7788,6 +8175,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connect & Verify"
+          }
+        }
+      }
+    },
+    "连接服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to Server"
           }
         }
       }
@@ -7964,6 +8361,16 @@
         }
       }
     },
+    "通知权限已关闭，需在系统设置中允许「不高山下」发送通知。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off. Allow Bugaoshan to send notifications in Settings."
+          }
+        }
+      }
+    },
     "通过门数" : {
       "localizations" : {
         "en" : {
@@ -8006,6 +8413,16 @@
         }
       }
     },
+    "配对令牌不正确，请核对部署时输出的令牌" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incorrect pairing token. Check the token printed during deployment."
+          }
+        }
+      }
+    },
     "采样记录（%lld）" : {
       "localizations" : {
         "en" : {
@@ -8032,6 +8449,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refresh Location"
+          }
+        }
+      }
+    },
+    "重新注册" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register Again"
           }
         }
       }

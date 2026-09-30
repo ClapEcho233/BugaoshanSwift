@@ -92,6 +92,34 @@ final class GuardianTests: XCTestCase {
         XCTAssertEqual(manager.lastKnownCloudSampleTs, 2000)
     }
 
+    /// 删除服务器数据失败时必须抛错并保持连接（不能静默登出让用户误以为已删除）；成功才登出
+    @MainActor
+    func testDeleteAccountFailureKeepsConnection() async throws {
+        stubJSON("/v1/status", body: #"{"active":false,"watch_configured":false,"credentials_set":false,"session_state":"idle","threshold":0}"#)
+        stubJSON("/v1/account", status: 500, body: #"{"error":"数据库繁忙"}"#)
+        let defaults = UserDefaults(suiteName: "guardian-del-\(UUID().uuidString)")!
+        let manager = GuardianManager(
+            secure: InMemorySecureStore(), defaults: defaults,
+            session: URLSession(configuration: StubURLProtocol.makeConfig()))
+        try await manager.configure(serverURL: "guardian.example", token: "tok")
+        XCTAssertTrue(manager.loggedIn)
+
+        do {
+            try await manager.deleteAccount()
+            XCTFail("删除失败应抛错")
+        } catch let error as GuardianClient.GuardianError {
+            XCTAssertEqual(error, .server("数据库繁忙"))
+        }
+        XCTAssertTrue(manager.loggedIn)
+
+        stubJSON("/v1/account", body: #"{"ok":true}"#)
+        try await manager.deleteAccount()
+        XCTAssertFalse(manager.loggedIn)
+        XCTAssertNil(manager.status)
+        let deleteReq = StubURLProtocol.recordedRequests.last { $0.url.path == "/v1/account" }
+        XCTAssertEqual(deleteReq?.method, "DELETE")
+    }
+
     func testClientSamplesAndStatus() async throws {
         stubJSON("/v1/samples", body: """
         {"samples":[{"room_key":"01_02_03_601B","type":1,"ts":1000,"balance":221.39,"price":0.5464},

@@ -118,11 +118,11 @@ final class GuardianManager: ObservableObject {
         lastKnownCloudSampleTs = nil
     }
 
-    /// 删除服务器全部数据并登出
+    /// 删除服务器全部数据并登出。删除失败（网络/令牌失效）抛错且保持连接，
+    /// 不能静默登出——否则用户以为数据已删、实际仍留在服务器上
     func deleteAccount() async throws {
-        if let client = await client {
-            try? await client.deleteAccount()
-        }
+        guard let client = await client else { throw GuardianClient.GuardianError.notConfigured }
+        try await client.deleteAccount()
         await logout()
     }
 

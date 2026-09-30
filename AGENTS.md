@@ -21,6 +21,8 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 - 清 warning 时要拿全量准确列表：`xcode_GetBuildLog` 会回放旧编译缓存的诊断（行号可能对不上当前代码），先 `touch` 全部 `.swift` 再 `xcode_BuildProject(buildForTesting: true)`，读其 `fullLogPath` 里的 `.swift:行:warning:`（该日志行号 0 起算，实际 +1）。Xcode 报的 warning 数还包含字符串目录的 stale 条目（见下方「字符串目录」）
 - 运行目标管理：`xcode_XcodeListRunDestinations` / `xcode_XcodeSwitchRunDestination`；运行与停止 App：`xcode_RunProject` / `xcode_StopProject`
 - 模拟器 UI 交互（tap/swipe/输入）：`xcode_DeviceInteraction*` 系列
+- `xcode_RenderPreview` 与 `RunProject` 启动的 App 共用同一模拟器时会报 AppLaunchTimeoutError（15 秒内起不来），先 `xcode_StopProject` 再渲染。预览进程有独立 Keychain，`AppEnvironment()` 注入即得「未登录/未配对」初始态，适合看引导页；临时加的 `#Preview` 用完删掉（工程内不保留预览）
+- 模拟器里常驻用户本人的真实登录态与真实守护服务器配对：验证时不要点断开/删除数据/上传凭据等会改服务端或清令牌的操作；要测其他状态换一台干净模拟器（需用户授权访问）或用 `#Preview`
 
 前提：Xcode 需已打开本项目；未打开时先 `xcode_XcodeOpenWorkspace` 打开 `BugaoshanSwift.xcodeproj`。
 
