@@ -172,7 +172,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 
 ## 服务端（server/，Go）
 
-- 电费守护全栈已完成（M0–M3）：定时查询（默认 1 小时，`GUARDIAN_POLL_INTERVAL` 可配）+ 低额 APNs 推送。**定位：非官方服务，用户自建**（App 不预置任何服务器地址）；**单用户模式**：一台服务器只服务一个客户端，认证 = 配对令牌（环境变量或首启自动生成持久化到数据卷 `guardian.env`，`admin token` 随时查看），无注册/邀请/多用户；新用户部署入口是 `deploy/setup.sh <域名>` 一条命令（密钥零配置自举，见 config.BootstrapState）。选课功能范围外。设计见 `docs/server-design.md`，部署手册见 `server/README.md`，使用指南见 `docs/guardian-user-guide.md`
+- 电费守护全栈已完成（M0–M3）：定时查询（默认 1 小时**整点对齐**，成功后等到下一个 XX:00；`GUARDIAN_POLL_INTERVAL` 可配）+ 低额 APNs 推送。**定位：非官方服务，用户自建**（App 不预置任何服务器地址）；**单用户模式**：一台服务器只服务一个客户端，认证 = 配对令牌（环境变量或首启自动生成持久化到数据卷 `guardian.env`，`admin token` 随时查看），无注册/邀请/多用户；新用户部署入口是 `deploy/setup.sh <域名>` 一条命令（密钥零配置自举，见 config.BootstrapState）。选课功能范围外。设计见 `docs/server-design.md`，部署手册见 `server/README.md`，使用指南见 `docs/guardian-user-guide.md`
 - `server/` 是独立 Go module，与本仓库 AGPL 同协议；构建/测试用本机 `go`（`cd server && go test ./...`），与 Xcode 无关
 - 认证链（SM2/SM3/CookieClient/scu/wfw/payapp）是 Swift 版 `Core/` 的逐行移植：改动任一侧时同步另一侧，测试向量保持一致（`gmsm` 测试自 `SM2Tests.swift` 移植，含真实服务端公钥烟测）；国密不引第三方库（密文格式必须与 App 字节级一致：`04‖C1‖C2‖C3` base64）
 - OCR 走 sidecar（`server/ocr-sidecar`，Python ddddocr，py3.10–3.12）：只在重登要验证码时触发；本机开发 `uv venv --python 3.12`（onnxruntime 无 3.14 轮子）
@@ -181,7 +181,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）
 - **推送 entitlement 当前已移除**：开发者账号是免费个人团队（DR3D7VMQ32），不支持 Push Notifications capability——带 `aps-environment` 时自动签名生成不了描述文件，真机装不上（模拟器编译不受影响，所以之前没暴露）。服务端 APNs p8 密钥同样要付费会员。App 端 `registerForRemoteNotifications` 失败走 `didFailToRegister` 静默，守护轮询/同步照常，只是收不到推送。**不要再往 `BugaoshanSwift.entitlements` 加 `aps-environment`**；将来加入付费 Apple Developer Program 后在 Signing & Capabilities 里重新添加 Push Notifications 即可
 - 已实测坑：`@UIApplicationDelegateAdaptor` 在 iOS 27 SDK 下必须用 `.self` 构造语法（`@UIApplicationDelegateAdaptor(X.self) var y`），wrappedValue 赋值形式报 extraneous label；`Date.FormatStyle(dateFormat:)` 不存在，自定义格式用 DateFormatter
-- 已实测坑（部署）：①未备案域名指向国内服务器会被腾讯拦 80/443（App 报 TLS 错误，80 端口 302 到 dnspod webblock；刚部署能通、被检测后才拦，VPS 内部自测不受影响——判断必须从外部打），解法 = ICP 备案，过渡用非标端口 8443（拦截只针对 80/443，实测同机 443 挂 8443 通）；②sslip.io 被 DNSPod 拦（同款 webblock）不可用；③≤1GB VPS 编译 Go 会 OOM 卡死，必须预编译镜像；④国内网络：Docker Hub/Go proxy/pip 全被墙，已配镜像加速 + goproxy.cn + 清华源
+- 已实测坑（部署）：①未备案域名指向国内服务器会被腾讯拦 80/443（App 报 TLS 错误，80 端口 302 到 dnspod webblock；刚部署能通、被检测后才拦，VPS 内部自测不受影响——判断必须从外部打），解法 = ICP 备案，过渡用非标端口 8443（拦截只针对 80/443，实测同机 443 挂 8443 通）；②sslip.io 被 DNSPod 拦（同款 webblock）不可用；③≤1GB VPS 编译 Go 会 OOM 卡死，必须预编译镜像；④国内网络：Docker Hub/Go proxy/pip 全被墙，已配镜像加速 + goproxy.cn + 清华源；⑤整点轮询依赖 NTP 时钟同步——VPS 装机默认无 NTP（chrony 已补装，腾讯云内网源），时钟漂移会让整点采样与真实时间错位
 
 ## 维护本文件
 

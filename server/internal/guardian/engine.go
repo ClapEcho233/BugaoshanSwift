@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"sync"
 	"time"
 
@@ -218,17 +217,9 @@ func (p *poller) trigger() {
 func (p *poller) run(parent context.Context) {
 	p.ctx, p.stop = context.WithCancel(parent)
 	defer p.cancel()
-	// 单用户 panic 不拖垮整个进程：恢复后由退避节奏自然重试
-	defer func() {
-		if r := recover(); r != nil {
-			p.e.log.Error("poller(%d) panic 已恢复: %v", p.uid, r)
-			p.client = nil
-		}
-	}()
 
-	// 相位错峰：userID 哈希映射到 [0, interval)，≤5 用户错开打 payapp
-	phase := time.Duration(int64(hashUID(p.uid)) % int64(p.e.interval))
-	delay := phase
+	// 启动即先查一次（配置齐备时），随后对齐到整点节奏
+	delay := time.Duration(0)
 	for {
 		select {
 		case <-p.ctx.Done():
@@ -236,9 +227,30 @@ func (p *poller) run(parent context.Context) {
 		case <-time.After(delay):
 		case <-p.kick:
 		}
-		p.pollOnce(p.ctx)
+		p.pollOnceSafely(p.ctx)
 		delay = p.nextDelay()
 	}
+}
+
+// pollOnceSafely 单次轮询的 panic 隔离：恢复后记录一次失败（进入退避节奏），
+// 循环继续——此前 recover 挂在 run 的 defer 上，恢复即退出整个轮询协程，
+// 守护会静默死亡直到下次配置变更触发 Reload
+func (p *poller) pollOnceSafely(ctx context.Context) {
+	defer func() {
+		if r := recover(); r != nil {
+			p.e.log.Error("poller(%d) panic 已恢复: %v", p.uid, r)
+			p.client = nil
+			p.recordFailure(fmt.Errorf("内部错误(panic): %v", r), false)
+		}
+	}()
+	p.pollOnce(ctx)
+}
+
+// timeToNextHour 距下一个整点的时长（UTC 整点 = 北京整点，偏移为整小时对齐）。
+// 用户要求：1h 轮询按整点记录，样本时间戳落在 XX:00 而非任意漂移时刻
+func timeToNextHour(now time.Time) time.Duration {
+	next := now.Truncate(time.Hour).Add(time.Hour)
+	return next.Sub(now)
 }
 
 func (p *poller) nextDelay() time.Duration {
@@ -246,20 +258,20 @@ func (p *poller) nextDelay() time.Duration {
 	fails := p.consecFails
 	p.mu.Unlock()
 	if fails == 0 {
-		return p.e.interval
+		// 成功：等到下一个整点（UTC 整点 = 北京整点），样本时间戳落在 XX:00；
+		// 时钟异常（NTP 回拨）产生非正时长时回退到 interval
+		d := timeToNextHour(time.Now())
+		if d <= 0 {
+			d = p.e.interval
+		}
+		return d
 	}
-	// 指数退避：interval * 2^(fails-1)，封顶 1h
+	// 失败：指数退避 interval * 2^(fails-1)，封顶 6h；恢复成功后自然回归整点
 	d := p.e.interval * time.Duration(1<<uint(min(fails, 10)))
 	if d > maxBackoff || d <= 0 {
 		d = maxBackoff
 	}
 	return d
-}
-
-func hashUID(id int64) uint32 {
-	h := fnv.New32a()
-	fmt.Fprintf(h, "%d", id)
-	return h.Sum32()
 }
 
 func (p *poller) pollOnce(ctx context.Context) {

@@ -80,7 +80,7 @@ GET    /v1/health             -- 公开探活
 ## 6. 客户端改动
 
 1. **`record()` 云端优先**：本地查询成功默认不写 `balance_records`；同步失败/不可达，或云端最新样本年龄 > 1h（连续 6 周期缺失）才写。云端恢复后无需清理本地降级样本——本地与云端样本同为真实读数，曲线上并存即可。
-2. **同步器**（`Core/Server/GuardianManager.swift`）：游标存 `@AppStorage`（roomKey+type 最大 ts），增量拉取 `insertBalanceRecord`；App 启动/进电费页/下拉刷新触发。
+2. **同步器**（`Core/Server/GuardianManager.swift`）：游标存 `@AppStorage`（roomKey+type 最大 ts），增量拉取走**幂等插入**（`insertBalanceRecordIfAbsent`，重复拉取不产生重复行）；触发时机 = App 回到前台（RootView scenePhase，无需进电费页）+ 进电费页 + 下拉刷新。**服务端数据回退检测**：拉空且服务端 last_sample_ts 早于游标（服务器重建）时自动重置游标全量重拉——云端始终是增量权威，本地历史不做破坏性删除。
 3. 设置页「电费守护」：**服务器地址 + 配对令牌**（必填，无任何默认地址；缺协议头自动补 https://，换服务器即清状态）→ 上传凭据 → 应用房间配置 → 推送开关。断开连接只清本地令牌；「删除服务器全部数据」走 `DELETE /v1/account`。
 4. 未配置守护的用户行为完全不变（原 `record()` 逻辑作为未开启分支保留）。
 

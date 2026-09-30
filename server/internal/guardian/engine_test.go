@@ -122,7 +122,7 @@ func TestPollWritesSamplesPerRequestedType(t *testing.T) {
 	fc := &fakeClient{balances: map[int]float64{1: 221.39, 2: 181.41}}
 	f := &fakeFactory{client: fc}
 	pusher := &fakePusher{}
-	e, p, st := newTestEngine(t, f.make(), pusher)
+	_, p, st := newTestEngine(t, f.make(), pusher)
 
 	p.pollOnce(context.Background())
 
@@ -141,9 +141,13 @@ func TestPollWritesSamplesPerRequestedType(t *testing.T) {
 	if len(pusher.titles()) != 0 {
 		t.Errorf("不应推送: %v", pusher.titles())
 	}
-	// 成功后无退避
-	if d := p.nextDelay(); d != e.interval {
-		t.Errorf("成功后延迟 = %v", d)
+	// 成功后对齐下一个整点：0 < d ≤ 1h，且 now+d 落在整点附近（秒级误差）
+	d := p.nextDelay()
+	if d <= 0 || d > time.Hour {
+		t.Errorf("成功后应等到下一个整点, got %v", d)
+	}
+	if offset := time.Now().Add(d).Unix() % 3600; offset > 5 {
+		t.Errorf("成功后目标时刻应落在整点附近, offset=%ds", offset)
 	}
 }
 
@@ -299,4 +303,35 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+// panic 不应杀死轮询协程：单次 pollOnce panic 后状态复位、循环可继续
+func TestPollOnceSafelyRecoversFromPanic(t *testing.T) {
+	panicFactory := func(ctx context.Context, creds ResolvedCredentials) (Client, error) {
+		return &panicClient{}, nil
+	}
+	pusher := &fakePusher{}
+	_, p, _ := newTestEngine(t, panicFactory, pusher)
+
+	p.pollOnceSafely(context.Background()) // 不得 panic 外溢
+	p.mu.Lock()
+	fails := p.consecFails
+	lastErr := p.lastError
+	p.mu.Unlock()
+	if fails != 1 {
+		t.Errorf("panic 应记一次失败, got %d", fails)
+	}
+	if lastErr == "" {
+		t.Error("panic 应记录 lastError")
+	}
+	// 退避节奏生效（失败路径 = interval*2）
+	if d := p.nextDelay(); d <= 0 {
+		t.Error("退避延迟应为正")
+	}
+}
+
+type panicClient struct{}
+
+func (panicClient) Query(context.Context, string, string, int) (payapp.RoomInfo, error) {
+	panic("boom")
 }

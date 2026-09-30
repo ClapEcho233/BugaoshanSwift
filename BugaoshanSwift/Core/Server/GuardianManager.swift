@@ -22,6 +22,13 @@ final class GuardianManager: ObservableObject {
 
     private let secure: any SecureStore
     private let defaults: UserDefaults
+
+    /// 守护房间键（schoolCode_regCode_unitCode_roomNo）：uploadWatch/sync 时记忆，
+    /// 前台同步无需页面上下文即可定位同步目标
+    private var watchedRoomKeyValue: String {
+        get { defaults.string(forKey: "guardian_room_key") ?? "" }
+        set { defaults.set(newValue, forKey: "guardian_room_key") }
+    }
     /// 测试注入 StubURLProtocol 会话；生产(nil)用独立 ephemeral
     private let sessionOverride: URLSession?
 
@@ -148,6 +155,9 @@ final class GuardianManager: ObservableObject {
     func uploadWatch(_ config: GuardianClient.WatchConfig) async throws {
         guard let client = await client else { throw GuardianClient.GuardianError.notConfigured }
         try await client.putWatch(config)
+        // 与服务端同规则的房间键：schoolCode_regCode_unitCode_roomNo
+        watchedRoomKeyValue = [config.schoolCode, config.regCode, config.unitCode, config.roomNo]
+            .joined(separator: "_")
         await refreshStatus()
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(10))
@@ -160,22 +170,32 @@ final class GuardianManager: ObservableObject {
         try await client.putCredentials(scuUsername: scuUsername, scuPassword: scuPassword)
     }
 
-    /// 增量同步云端样本到本地 balance_records。
-    /// 游标 = 本地该 (roomKey, type) 的最大 ts，同步后推进；图表直接画范围内全部采样，
-    /// 云端定时采样即曲线上的点。返回本次写入条数。
+    /// 增量同步云端样本到本地 balance_records（云端数据为准的核心落地点）。
+    /// - 幂等插入：重复拉取不产生重复行（insertBalanceRecordIfAbsent）
+    /// - 服务端数据回退检测：拉空且服务端 last_sample_ts 早于游标（服务器重建/换库）
+    ///   时重置游标全量重拉——云端仍是权威，本地缺口自动补齐
+    /// 返回本次新写入条数。
     @discardableResult
-    func syncSamples(database: DatabaseService, roomKey: String, types: [Int] = [1, 2]) async -> Int {
+    func syncSamples(database: DatabaseService, roomKey: String? = nil, types: [Int] = [1, 2]) async -> Int {
         guard let client = await client, loggedIn else { return 0 }
+        let room = roomKey ?? watchedRoomKeyValue
+        guard !room.isEmpty else { return 0 }
+        watchedRoomKeyValue = room
         syncing = true
         defer { syncing = false }
         var inserted = 0
         do {
             for type in types {
-                let cursorKey = "guardian_sync_cursor_\(roomKey)_\(type)"
-                let cursor = defaults.double(forKey: cursorKey)
-                let resp = try await client.getSamples(type: type, since: Int64(cursor))
-                for sample in resp.samples where sample.roomKey == roomKey {
-                    try await database.insertBalanceRecord(BalanceRecord(
+                let cursorKey = "guardian_sync_cursor_\(room)_\(type)"
+                var cursor = Int64(defaults.double(forKey: cursorKey))
+                var resp = try await client.getSamples(type: type, since: cursor)
+                if cursor > 0, resp.samples.isEmpty,
+                   let serverLatest = status?.lastSampleTs, serverLatest > 0, serverLatest < cursor {
+                    cursor = 0
+                    resp = try await client.getSamples(type: type, since: 0)
+                }
+                for sample in resp.samples where sample.roomKey == room {
+                    let didInsert = try await database.insertBalanceRecordIfAbsent(BalanceRecord(
                         id: nil,
                         roomKey: sample.roomKey,
                         balanceType: sample.type,
@@ -183,10 +203,10 @@ final class GuardianManager: ObservableObject {
                         balance: sample.balance,
                         price: sample.price
                     ))
-                    inserted += 1
+                    if didInsert { inserted += 1 }
                 }
-                // 推进游标到本批最大 ts（防服务端并发插入造成间隙漏拉，用 serverTime 上界亦可；
-                // 样本严格升序，取 max 即可）
+                // 推进游标到本批最大 ts（含被过滤行：服务端只存本房间样本，
+                // 按全部拉取推进避免每轮重复拉取）
                 if let maxTs = resp.samples.map(\.ts).max() {
                     defaults.set(Double(maxTs), forKey: cursorKey)
                 }
@@ -201,6 +221,14 @@ final class GuardianManager: ObservableObject {
             lastError = error.localizedDescription
         }
         return inserted
+    }
+
+    /// 前台同步：App 回到前台即增量拉取（无需进电费页），趋势图/小组件只要
+    /// App 偶尔被打开就能持续拿到云端数据；未配置守护或未应用房间时为空操作
+    func syncOnForeground(database: DatabaseService) async {
+        guard loggedIn, !watchedRoomKeyValue.isEmpty else { return }
+        _ = await syncSamples(database: database)
+        await refreshStatus()
     }
 
     // MARK: - 本地采样策略

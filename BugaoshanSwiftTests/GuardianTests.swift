@@ -11,6 +11,62 @@ final class GuardianTests: XCTestCase {
         StubURLProtocol.reset()
     }
 
+    @MainActor
+    func testSyncIdempotentAndResetsCursorOnServerDataLoss() async throws {
+        let defaults = UserDefaults(suiteName: "guardian-reset-\(UUID().uuidString)")!
+        defaults.set("https://guardian.example", forKey: "guardian_server_url")
+        let secure = InMemorySecureStore()
+        await secure.write("guardian_token", "tok")
+
+        // 状态端点：服务端最新样本时间（第二次同步时服务端已重建，只剩旧样本 500）
+        var serverLatest: Int64 = 2000
+        var samplesBody = """
+        {"samples":[{"room_key":"R","type":1,"ts":1000,"balance":10,"price":0.5},
+                    {"room_key":"R","type":1,"ts":2000,"balance":11,"price":0.5}],
+         "server_time":2999}
+        """
+        StubURLProtocol.handler = { request in
+            let url = request.url?.absoluteString ?? ""
+            if url.contains("/v1/status") {
+                let body = #"{"active":true,"watch_configured":true,"credentials_set":true,"last_sample_ts":\#(serverLatest),"last_error":"","session_state":"ok","threshold":20,"poll_interval_ms":3600000}"#
+                return (200, ["Content-Type": "application/json"], Data(body.utf8))
+            }
+            if url.contains("/v1/samples") {
+                return (200, ["Content-Type": "application/json"], Data(samplesBody.utf8))
+            }
+            return nil
+        }
+
+        let manager = GuardianManager(
+            secure: secure, defaults: defaults,
+            session: URLSession(configuration: StubURLProtocol.makeConfig()))
+        let database = DatabaseService()
+        let tmp = NSTemporaryDirectory() + "guardian-reset-\(UUID().uuidString).db"
+        defer { try? FileManager.default.removeItem(atPath: tmp) }
+        try await database.open(atPath: tmp)
+
+        // 第一次同步：2 条入库，游标推进到 2000
+        let first = await manager.syncSamples(database: database, roomKey: "R", types: [1])
+        XCTAssertEqual(first, 2)
+        XCTAssertEqual(defaults.double(forKey: "guardian_sync_cursor_R_1"), 2000)
+
+        // 第二次同步：服务端重建（只剩 ts=500 的样本，last_sample_ts=500 < 游标 2000）
+        // → 拉空 → 检测回退 → since=0 重拉；已有行不重复插入（幂等），新行 1 条；
+        // 本地 1000/2000 历史保留（云端只作为增量权威，不做破坏性删除）
+        serverLatest = 500
+        samplesBody = """
+        {"samples":[{"room_key":"R","type":1,"ts":500,"balance":9,"price":0.5}],
+         "server_time":600}
+        """
+        let second = await manager.syncSamples(database: database, roomKey: "R", types: [1])
+        XCTAssertEqual(second, 1, "只应新增服务端重建后的 500 一条")
+        let records = try await database.getBalanceRecords(roomKey: "R", balanceType: 1)
+        XCTAssertEqual(Set(records.map(\.timestamp)), [500, 1000, 2000], "历史行保留且无重复")
+
+        // 游标随服务端数据推进到 500（下一轮从 500 起增量）
+        XCTAssertEqual(defaults.double(forKey: "guardian_sync_cursor_R_1"), 500)
+    }
+
     // MARK: - 本地采样策略
 
     func testShouldRecordLocalSamplePolicy() {

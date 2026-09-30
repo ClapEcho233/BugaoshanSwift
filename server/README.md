@@ -1,7 +1,7 @@
 # Guardian 服务端（电费守护 · 自建）
 
 **非官方服务**：App 不预置任何服务器地址。这是给用户自己部署的增强后端——
-定时电费查询守护（默认 1 小时一轮，可配）+ 低额 APNs 推送 + 不缺天的趋势样本。
+定时电费查询守护（默认每小时整点一轮，可配）+ 低额 APNs 推送 + 不缺天的趋势样本。
 **单用户模式**：一台服务器只服务部署者本人，认证 = 部署时生成的配对令牌（`GUARDIAN_TOKEN`），
 无注册/邀请/多用户体系。使用者接入指南见 `../docs/guardian-user-guide.md`，
 设计方案见 `../docs/server-design.md`（单一事实来源）。
@@ -37,7 +37,8 @@ cd ocr-sidecar && uvicorn app:app   # OCR sidecar（先 pip install -r requireme
 
 ## 部署（VPS，一条命令）
 
-前提：装好 Docker（`apt install -y docker.io docker-compose-plugin git`）+ 一个域名 A 记录指到 VPS（80/443/8443 放行）。
+前提：装好 Docker（`apt install -y docker.io docker-compose-plugin git`）+ 一个域名 A 记录指到 VPS（80/443/8443 放行）
++ **NTP 时钟同步**（`apt install -y chrony`——整点轮询与采样时间戳依赖准确时钟，裸机默认无 NTP 会缓慢漂移）。
 密钥（KEK/配对令牌）零配置：首启自动生成并持久化到数据卷。
 
 > ⚠️ **ICP 备案**：国内服务器 + 未备案域名，腾讯会在检测后拦截该域名的 80/443（App 报

@@ -44,6 +44,7 @@ struct RootView: View {
         } message: {
             Text("连续 3 次验证码识别失败，请手动重新登录。")
         }
+        .modifier(GuardianForegroundSync(environment: environment))
         // 守护推送接线：APNs 令牌上报 / 通知点击切校园 tab
         .onReceive(NotificationCenter.default.publisher(for: .guardianDeviceToken)) { note in
             if let token = note.object as? Data {
@@ -52,6 +53,22 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .guardianNotificationTapped)) { _ in
             environment.pendingTab = "campus"
+        }
+    }
+}
+
+/// 守护云端样本前台同步（独立 modifier：App 回到前台即增量拉取云端样本——
+/// 云端数据为准，无需进电费页；未配置守护时空操作。拆出 RootView body
+/// 以控制主表达式复杂度）
+struct GuardianForegroundSync: ViewModifier {
+    let environment: AppEnvironment
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.onChange(of: scenePhase) {
+            guard scenePhase == .active else { return }
+            let env = environment
+            Task { await env.guardian.syncOnForeground(database: env.database) }
         }
     }
 }

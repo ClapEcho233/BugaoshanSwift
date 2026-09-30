@@ -373,6 +373,31 @@ actor DatabaseService {
         }
     }
 
+    /// 幂等插入：同 (room_key, balance_type, timestamp) 已存在时跳过。
+    /// 云端样本同步专用——游标重置/重装后重复拉取不会堆积重复行
+    /// （趋势图按日 last-wins 对重复不敏感，但采样列表计数会虚高）
+    @discardableResult
+    func insertBalanceRecordIfAbsent(_ record: BalanceRecord) throws -> Bool {
+        guard let dbQueue else { return false }
+        return try dbQueue.write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO balance_records(room_key, balance_type, timestamp, balance, price)
+                SELECT ?, ?, ?, ?, ?
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM balance_records
+                    WHERE room_key = ? AND balance_type = ? AND timestamp = ?
+                )
+                """,
+                arguments: [
+                    record.roomKey, record.balanceType, record.timestamp, record.balance, record.price,
+                    record.roomKey, record.balanceType, record.timestamp,
+                ]
+            )
+            return db.changesCount > 0
+        }
+    }
+
     func getBalanceRecords(
         roomKey: String, balanceType: Int,
         since: Int64? = nil, until: Int64? = nil
