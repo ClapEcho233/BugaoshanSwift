@@ -9,6 +9,11 @@
 需要：一台 VPS（1GB 内存即可，国内云；注意校园网防火墙对机房 IP 不拦 payapp，本仓库已在腾讯云实测）、
 一个域名（¥8/年起，A 记录指到 VPS）。
 
+> ⚠️ **ICP 备案（重要）**：域名指向国内服务器必须完成 ICP 备案，否则腾讯会在检测后
+> 拦截该域名的 80/443 流量（App 表现为「TLS 错误/安全连接失败」，浏览器 80 端口被导向
+> DNSPod webblock 页）。备案审核约 1–2 周；期间可用**非标端口 8443 过渡**（部署配置已内置）：
+> App 服务器地址填 `https://你的域名:8443`。备案通过后 443 自动恢复，地址去掉端口即可。
+
 就一条命令（密钥自动生成，见仓库 `server/README.md`）：
 
 ```bash
@@ -28,9 +33,9 @@ git clone <仓库> && cd BugaoshanSwift/server/deploy
 
 ## 2. App 连接服务器
 
-**我的 → 软件设置 → 服务 → 电费守护**：
+**我的 → 设置 → 服务 → 电费守护**：
 
-- 服务器地址：`https://guardian.yourdomain.com`（缺 `https://` 会自动补）
+- 服务器地址：`https://guardian.yourdomain.com`（缺 `https://` 会自动补；未备案期间用 `https://guardian.yourdomain.com:8443`）
 - 配对令牌：粘贴部署时生成的 `GUARDIAN_TOKEN`
 - 点「连接并验证」——令牌不对会明确报错，成功即进入守护配置
 

@@ -179,6 +179,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）
 - **推送 entitlement 当前已移除**：开发者账号是免费个人团队（DR3D7VMQ32），不支持 Push Notifications capability——带 `aps-environment` 时自动签名生成不了描述文件，真机装不上（模拟器编译不受影响，所以之前没暴露）。服务端 APNs p8 密钥同样要付费会员。App 端 `registerForRemoteNotifications` 失败走 `didFailToRegister` 静默，守护轮询/同步照常，只是收不到推送。**不要再往 `BugaoshanSwift.entitlements` 加 `aps-environment`**；将来加入付费 Apple Developer Program 后在 Signing & Capabilities 里重新添加 Push Notifications 即可
 - 已实测坑：`@UIApplicationDelegateAdaptor` 在 iOS 27 SDK 下必须用 `.self` 构造语法（`@UIApplicationDelegateAdaptor(X.self) var y`），wrappedValue 赋值形式报 extraneous label；`Date.FormatStyle(dateFormat:)` 不存在，自定义格式用 DateFormatter
+- 已实测坑（部署）：①未备案域名指向国内服务器会被腾讯拦 80/443（App 报 TLS 错误，80 端口 302 到 dnspod webblock；刚部署能通、被检测后才拦，VPS 内部自测不受影响——判断必须从外部打），解法 = ICP 备案，过渡用非标端口 8443（拦截只针对 80/443，实测同机 443 挂 8443 通）；②sslip.io 被 DNSPod 拦（同款 webblock）不可用；③≤1GB VPS 编译 Go 会 OOM 卡死，必须预编译镜像；④国内网络：Docker Hub/Go proxy/pip 全被墙，已配镜像加速 + goproxy.cn + 清华源
 
 ## 维护本文件
 

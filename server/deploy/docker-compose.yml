@@ -45,6 +45,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "8443:8443"   # 未备案域名过渡端口（拦截只针对 80/443）；备案后可移除
     environment:
       # 对外域名（caddy 自动 HTTPS）
       GUARDIAN_DOMAIN: ${GUARDIAN_DOMAIN:-app.clapecho233.com}

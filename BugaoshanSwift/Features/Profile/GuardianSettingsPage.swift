@@ -14,7 +14,8 @@ struct GuardianSettingsPage: View {
     @AppStorage("balance_room_reg_name") private var regName = ""
     @AppStorage("balance_room_unit_code") private var unitCode = ""
     @AppStorage("balance_room_unit_name") private var unitName = ""
-    @AppStorage("balance_room_room_no") private var roomNo = ""
+    // 键名与电费页 BalanceQueryPage 逐字一致（注意是 balance_room_no，无 room_ 前缀）
+    @AppStorage("balance_room_no") private var roomNo = ""
     @AppStorage("balance_room_cus_no") private var cusNo = ""
     @AppStorage("balance_room_cus_name") private var cusName = ""
 
@@ -195,6 +196,12 @@ struct GuardianSettingsPage: View {
             } else {
                 Text("尚未获取状态")
                     .foregroundStyle(.secondary)
+            }
+            // 连接层错误（状态拉取失败等）——此前登录态下完全不可见，静默失败难排查
+            if let err = guardian.lastError {
+                Text(verbatim: err)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
             }
         }
     }

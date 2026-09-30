@@ -114,6 +114,13 @@ final class GuardianTests: XCTestCase {
 
         let status = try await client.getStatus()
         XCTAssertTrue(status.active)
+
+        // 精确 URL 断言（回归防护：曾因 appendingPathComponent 把 ? 编码进路径导致 404）
+        let samplesReq = StubURLProtocol.recordedRequests.first { $0.url.absoluteString.contains("/v1/samples") }
+        XCTAssertEqual(samplesReq?.url.absoluteString, "https://guardian.example/v1/samples?type=1&since=1000")
+        XCTAssertEqual(samplesReq?.url.port, nil)
+        let statusReq = StubURLProtocol.recordedRequests.first { $0.url.path == "/v1/status" }
+        XCTAssertEqual(statusReq?.url.absoluteString, "https://guardian.example/v1/status")
         XCTAssertEqual(status.lastSampleTs, 2000)
         XCTAssertEqual(status.sessionState, "ok")
         XCTAssertEqual(status.threshold, 20)
@@ -144,6 +151,43 @@ final class GuardianTests: XCTestCase {
             guard case .server(let msg) = error else { return XCTFail("应为 server 错误") }
             XCTAssertEqual(msg, "参数错误")
         }
+    }
+
+    func testTransportErrorMapsToTransportCase() {
+        // 未匹配任何路由 → 传输层错误 → 统一映射为 transport 错误（带基础前缀）
+        StubURLProtocol.handler = nil
+        let client = GuardianClient(
+            baseURL: URL(string: "https://guardian.example")!,
+            token: "tok", session: URLSession(configuration: StubURLProtocol.makeConfig()))
+        let exp = expectation(description: "transport error")
+        var caught: GuardianClient.GuardianError?
+        let task = Task {
+            do {
+                _ = try await client.getStatus()
+            } catch let error as GuardianClient.GuardianError {
+                caught = error
+            }
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 5)
+        _ = task  // 消除未使用 throwing task 提示
+        guard case .transport(let msg)? = caught else {
+            return XCTFail("应为 transport 错误, got \(String(describing: caught))")
+        }
+        XCTAssertTrue(msg.hasPrefix("连接守护服务器失败"), "应带基础前缀: \(msg)")
+    }
+
+    func testTransportHintPerCode() {
+        // TLS 类：提示代理与备案排查（真实案例：未备案域名被拦 80/443）
+        let tls = GuardianClient.transportHint(URLError(.secureConnectionFailed))
+        XCTAssertTrue(tls.contains("代理") && tls.contains("备案"), tls)
+        XCTAssertTrue(GuardianClient.transportHint(URLError(.serverCertificateUntrusted)).contains("代理"))
+        // DNS / 连接 / 超时
+        XCTAssertTrue(GuardianClient.transportHint(URLError(.cannotFindHost)).contains("域名"))
+        XCTAssertTrue(GuardianClient.transportHint(URLError(.cannotConnectToHost)).contains("建立连接"))
+        XCTAssertTrue(GuardianClient.transportHint(URLError(.timedOut)).contains("超时"))
+        // 未列举的 code 走兜底分支
+        XCTAssertTrue(GuardianClient.transportHint(URLError(.badURL)).hasPrefix("连接守护服务器失败"))
     }
 
     // MARK: - 同步落库与游标

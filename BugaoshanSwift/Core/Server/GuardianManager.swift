@@ -142,11 +142,17 @@ final class GuardianManager: ObservableObject {
         }
     }
 
-    /// 上传守护配置（房间绑定来自电费页 RoomBinding；cusNo/cusName 即学号/姓名）
+    /// 上传守护配置（房间绑定来自电费页 RoomBinding；cusNo/cusName 即学号/姓名）。
+    /// PUT 会触发服务端 ForcePoll 立即查一次——立即刷新通常拿不到刚落库的样本，
+    /// 追加一次延迟刷新让「最近采样」无需重进页面即可出现
     func uploadWatch(_ config: GuardianClient.WatchConfig) async throws {
         guard let client = await client else { throw GuardianClient.GuardianError.notConfigured }
         try await client.putWatch(config)
         await refreshStatus()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            await self?.refreshStatus()
+        }
     }
 
     func uploadCredentials(scuUsername: String, scuPassword: String) async throws {

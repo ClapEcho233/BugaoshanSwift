@@ -37,15 +37,19 @@ cd ocr-sidecar && uvicorn app:app   # OCR sidecar（先 pip install -r requireme
 
 ## 部署（VPS，一条命令）
 
-前提：装好 Docker（`apt install -y docker.io docker-compose-plugin git`）+ 一个域名 A 记录指到 VPS（80/443 放行）。
+前提：装好 Docker（`apt install -y docker.io docker-compose-plugin git`）+ 一个域名 A 记录指到 VPS（80/443/8443 放行）。
 密钥（KEK/配对令牌）零配置：首启自动生成并持久化到数据卷。
+
+> ⚠️ **ICP 备案**：国内服务器 + 未备案域名，腾讯会在检测后拦截该域名的 80/443（App 报
+> TLS 错误、80 端口 302 到 dnspod webblock 页）。备案完成前用 **8443 过渡端口**（compose
+> 已配置）：App 服务器地址填 `https://<域名>:8443`。备案通过后 443 自动恢复。
 
 ```bash
 git clone <本仓库> && cd BugaoshanSwift/server/deploy
 ./setup.sh guardian.yourdomain.com     # 编译 + 起服务 + 打印 App 配对令牌
 ```
 
-App 端：我的 → 软件设置 → 服务 → 电费守护 → 填服务器地址与令牌 → 连接并验证。
+App 端：我的 → 设置 → 服务 → 电费守护 → 填服务器地址与令牌 → 连接并验证。
 
 ### 小内存 VPS（≤1GB）
 
@@ -58,7 +62,7 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o deploy/guardi
 
 ### App 端接入
 
-设置 → 软件设置 → 服务 → 电费守护：填服务器地址 + 配对令牌 → 连接并验证 →
+我的 → 设置 → 服务 → 电费守护：填服务器地址 + 配对令牌 → 连接并验证 →
 上传统一认证凭据 → 应用房间配置（取自电费查询页绑定）→ 开启推送。
 
 ### APNs 推送（可选，但推荐）

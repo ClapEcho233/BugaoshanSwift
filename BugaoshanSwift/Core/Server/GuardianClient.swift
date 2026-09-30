@@ -80,6 +80,8 @@ struct GuardianClient {
         case server(String)
         case unauthorized
         case notConfigured
+        /// 传输层失败（TLS/DNS/超时）：附诊断提示（常见根因是设备代理拦截自建服务器）
+        case transport(String)
 
         var errorDescription: String? {
             switch self {
@@ -87,6 +89,7 @@ struct GuardianClient {
             case .server(let msg): msg
             case .unauthorized: "守护服务登录已失效，请重新登录"
             case .notConfigured: "未配置守护服务器地址"
+            case .transport(let msg): msg
             }
         }
     }
@@ -155,6 +158,25 @@ struct GuardianClient {
 
     // MARK: - 传输
 
+    /// 传输错误 → 带诊断提示的文案。
+    /// TLS 失败最常见根因：设备代理/VPN 拦截与自建服务器的连接，或国内服务器
+    /// 域名未备案被运营商/云厂商拦截 80/443（过渡方案：非标端口 8443）。
+    static func transportHint(_ error: URLError) -> String {
+        let base = "连接守护服务器失败"
+        switch error.code {
+        case .secureConnectionFailed, .serverCertificateUntrusted, .clientCertificateRejected:
+            return base + "（安全连接被拒）。请检查：①设备是否开启代理/VPN（需为该域名配直连）；②域名是否完成 ICP 备案（未备案会被拦截 80/443，可尝试带 8443 端口的地址）；③换蜂窝网络重试"
+        case .cannotFindHost:
+            return base + "（无法解析域名）。请检查服务器地址拼写与网络"
+        case .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet:
+            return base + "（无法建立连接）。请检查网络与服务器端口是否可达"
+        case .timedOut:
+            return base + "（超时）。请检查网络或稍后重试"
+        default:
+            return base + "：" + error.localizedDescription
+        }
+    }
+
     private func requireToken() throws -> String {
         guard let token else { throw GuardianError.unauthorized }
         return token
@@ -170,15 +192,11 @@ struct GuardianClient {
     private func request<Response: Decodable>(
         path: String, method: String, body: [String: Any]?
     ) async throws -> Response {
-        guard var components = URLComponents(url: baseURL.appendingPathComponent(path),
-                                             resolvingAgainstBaseURL: false) else {
+        // RFC 3986 相对解析（path 可含 query，如 "/v1/samples?type=1&since=0"）。
+        // 不能用 appendingPathComponent：它会把 "?" 百分号编码进路径
+        guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else {
             throw GuardianError.notConfigured
         }
-        // query 已在 path 里拼接，保留原样
-        if let q = URL(string: path)?.query {
-            components.query = q
-        }
-        guard let url = components.url else { throw GuardianError.notConfigured }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 15
@@ -189,7 +207,13 @@ struct GuardianClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
-        let (data, resp) = try await session.data(for: request)
+        let data: Data
+        let resp: URLResponse
+        do {
+            (data, resp) = try await session.data(for: request)
+        } catch let error as URLError {
+            throw GuardianError.transport(Self.transportHint(error))
+        }
         guard let http = resp as? HTTPURLResponse else { throw GuardianError.invalidResponse }
         if http.statusCode == 401 { throw GuardianError.unauthorized }
         guard (200..<300).contains(http.statusCode) else {
