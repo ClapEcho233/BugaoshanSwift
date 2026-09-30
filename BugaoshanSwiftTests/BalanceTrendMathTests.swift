@@ -36,6 +36,59 @@ final class BalanceTrendMathTests: XCTestCase {
         XCTAssertEqual(inRange.last?.timestamp, record(2026, 9, 28, 23, balance: 0).timestamp)
     }
 
+    func testPlotPointsSlopeDropFromPlateauStart() {
+        // 截图场景：9-28 起每小时 221.40，9-30 07:00 扣到 220.80，之后保持
+        var history: [BalanceRecord] = []
+        for day in 28...30 {
+            for hour in 0..<24 {
+                let isAfterDrop = day == 30 && hour >= 7
+                history.append(record(2026, 9, day, hour, balance: isAfterDrop ? 220.80 : 221.40))
+            }
+        }
+        let points = BalanceTrendMath.plotPoints(history)
+        // 平台起点直连扣费点（斜线而非断崖），末段平台保留首尾
+        XCTAssertEqual(points.map(\.timestamp), [
+            record(2026, 9, 28, 0, balance: 0).timestamp,
+            record(2026, 9, 30, 7, balance: 0).timestamp,
+            record(2026, 9, 30, 23, balance: 0).timestamp,
+        ])
+        XCTAssertEqual(points.map(\.balance), [221.40, 220.80, 220.80])
+        // 压缩不影响期间用量
+        XCTAssertEqual(
+            try XCTUnwrap(BalanceTrendMath.consumption(of: points)),
+            try XCTUnwrap(BalanceTrendMath.consumption(of: history)),
+            accuracy: 1e-9
+        )
+    }
+
+    func testPlotPointsKeepRechargeMoment() {
+        let history = [
+            record(2026, 9, 1, 8, balance: 50),
+            record(2026, 9, 1, 9, balance: 50),
+            record(2026, 9, 1, 10, balance: 50),   // 充值前的平台终点：保留，跳变落在真实时刻
+            record(2026, 9, 1, 11, balance: 150),
+            record(2026, 9, 1, 12, balance: 150),
+            record(2026, 9, 1, 13, balance: 149.4),
+        ]
+        XCTAssertEqual(BalanceTrendMath.plotPoints(history).map(\.balance), [50, 50, 150, 149.4])
+        XCTAssertEqual(BalanceTrendMath.plotPoints(history)[1].timestamp, history[2].timestamp)
+    }
+
+    func testPlotPointsKeepEveryChangingSample() {
+        // 每小时都在扣费（开空调）：原样返回，日内细节不丢
+        let falling = (0..<24).map { record(2026, 9, 20, $0, balance: 100 - Double($0) * 0.6) }
+        XCTAssertEqual(BalanceTrendMath.plotPoints(falling), falling)
+        // 浮点误差内视为同值；不足 3 条原样返回
+        let noisy = [
+            record(2026, 9, 20, 1, balance: 10),
+            record(2026, 9, 20, 2, balance: 10.000_000_1),
+            record(2026, 9, 20, 3, balance: 9.4),
+        ]
+        XCTAssertEqual(BalanceTrendMath.plotPoints(noisy).map(\.balance), [10, 9.4])
+        XCTAssertEqual(BalanceTrendMath.plotPoints(Array(falling.prefix(2))).count, 2)
+        XCTAssertTrue(BalanceTrendMath.plotPoints([]).isEmpty)
+    }
+
     func testConsumptionSumsDropsAcrossRecharge() {
         let records = [
             record(2026, 9, 1, 8, balance: 50),

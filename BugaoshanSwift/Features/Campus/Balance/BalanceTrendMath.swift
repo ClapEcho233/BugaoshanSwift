@@ -7,8 +7,9 @@ enum BalanceTrendRange: Hashable, CaseIterable {
 }
 
 /// 电费余额趋势纯函数工具。
-/// 图表直接画所选范围内的全部采样（不再按日聚合取最后一条）：接入电费守护后
-/// 云端按轮询周期（默认 1 小时）定时采样，日内用电变化与充值时刻都能在曲线上体现。
+/// 图表画所选范围内的采样（不再按日聚合取最后一条）：接入电费守护后
+/// 云端按轮询周期（默认 1 小时）定时采样，日内用电变化与充值时刻都能在曲线上体现；
+/// 余额未变的重复采样由 plotPoints 压掉，避免分批扣费画成断崖。
 /// 采样量级：每小时一条时 90 天约 2k 点、一年约 9k 点，由矢量化 LinePlot/AreaPlot 承载。
 enum BalanceTrendMath {
 
@@ -18,6 +19,32 @@ enum BalanceTrendMath {
         let start = Int64(interval.start.timeIntervalSince1970 * 1000)
         let end = Int64(interval.end.timeIntervalSince1970 * 1000)
         return records.filter { $0.timestamp >= start && $0.timestamp < end }
+    }
+
+    /// 折线顶点：只保留余额发生变化的采样，去掉平台中段的重复值。
+    /// 学校按整度电分批扣费（用电少时几天才扣一次），每小时采样直接连线会画成
+    /// 「长平台 + 一小时内垂直下跌」的断崖；实际用电是平台期间陆续发生的，
+    /// 所以下跌从平台起点斜连到扣费后的值，斜率即平台期间的平均用电速度。
+    /// 充值是瞬时发生的，保留充值前的平台终点，跳变仍落在真实时刻。
+    /// 首尾采样始终保留（末段平台画成水平线延伸到最新采样）；
+    /// 每次采样都有变化时原样返回，日内用电细节不丢。
+    /// 两次采样的余额差不足 1 分视为未变（余额精确到分，容忍浮点误差）。
+    static func plotPoints(_ records: [BalanceRecord]) -> [BalanceRecord] {
+        guard records.count > 2 else { return records }
+        func same(_ a: BalanceRecord, _ b: BalanceRecord) -> Bool {
+            abs(a.balance - b.balance) < 0.005
+        }
+        var points = [records[0]]
+        for i in 1..<(records.count - 1) {
+            let record = records[i]
+            // 平台起点（与前一条不同），或充值前的平台终点（下一条上升）
+            if !same(record, records[i - 1])
+                || (records[i + 1].balance > record.balance && !same(record, records[i + 1])) {
+                points.append(record)
+            }
+        }
+        points.append(records[records.count - 1])
+        return points
     }
 
     /// 期间用电金额：相邻采样的余额降幅累加，余额上升（充值）的区间不计。
