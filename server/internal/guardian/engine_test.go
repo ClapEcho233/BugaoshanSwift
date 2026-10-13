@@ -141,14 +141,8 @@ func TestPollWritesSamplesPerRequestedType(t *testing.T) {
 	if len(pusher.titles()) != 0 {
 		t.Errorf("不应推送: %v", pusher.titles())
 	}
-	// 成功后对齐下一个整点：0 < d ≤ 1h，且 now+d 落在整点附近（秒级误差）
-	d := p.nextDelay()
-	if d <= 0 || d > time.Hour {
-		t.Errorf("成功后应等到下一个整点, got %v", d)
-	}
-	if offset := time.Now().Add(d).Unix() % 3600; offset > 5 {
-		t.Errorf("成功后目标时刻应落在整点附近, offset=%ds", offset)
-	}
+	// 成功后对齐轮询网格（测试引擎 interval=1m → 分钟网格点）
+	assertGridAligned(t, p.nextDelay(), time.Minute)
 }
 
 func TestAlertHysteresis(t *testing.T) {
@@ -334,4 +328,93 @@ type panicClient struct{}
 
 func (panicClient) Query(context.Context, string, string, int) (payapp.RoomInfo, error) {
 	panic("boom")
+}
+
+// MARK: - 轮询间隔调度（回归：自定义间隔曾整点对齐架空、仅退避生效）
+
+// assertGridAligned 断言 now+d 落在 interval 网格点上（容忍执行耗时误差）
+func assertGridAligned(t *testing.T, d time.Duration, interval time.Duration) {
+	t.Helper()
+	if d <= 0 || d > interval {
+		t.Errorf("成功后延迟应在 (0, interval] 内, d=%v interval=%v", d, interval)
+	}
+	off := time.Now().Add(d).Unix() % int64(interval.Seconds())
+	if off > 2 && off < int64(interval.Seconds())-2 {
+		t.Errorf("目标时刻应落在 %v 网格点附近, 偏移 %ds", interval, off)
+	}
+}
+
+// 默认 1h：成功后对齐整点（XX:00）。newTestEngine 固定 1m，故自建 1h 引擎
+func TestScheduleDefaultAlignsToHour(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "1h.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { st.Close() })
+	st.PutCredentials(sealTestCreds(t, store.SingleUserID))
+	st.PutWatch(&store.Watch{UserID: store.SingleUserID, CusNo: "c", RoomKey: "k", Types: "[1,2]"})
+	st.PutDevice("dev")
+	e := NewEngine(st, &fakePusher{},
+		(&fakeFactory{client: &fakeClient{balances: map[int]float64{1: 100, 2: 100}}}).make(),
+		testKEK, quietLogger{}, time.Hour, 5)
+	p := newPoller(e, store.SingleUserID)
+	p.ctx = context.Background()
+	p.pollOnceSafely(context.Background())
+	assertGridAligned(t, p.nextDelay(), time.Hour)
+}
+
+// 自定义 10m：成功后对齐 10 分钟网格（XX:00/10/20/…），间隔真正生效
+func TestScheduleCustom10mAlignsToIntervalGrid(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "10m.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { st.Close() })
+	st.PutCredentials(sealTestCreds(t, store.SingleUserID))
+	st.PutWatch(&store.Watch{UserID: store.SingleUserID, CusNo: "c", RoomKey: "k", Types: "[1,2]"})
+	st.PutDevice("dev")
+	e := NewEngine(st, &fakePusher{},
+		(&fakeFactory{client: &fakeClient{balances: map[int]float64{1: 100, 2: 100}}}).make(),
+		testKEK, quietLogger{}, 10*time.Minute, 5)
+	p := newPoller(e, store.SingleUserID)
+	p.ctx = context.Background()
+
+	p.pollOnceSafely(context.Background())
+	// 样本确实写入了（10m 配置下轮询照常工作）
+	if sms, _ := st.GetSamples(1, 0, 10); len(sms) != 1 {
+		t.Fatalf("10m 配置应正常采样, got %d", len(sms))
+	}
+	assertGridAligned(t, p.nextDelay(), 10*time.Minute)
+}
+
+// 失败退避 → 恢复成功 → 回归网格：连续失败走 interval*2^n，一次成功后回到对齐调度
+func TestScheduleBackoffThenRecoversToGrid(t *testing.T) {
+	fc := &fakeClient{balances: map[int]float64{1: 100, 2: 100}, err: errors.New("网络超时")}
+	f := &fakeFactory{client: fc}
+	_, p, _ := newTestEngine(t, f.make(), &fakePusher{})
+	ctx := context.Background()
+
+	p.pollOnceSafely(ctx) // 失败 1 次 → interval(1m)*2
+	p.mu.Lock()
+	fails := p.consecFails
+	p.mu.Unlock()
+	if fails != 1 {
+		t.Fatalf("应记 1 次失败, got %d", fails)
+	}
+	if d := p.nextDelay(); d != 2*time.Minute {
+		t.Errorf("1 次失败退避 = %v, want 2m", d)
+	}
+
+	fc.mu.Lock()
+	fc.err = nil
+	fc.mu.Unlock()
+	p.pollOnceSafely(ctx) // 成功 → consecFails 清零
+	p.mu.Lock()
+	fails = p.consecFails
+	p.mu.Unlock()
+	if fails != 0 {
+		t.Fatalf("成功后应清零, got %d", fails)
+	}
+	// 测试引擎 interval=1m：恢复后回到分钟网格（生产 1h 即整点）
+	assertGridAligned(t, p.nextDelay(), time.Minute)
 }

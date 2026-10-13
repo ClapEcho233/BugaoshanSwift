@@ -218,7 +218,7 @@ func (p *poller) run(parent context.Context) {
 	p.ctx, p.stop = context.WithCancel(parent)
 	defer p.cancel()
 
-	// 启动即先查一次（配置齐备时），随后对齐到整点节奏
+	// 启动即先查一次（配置齐备时），随后对齐到轮询网格（默认 1h=整点）
 	delay := time.Duration(0)
 	for {
 		select {
@@ -246,10 +246,15 @@ func (p *poller) pollOnceSafely(ctx context.Context) {
 	p.pollOnce(ctx)
 }
 
-// timeToNextHour 距下一个整点的时长（UTC 整点 = 北京整点，偏移为整小时对齐）。
-// 用户要求：1h 轮询按整点记录，样本时间戳落在 XX:00 而非任意漂移时刻
-func timeToNextHour(now time.Time) time.Duration {
-	next := now.Truncate(time.Hour).Add(time.Hour)
+// timeToNextInterval 距下一个轮询网格点的时长（Unix 纪元锚定，纪元与整点对齐）：
+// interval=1h → 下一个整点（UTC 整点 = 北京整点），样本时间戳落在 XX:00；
+// interval=10m → 每小时的 6 等分点（XX:00/10/20/30/40/50）；任意间隔均为
+// 无漂移的固定网格。自定义 GUARDIAN_POLL_INTERVAL 与默认 1h 同一套对齐规则。
+func timeToNextInterval(now time.Time, interval time.Duration) time.Duration {
+	if interval <= 0 {
+		interval = time.Hour
+	}
+	next := now.Truncate(interval).Add(interval)
 	return next.Sub(now)
 }
 
@@ -258,9 +263,9 @@ func (p *poller) nextDelay() time.Duration {
 	fails := p.consecFails
 	p.mu.Unlock()
 	if fails == 0 {
-		// 成功：等到下一个整点（UTC 整点 = 北京整点），样本时间戳落在 XX:00；
-		// 时钟异常（NTP 回拨）产生非正时长时回退到 interval
-		d := timeToNextHour(time.Now())
+		// 成功：等到下一个轮询网格点（见 timeToNextInterval），
+		// 自定义 interval 同样生效；时钟异常（NTP 回拨）产生非正时长时回退到 interval
+		d := timeToNextInterval(time.Now(), p.e.interval)
 		if d <= 0 {
 			d = p.e.interval
 		}

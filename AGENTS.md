@@ -172,7 +172,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 
 ## 服务端（server/，Go）
 
-- 电费守护全栈已完成（M0–M3）：定时查询（默认 1 小时**整点对齐**，成功后等到下一个 XX:00；`GUARDIAN_POLL_INTERVAL` 可配）+ 低额 APNs 推送。**定位：非官方服务，用户自建**（App 不预置任何服务器地址）；**单用户模式**：一台服务器只服务一个客户端，认证 = 配对令牌（环境变量或首启自动生成持久化到数据卷 `guardian.env`，`admin token` 随时查看），无注册/邀请/多用户；新用户部署入口是 `deploy/setup.sh <域名>` 一条命令（密钥零配置自举，见 config.BootstrapState）。选课功能范围外。设计见 `docs/server-design.md`，部署手册见 `server/README.md`，使用指南见 `docs/guardian-user-guide.md`
+- 电费守护全栈已完成（M0–M3）：定时查询（**按间隔网格对齐**：默认 1h=整点 XX:00，自定义 `GUARDIAN_POLL_INTERVAL` 同套规则如 10m=每小时 6 等分点；曾出过「整点对齐架空自定义间隔」的回归，测试已覆盖）+ 低额 APNs 推送。**定位：非官方服务，用户自建**（App 不预置任何服务器地址）；**单用户模式**：一台服务器只服务一个客户端，认证 = 配对令牌（环境变量或首启自动生成持久化到数据卷 `guardian.env`，`admin token` 随时查看），无注册/邀请/多用户；新用户部署入口是 `deploy/setup.sh <域名>` 一条命令（密钥零配置自举，见 config.BootstrapState）。选课功能范围外。设计见 `docs/server-design.md`，部署手册见 `server/README.md`，使用指南见 `docs/guardian-user-guide.md`
 - `server/` 是独立 Go module，与本仓库 AGPL 同协议；构建/测试用本机 `go`（`cd server && go test ./...`），与 Xcode 无关
 - 认证链（SM2/SM3/CookieClient/scu/wfw/payapp）是 Swift 版 `Core/` 的逐行移植：改动任一侧时同步另一侧，测试向量保持一致（`gmsm` 测试自 `SM2Tests.swift` 移植，含真实服务端公钥烟测）；国密不引第三方库（密文格式必须与 App 字节级一致：`04‖C1‖C2‖C3` base64）
 - OCR 走 sidecar（`server/ocr-sidecar`，Python ddddocr，py3.10–3.12）：只在重登要验证码时触发；本机开发 `uv venv --python 3.12`（onnxruntime 无 3.14 轮子）
