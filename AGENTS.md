@@ -149,6 +149,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - `confirmationDialog` 在 iOS 26+ 是从来源视图弹出的气泡：挂在触发它的按钮上，挂页面根部会指向顶部卡片
 - 与系统灰底控件（如 compact DatePicker）并排的 `.bordered` 按钮不要 `.tint(.primary)`：tint 会把底色染成 primary 低透明度填充、深一档；要黑字就用 `.foregroundStyle(.primary)`
 - `ShapeStyle` 没有 `.accent` 成员，用 `Color.accentColor`；tab bar 收起用 `.tabBarMinimizeBehavior`
+- 判断 App 是否钉选语言要读 App 偏好域（`persistentDomain(forName: bundleId)?["AppleLanguages"]`，见 `AppLanguageOverride`）：`UserDefaults.standard.stringArray(forKey: "AppleLanguages")` 是合并查找，未覆盖时会落到全局域的系统语言列表（如 `zh-Hans-US`），把「跟随系统」误判成钉选；系统每-App 语言设置写的是带地区标识，回显前要归一到 Picker tag。语言页曾因此 + onChange 把 onAppear 的初始化赋值当成用户选择，一进页面就写覆盖并弹「需要重启」——会写存储的 Picker 用自定义 Binding 在 set 里处理，不用 onChange
 - WKWebView 不是 KVC 合规的：绝不能 `setValue(_:forKey:)` 自造属性（通知页曾因此必崩）；`estimatedProgress` 用 `NSKeyValueObservation` 回调直接更新 `@State`
 
 ## 权威参考文档

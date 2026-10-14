@@ -317,31 +317,74 @@ struct SetFontPage: View {
     }
 }
 
-/// 语言切换（与系统「设置 → App → 语言」写同一存储 AppleLanguages，双向一致；
-/// 覆盖 UI 文案经 Localizable.xcstrings 本地化，键为中文原文）
-struct SetLanguagePage: View {
-    /// 当前生效的语言覆盖（"" = 跟随系统）。进入页面时从 AppleLanguages 实时读取，
-    /// 保证系统侧改过语言后 App 内回显真实状态（旧实现存独立键 app_language，
-    /// 会与系统每-App 语言设置脱钩）
-    @State private var language: String = ""
-    @AppStorage("app_language") private var legacyLanguage = ""
-    @State private var pendingRestart = false
+/// App 级语言覆盖：读写 App 自身偏好域的 AppleLanguages（与系统「设置 → App → 语言」
+/// 同一存储，双向一致）
+enum AppLanguageOverride {
+    /// 语言页 Picker 的 tag（与 Localizable.xcstrings 的语言一致）；"" 表示跟随系统
+    static let supported = ["zh-Hans", "en"]
+    private static let key = "AppleLanguages"
+    /// 旧实现的独立键（与系统每-App 语言设置脱钩，已废弃，只做一次性迁移）
+    private static let legacyKey = "app_language"
 
-    static func currentOverride() -> String {
-        UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first ?? ""
+    /// App 偏好域里的覆盖值（nil = 跟随系统）。不能用 `stringArray(forKey:)`：未覆盖时
+    /// 合并查找会落到全局域的系统语言列表（如 zh-Hans-US），把「跟随系统」误判成钉选
+    static func stored(in defaults: UserDefaults = .standard,
+                       domain: String = Bundle.main.bundleIdentifier ?? "") -> String? {
+        (defaults.persistentDomain(forName: domain)?[key] as? [String])?.first
     }
+
+    /// 页面回显用的选中值："" = 跟随系统，其余归一到 `supported` 里的 tag
+    static func current(in defaults: UserDefaults = .standard,
+                        domain: String = Bundle.main.bundleIdentifier ?? "") -> String {
+        stored(in: defaults, domain: domain).map(pickerTag(for:)) ?? ""
+    }
+
+    /// 带地区的标识（系统每-App 设置写的 zh-Hans-US / en-GB、旧版的 zh）按系统规则匹配到
+    /// `supported`；匹配结果语言不同（不支持的语言会回落到某个可用本地化）时原样返回
+    static func pickerTag(for identifier: String) -> String {
+        guard let match = Bundle.preferredLocalizations(from: supported, forPreferences: [identifier]).first,
+              Locale.Language(identifier: match).languageCode == Locale.Language(identifier: identifier).languageCode
+        else { return identifier }
+        return match
+    }
+
+    /// 用户选择：写入覆盖，"" 则移除（回落跟随系统）
+    static func set(_ tag: String, in defaults: UserDefaults = .standard) {
+        if tag.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set([tag], forKey: key)
+        }
+    }
+
+    /// 旧键一次性迁移：App 域未设置覆盖时采用旧偏好，之后删除旧键——否则用户改回
+    /// 「跟随系统」后下次进入又会被旧键重新钉选
+    static func migrateLegacyIfNeeded(in defaults: UserDefaults = .standard,
+                                      domain: String = Bundle.main.bundleIdentifier ?? "") {
+        guard let legacy = defaults.string(forKey: legacyKey) else { return }
+        if !legacy.isEmpty && stored(in: defaults, domain: domain) == nil {
+            set(pickerTag(for: legacy), in: defaults)
+        }
+        defaults.removeObject(forKey: legacyKey)
+    }
+}
+
+/// 语言切换（覆盖 UI 文案经 Localizable.xcstrings 本地化，键为中文原文）
+struct SetLanguagePage: View {
+    /// Picker 选中值（"" = 跟随系统）。进入页面时从 App 偏好域实时读取，保证系统侧改过
+    /// 语言后 App 内回显真实状态；只在用户点选时（`selection` 的 set）写存储并提示重启——
+    /// 用 onChange 监听会把 onAppear 的初始化赋值也当成用户选择，一进页面就写覆盖并弹窗
+    @State private var language = ""
+    @State private var pendingRestart = false
 
     var body: some View {
         List {
-            Picker("语言", selection: $language) {
+            Picker("语言", selection: selection) {
                 Text("跟随系统").tag("")
                 Text("中文").tag("zh-Hans")
                 Text("English").tag("en")
             }
             .pickerStyle(.inline)
-            .onChange(of: language) { _, newValue in
-                apply(newValue)
-            }
             Section {
                 Text("切换语言后需要重新启动 App 才能完全生效。")
                     .font(.footnote)
@@ -351,12 +394,8 @@ struct SetLanguagePage: View {
         .navigationTitle("语言")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            // 旧版迁移：仅在未设置 AppleLanguages 时采用旧键的一次性偏好
-            if Self.currentOverride().isEmpty && !legacyLanguage.isEmpty {
-                language = legacyLanguage == "zh" ? "zh-Hans" : legacyLanguage
-            } else {
-                language = Self.currentOverride()
-            }
+            AppLanguageOverride.migrateLegacyIfNeeded()
+            language = AppLanguageOverride.current()
         }
         .alert("需要重启", isPresented: $pendingRestart) {
             Button("好", role: .cancel) {}
@@ -365,13 +404,15 @@ struct SetLanguagePage: View {
         }
     }
 
-    private func apply(_ value: String) {
-        if value.isEmpty {
-            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
-        } else {
-            UserDefaults.standard.set([value], forKey: "AppleLanguages")
+    private var selection: Binding<String> {
+        Binding {
+            language
+        } set: { newValue in
+            guard newValue != language else { return }
+            language = newValue
+            AppLanguageOverride.set(newValue)
+            pendingRestart = true
         }
-        pendingRestart = true
     }
 }
 
