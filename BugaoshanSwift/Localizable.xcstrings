@@ -208,6 +208,16 @@
         }
       }
     },
+    "%@ 开学" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts %@"
+          }
+        }
+      }
+    },
     "%@学分" : {
       "localizations" : {
         "en" : {
@@ -224,6 +234,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Campus"
+          }
+        }
+      }
+    },
+    "%@等" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ et al."
           }
         }
       }
@@ -756,6 +776,16 @@
         }
       }
     },
+    "下一节" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up Next"
+          }
+        }
+      }
+    },
     "下一页" : {
       "localizations" : {
         "en" : {
@@ -997,6 +1027,16 @@
         }
       }
     },
+    "之后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
+    },
     "二" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1041,6 +1081,16 @@
         }
       }
     },
+    "今天之后没有课了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No more classes today"
+          }
+        }
+      }
+    },
     "今天没有课" : {
       "localizations" : {
         "en" : {
@@ -1051,12 +1101,12 @@
         }
       }
     },
-    "今日课程" : {
+    "今天的课已上完" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Today's Classes"
+            "value" : "Done for today"
           }
         }
       }
@@ -1218,6 +1268,16 @@
         }
       }
     },
+    "余额不足" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low balance"
+          }
+        }
+      }
+    },
     "余额低于阈值或守护连续异常时推送到本设备。" : {
       "localizations" : {
         "en" : {
@@ -1312,6 +1372,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部"
+          }
+        }
+      }
+    },
+    "全部 %lld 场" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld"
           }
         }
       }
@@ -2499,26 +2569,6 @@
         }
       }
     },
-    "天后" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "days"
-          }
-        }
-      }
-    },
-    "天后开学" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "days to term"
-          }
-        }
-      }
-    },
     "好" : {
       "localizations" : {
         "en" : {
@@ -3103,16 +3153,6 @@
         }
       }
     },
-    "已下课" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ended"
-          }
-        }
-      }
-    },
     "已保存" : {
       "localizations" : {
         "en" : {
@@ -3285,6 +3325,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Added %lld events to Calendar"
+          }
+        }
+      }
+    },
+    "已用完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used up"
           }
         }
       }
@@ -4731,6 +4781,26 @@
         }
       }
     },
+    "明天也没有课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No classes tomorrow either"
+          }
+        }
+      }
+    },
+    "明天第一节" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First class tomorrow"
+          }
+        }
+      }
+    },
     "星期" : {
       "localizations" : {
         "en" : {
@@ -5443,16 +5513,6 @@
         }
       }
     },
-    "查看全部 %lld 场考试" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View All %lld Exams"
-          }
-        }
-      }
-    },
     "查看请假、报备等申请记录" : {
       "localizations" : {
         "en" : {
@@ -5615,6 +5675,16 @@
         }
       }
     },
+    "校园卡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus Card"
+          }
+        }
+      }
+    },
     "校园卡余额" : {
       "localizations" : {
         "en" : {
@@ -5699,6 +5769,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mode"
+          }
+        }
+      }
+    },
+    "正在上课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Class"
           }
         }
       }
@@ -6107,6 +6187,16 @@
         }
       }
     },
+    "照明电费" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lighting"
+          }
+        }
+      }
+    },
     "版本 %@" : {
       "localizations" : {
         "en" : {
@@ -6272,6 +6362,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "电费查询"
+          }
+        }
+      }
+    },
+    "电费读数更新于 %lld 天前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electricity updated %lld days ago"
+          }
+        }
+      }
+    },
+    "电费读数更新于 %lld 小时前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electricity updated %lld hr ago"
           }
         }
       }
@@ -6518,7 +6628,53 @@
         }
       }
     },
+    "空档 %lld 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min free"
+          }
+        }
+      }
+    },
+    "空档 %lld 小时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hr free"
+          }
+        }
+      }
+    },
+    "空档 %lld 小时 %lld 分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld hr %2$lld min free"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空档 %1$lld 小时 %2$lld 分"
+          }
+        }
+      }
+    },
     "空调" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Air Conditioning"
+          }
+        }
+      }
+    },
+    "空调电费" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7140,6 +7296,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网格"
+          }
+        }
+      }
+    },
+    "网费" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network"
           }
         }
       }
@@ -8204,6 +8370,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuous trend data without opening the app every day"
+          }
+        }
+      }
+    },
+    "距离开学还有 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days until term starts"
           }
         }
       }

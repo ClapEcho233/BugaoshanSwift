@@ -26,6 +26,26 @@ struct HomeCourseEntry: Identifiable, Equatable {
     }
 }
 
+extension Course {
+    /// 主页展示用课名：去掉导入时拼上的「 (课序号)」（JwxtParser 拼接格式「课程名 (01)」），
+    /// 只认空格 + 两位以上数字，手动录入的「大学英语(2)」不受影响
+    var homeDisplayName: String {
+        name.replacing(#/ \(\d{2,}\)$/#, with: "")
+    }
+
+    /// 主页展示用教师：去掉教务标主讲教师的「*」；多位教师（通识课常见五六位）只显示第一位加「等」
+    var homeDisplayTeacher: String {
+        let names = teacher.replacingOccurrences(of: "*", with: "")
+            .split(whereSeparator: { ",，、".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard let first = names.first else { return "" }
+        guard names.count > 1 else { return first }
+        let etAl = String(localized: "\(first)等")
+        return etAl
+    }
+}
+
 /// 某天在学期中的位置
 enum HomeTermStatus: Equatable {
     case beforeTerm(daysUntilStart: Int)
@@ -83,6 +103,68 @@ enum HomeSchedule {
     }
 }
 
+/// 主页课程卡片编排：上半是此刻最该关注的一节（或今天已无课的状态），下半「之后」列今天其余的课。
+/// 已下课的课不再展示（主次分明：过去的课对此刻没有信息量）；
+/// 「之后」只列今天的课，不混入明天的课（行内不标日期，混在一起会被当成今天的）
+struct HomeAgenda: Equatable {
+
+    enum Focus: Equatable {
+        /// 正在上的课
+        case ongoing(HomeCourseEntry)
+        /// 今天的下一节
+        case next(HomeCourseEntry)
+        /// 今天没有剩余的课；todayHadClasses 区分「已上完」与「今天没有课」
+        case free(todayHadClasses: Bool)
+
+        var entry: HomeCourseEntry? {
+            switch self {
+            case .ongoing(let entry), .next(let entry): entry
+            case .free: nil
+            }
+        }
+    }
+
+    /// 空档提示阈值（分钟）：常规课间不提示，午休/晚饭这类大段空闲才提示
+    static let gapThreshold = 30
+
+    let focus: Focus
+    /// 今天在首行那节之后的课（按上课时刻）；为空时卡片仍留「之后」并写明没有课了
+    let later: [HomeCourseEntry]
+    /// 今天没有剩余的课时明天的第一节：单独标「明天第一节」，不进「之后」（之后只有今天的课）
+    let tomorrowFirst: HomeCourseEntry?
+
+    /// today/tomorrow 为 HomeSchedule.entries 的结果（已按上课时刻排序）
+    init(today: [HomeCourseEntry], tomorrow: [HomeCourseEntry], now: Date) {
+        let remaining = today.filter { $0.phase(at: now) != .finished }
+        if let first = remaining.first {
+            focus = first.phase(at: now) == .ongoing ? .ongoing(first) : .next(first)
+            later = Array(remaining.dropFirst())
+            tomorrowFirst = nil
+        } else {
+            focus = .free(todayHadClasses: !today.isEmpty)
+            later = []
+            tomorrowFirst = tomorrow.first
+        }
+    }
+
+    /// entries 各节之前的空闲分钟数：距 previousEnd 及前面各节中最晚的下课时刻；
+    /// 不足阈值、时间重叠或首节没有参照时为 nil
+    static func gaps(in entries: [HomeCourseEntry], after previousEnd: Date?) -> [Int?] {
+        var latestEnd = previousEnd
+        var result: [Int?] = []
+        for entry in entries {
+            if let latestEnd {
+                let minutes = Int(entry.interval.start.timeIntervalSince(latestEnd) / 60)
+                result.append(minutes >= gapThreshold ? minutes : nil)
+            } else {
+                result.append(nil)
+            }
+            latestEnd = max(latestEnd ?? entry.interval.end, entry.interval.end)
+        }
+        return result
+    }
+}
+
 // MARK: - 校历
 
 /// 主页校历提示：进行中或即将到来的校历事件
@@ -133,6 +215,72 @@ enum HomeExams {
             .compactMap { exam in exam.interval.map { HomeExamEntry(exam: exam, interval: $0) } }
             .filter { $0.interval.end > now }
             .sorted { $0.interval.start < $1.interval.start }
+    }
+}
+
+// MARK: - 余额
+
+/// 主页余额行：校园卡/网费取自「我的」页标签（wfw，仅驻内存），电费取本地最新采样
+struct HomeBalanceItem: Identifiable, Equatable {
+
+    enum Kind: String, CaseIterable {
+        case campusCard, network, electric, ac
+    }
+
+    enum Level: Equatable {
+        case normal
+        /// 低于提醒线
+        case low
+        /// 已为 0（或欠费）
+        case depleted
+    }
+
+    let kind: Kind
+    let amount: Double
+    /// 采样时刻（电费；校园卡/网费随登录实时拉取，为 nil）
+    var updatedAt: Date?
+
+    var id: Kind { kind }
+
+    /// 提醒线：校园卡/电费 10 元（同电费页数字标红线）；网费只提示用完
+    var lowThreshold: Double {
+        switch kind {
+        case .campusCard, .electric, .ac: 10
+        case .network: 0
+        }
+    }
+
+    var level: Level {
+        if amount <= 0 { return .depleted }
+        return amount < lowThreshold ? .low : .normal
+    }
+
+    /// wfw 标签值（如 "52.30"、"12.5元"）取第一个数字；"-" 等无数值为 nil
+    static func amount(fromLabel value: String) -> Double? {
+        guard let match = value.firstMatch(of: #/-?\d+(?:\.\d+)?/#) else { return nil }
+        return Double(match.output)
+    }
+
+    /// 按固定顺序（校园卡 → 网费 → 照明 → 空调）组装；缺数据的项不出现
+    static func items(
+        labels: [WfwApiService.ProfileLabel]?, electricity: [Int: BalanceRecord]
+    ) -> [HomeBalanceItem] {
+        func label(_ name: String) -> Double? {
+            labels?.first { $0.name == name }.flatMap { amount(fromLabel: $0.value) }
+        }
+        func sample(_ type: Int) -> BalanceRecord? { electricity[type] }
+        return Kind.allCases.compactMap { kind in
+            switch kind {
+            case .campusCard:
+                label("校园卡余额").map { HomeBalanceItem(kind: kind, amount: $0) }
+            case .network:
+                label("网费余额").map { HomeBalanceItem(kind: kind, amount: $0) }
+            case .electric:
+                sample(BalanceType.electric).map { HomeBalanceItem(kind: kind, amount: $0.balance, updatedAt: $0.date) }
+            case .ac:
+                sample(BalanceType.ac).map { HomeBalanceItem(kind: kind, amount: $0.balance, updatedAt: $0.date) }
+            }
+        }
     }
 }
 

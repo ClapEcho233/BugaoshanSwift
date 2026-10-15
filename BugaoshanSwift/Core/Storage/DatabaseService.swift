@@ -432,6 +432,32 @@ actor DatabaseService {
         }
     }
 
+    /// 某房间某类型的最新一条采样（主页余额卡用，不必整读历史）
+    func getLatestBalanceRecord(roomKey: String, balanceType: Int) throws -> BalanceRecord? {
+        guard let dbQueue else { return nil }
+        return try dbQueue.read { db in
+            try Row.fetchOne(
+                db,
+                sql: """
+                SELECT * FROM balance_records
+                WHERE room_key = ? AND balance_type = ?
+                ORDER BY timestamp DESC LIMIT 1
+                """,
+                arguments: [roomKey, balanceType]
+            )
+            .map { row in
+                BalanceRecord(
+                    id: row["id"],
+                    roomKey: row["room_key"],
+                    balanceType: row["balance_type"],
+                    timestamp: row["timestamp"],
+                    balance: row["balance"],
+                    price: row["price"]
+                )
+            }
+        }
+    }
+
     func deleteBalanceRecordsBefore(threshold: Int64) throws {
         guard let dbQueue else { return }
         try dbQueue.write { db in

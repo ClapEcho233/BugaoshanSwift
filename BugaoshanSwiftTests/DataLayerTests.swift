@@ -468,6 +468,12 @@ final class DataLayerTests: XCTestCase {
         let since = try await service.getBalanceRecords(roomKey: "room1", balanceType: 0, since: now - 500)
         XCTAssertEqual(since.count, 1)
 
+        // 最新一条按房间与类型隔离（主页余额卡）
+        let latest = try await service.getLatestBalanceRecord(roomKey: "room1", balanceType: 0)
+        XCTAssertEqual(latest?.balance, 11.8)
+        let otherType = try await service.getLatestBalanceRecord(roomKey: "room1", balanceType: 1)
+        XCTAssertNil(otherType)
+
         try await service.deleteBalanceRecordsBefore(threshold: now - 500)
         let afterDelete = try await service.getBalanceRecords(roomKey: "room1", balanceType: 0)
         XCTAssertEqual(afterDelete.count, 1)

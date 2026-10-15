@@ -3,7 +3,7 @@ import Charts
 
 /// 余额类型常量，与 SCU 缴费平台 API 一致
 /// （对应 Flutter 版 kBalanceTypeElectric / kBalanceTypeAc）
-private enum BalanceType {
+enum BalanceType {
     /// 照明电费
     static let electric = 1
     /// 空调电费
@@ -13,7 +13,7 @@ private enum BalanceType {
 /// 房间绑定信息。
 /// `cusNo` = 学号、`cusName` = 户名（真实姓名），均自动取自登录账号，
 /// 与 Flutter 版 BindRoomDialog 一致，不询问用户（对应 bind_room_dialog.dart）。
-private struct RoomBinding: Equatable {
+struct RoomBinding: Equatable {
     var schoolCode = ""
     var schoolName = ""
     var regCode = ""
@@ -30,6 +30,55 @@ private struct RoomBinding: Equatable {
 
     var displayName: String {
         [schoolName, regName, unitName, roomNo].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// 电费页已持久化的绑定（与下方 @AppStorage 同键）；未绑定或旧格式为 nil。
+    /// 供主页余额卡等无页面上下文处读取
+    static func stored(in defaults: UserDefaults = .standard) -> RoomBinding? {
+        let binding = RoomBinding(
+            schoolCode: defaults.string(forKey: "balance_room_school_code") ?? "",
+            schoolName: defaults.string(forKey: "balance_room_school_name") ?? "",
+            regCode: defaults.string(forKey: "balance_room_reg_code") ?? "",
+            regName: defaults.string(forKey: "balance_room_reg_name") ?? "",
+            unitCode: defaults.string(forKey: "balance_room_unit_code") ?? "",
+            unitName: defaults.string(forKey: "balance_room_unit_name") ?? "",
+            roomNo: defaults.string(forKey: "balance_room_no") ?? "",
+            cusNo: defaults.string(forKey: "balance_room_cus_no") ?? "",
+            cusName: defaults.string(forKey: "balance_room_cus_name") ?? ""
+        )
+        guard defaults.integer(forKey: "balance_binding_version") >= 2,
+              !binding.cusNo.isEmpty, !binding.roomNo.isEmpty else { return nil }
+        return binding
+    }
+}
+
+/// 电费采样写入策略（电费页与主页余额卡共用）：每次成功查询记录一条历史快照，
+/// 保留 365 天（与 Flutter 版一致；失败不影响主流程）。
+/// M2 守护策略：开启守护且云端样本新鲜（≤1h）时不写——历史与图表只来自云端样本；
+/// 云端异常/未开启时恢复写入（冗余兜底；本地与云端样本同为真实读数，曲线上并存，无需清理）
+@MainActor
+enum ElectricitySampler {
+    static func record(
+        _ info: PayAppApiService.RoomInfo, type: Int, roomKey: String,
+        database: DatabaseService, guardian: GuardianManager
+    ) async {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        guard guardian.shouldRecordLocalSample(nowMs: nowMs) else { return }
+        let record = BalanceRecord(
+            id: nil,
+            roomKey: roomKey,
+            balanceType: type,
+            timestamp: nowMs,
+            balance: info.balance,
+            price: info.price
+        )
+        do {
+            try await database.insertBalanceRecord(record)
+            try await database.deleteBalanceRecordsBefore(
+                threshold: nowMs - 365 * 24 * 3600 * 1000)
+        } catch {
+            // 采样失败忽略
+        }
     }
 }
 
@@ -394,27 +443,11 @@ struct BalanceQueryPage: View {
         }
     }
 
-    /// 每次成功查询记录一条历史快照，保留 365 天（与 Flutter 版一致；失败不影响主流程）。
-    /// M2 守护策略：开启守护且云端样本新鲜（≤1h）时不写——历史与图表只来自云端样本；
-    /// 云端异常/未开启时恢复写入（冗余兜底；本地与云端样本同为真实读数，曲线上并存，无需清理）
+    /// 记录一条历史快照（写入策略见 ElectricitySampler）
     private func record(_ info: PayAppApiService.RoomInfo, type: Int) async {
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        guard environment.guardian.shouldRecordLocalSample(nowMs: nowMs) else { return }
-        let record = BalanceRecord(
-            id: nil,
-            roomKey: binding.roomKey,
-            balanceType: type,
-            timestamp: nowMs,
-            balance: info.balance,
-            price: info.price
-        )
-        do {
-            try await environment.database.insertBalanceRecord(record)
-            try await environment.database.deleteBalanceRecordsBefore(
-                threshold: nowMs - 365 * 24 * 3600 * 1000)
-        } catch {
-            // 采样失败忽略
-        }
+        await ElectricitySampler.record(
+            info, type: type, roomKey: binding.roomKey,
+            database: environment.database, guardian: environment.guardian)
     }
 
     /// 读取各类型全部历史（数据库只保留 365 天，量级为每日数条，整读无压力）；
