@@ -1,4 +1,4 @@
-# 服务端镜像：静态二进制 + ca-certificates（打 https 用）
+# 服务端镜像（发布到 clapecho233/bugaoshanswift）：构建命令见 AGENTS.md / README.md
 FROM golang:1.26-alpine AS build
 # 国内部署：Go 模块代理走 goproxy.cn（proxy.golang.org 不可达）
 ENV GOPROXY=https://goproxy.cn,direct

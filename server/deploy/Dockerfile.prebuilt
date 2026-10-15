@@ -1,9 +1,0 @@
-# 服务端镜像（部署版）：预编译静态二进制，不在小内存 VPS 上编译 Go。
-# 二进制由部署机交叉编译后放到本目录：
-#   GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o deploy/guardian-linux ./cmd/guardian
-# 开发/CI 环境可用 Dockerfile.guardian（源码构建）。
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates tzdata
-COPY guardian-linux /app/guardian
-RUN chmod +x /app/guardian
-ENTRYPOINT ["/app/guardian"]

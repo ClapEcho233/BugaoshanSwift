@@ -24,7 +24,10 @@ server/
 │   ├── guardian/       调度引擎（10min ticker + 相位错峰 + 指数退避 + 滞回告警）
 │   └── api/            HTTP API v1（Bearer 令牌 + auth 限流）
 ├── ocr-sidecar/        Python FastAPI + ddddocr（验证码识别，py3.10–3.12）
-└── deploy/             docker-compose + caddy + 每日备份脚本
+├── docker-compose.yml  自包含部署（镜像走 Docker Hub，Caddy 配置内联）
+├── Dockerfile          服务端镜像构建（发布到 clapecho233/bugaoshanswift）
+├── setup.sh            一键部署入口；backup.sh 每日备份
+└── .env.example        配置样例（密钥可留空自动生成）
 ```
 
 ## 本机开发
@@ -46,20 +49,27 @@ cd ocr-sidecar && uvicorn app:app   # OCR sidecar（先 pip install -r requireme
 > 已配置）：App 服务器地址填 `https://<域名>:8443`。备案通过后 443 自动恢复。
 
 ```bash
-git clone <本仓库> && cd BugaoshanSwift/server/deploy
+git clone <本仓库> && cd BugaoshanSwift/server
 ./setup.sh guardian.yourdomain.com     # 编译 + 起服务 + 打印 App 配对令牌
 ```
 
 App 端：我的 → 设置 → 服务 → 电费守护 → 填服务器地址与令牌 → 连接并验证。
 
-### 小内存 VPS（≤1GB）
+### 服务端发布流程（修改代码后）
 
-setup.sh 默认在 golang 容器里交叉编译，1GB 机器可能 OOM——在自己电脑上编译后把
-`deploy/guardian-linux` 传上去再跑 setup.sh（compose 默认走 `Dockerfile.prebuilt`）：
+镜像走 Docker Hub（`clapecho233/bugaoshanswift`），服务器不再本地编译：
+
 ```bash
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o deploy/guardian-linux ./cmd/guardian
+# 本机（Mac 是 arm64，必须 --platform linux/amd64；Dockerfile 内置 goproxy.cn）
+cd server && go test ./...
+docker buildx build --platform linux/amd64 -f Dockerfile \
+  -t clapecho233/bugaoshanswift:latest -t clapecho233/bugaoshanswift:<版本号> --push .
+
+# 服务器
+cd /opt/guardian && docker compose pull && docker compose up -d
 ```
-另：国内网络给 Docker 配镜像加速（/etc/docker/daemon.json 加 registry-mirrors，如腾讯云 mirror.ccs.tencentyun.com）；Go 走 goproxy.cn、pip 走清华源（Dockerfile 已内置）。
+
+另：国内网络给服务器 Docker 配镜像加速（/etc/docker/daemon.json 加 registry-mirrors，如腾讯云 mirror.ccs.tencentyun.com）；Docker Hub 拉取慢时给镜像地址加国内加速前缀。
 
 ### App 端接入
 
@@ -79,8 +89,8 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o deploy/guardi
 
 ```bash
 # 每日备份（VACUUM INTO 一致快照，无需停服；保留 7 天）
-./deploy/backup.sh
-# crontab: 0 4 * * * cd /path/to/server/deploy && ./backup.sh
+./backup.sh
+# crontab: 0 4 * * * cd /opt/guardian && ./backup.sh
 
 # 恢复：
 docker compose down

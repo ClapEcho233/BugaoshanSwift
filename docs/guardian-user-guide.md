@@ -18,7 +18,7 @@
 
 ```bash
 # 服务器上（装好 Docker，域名 A 记录已指过来）
-git clone <仓库> && cd BugaoshanSwift/server/deploy
+git clone <仓库> && cd BugaoshanSwift/server
 ./setup.sh guardian.yourdomain.com
 ```
 

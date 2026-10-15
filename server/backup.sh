@@ -1,7 +1,7 @@
 #!/bin/sh
 # 每日备份：VACUUM INTO 一致快照 + 保留 7 天。
 # crontab 示例（服务器上）：
-#   0 4 * * * /opt/guardian/deploy/backup.sh >> /var/log/guardian-backup.log 2>&1
+#   0 4 * * * /opt/guardian/backup.sh >> /var/log/guardian-backup.log 2>&1
 set -eu
 cd "$(dirname "$0")"
 
