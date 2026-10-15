@@ -128,6 +128,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - tab bar 与 tab 根页面同层：push 二级页时新页面连同 tab bar 一起盖过去。结构固定为 `NavigationStack { TabView { … }.toolbar(.hidden, for: .navigationBar) }`（见 `App/MainTabView.swift`），**不要**改成每个 tab 各自一个 NavigationStack（tab bar 会浮在二级页上，用户否决过）
 - 因此根页面标题/操作只能放在页面内容里：课表页内顶栏用 `.buttonStyle(.glass)` 圆钮 + Menu 标题菜单；校园/我的用内容内 largeTitle，左缘对齐 16pt
 - 已实测排除的方案：每 tab 独立栈 + UIKit `hidesBottomBarWhenPushed`（SwiftUI 在中间插了 TabHostingController，无效）；外层栈里每 tab 再套 NavigationStack（被压平，导航栏不显示）；`.toolbar(.hidden, for: .tabBar)`（胶囊先行退场、转场生硬）
+- 二级页右滑返回 tab 根页面是「导航栏显示 → 隐藏」的交互式转场（SwiftUI 在手势 began 之后才把导航栏切隐藏）：iOS 27.1 真机（24B5089g）上返回键/标题会脱离退出页跳到别处，27.0 模拟器正常（导航栏随退出页整体滑走），二级页之间返回也正常。由 `App/InteractivePopBarAnchor.swift` 规避：began 时把静止的导航栏截图贴到退出页上随页滑动，真导航栏用空 `layer.mask` 藏起（系统转场会改它的 frame/hidden，遮罩不受影响），转场完成/取消后恢复。本机 Xcode 只有 27.0 模拟器，这条链路的改动必须真机验证
 - 二级页内嵌 TabView（如第二课堂）时 `Tab(role: .search)` + `.searchable` 不出搜索框，改用 `.safeAreaBar(edge: .top)` 放页内搜索框
 
 ### 主页（`Features/Home/`）

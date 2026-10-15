@@ -45,6 +45,8 @@ struct MainTabView: View {
             // 系统缺陷，以及按 tab 切换导航栏显隐造成的中间帧闪烁。
             // push 二级页自带系统导航栏（标题+返回键），不受根级隐藏影响。
             .toolbar(.hidden, for: .navigationBar)
+            // 右滑返回根页面时导航栏由显示变隐藏，iOS 27.1 起返回键/标题会脱离退出页跳位
+            .anchorsNavigationBarOnInteractivePop()
         }
     }
 
