@@ -8,7 +8,7 @@ import SwiftUI
 final class AppConfig: ObservableObject {
 
     static let currentEulaVersion = 1
-    static let defaultVisibleDockIds = ["course", "campus", "profile"]
+    static let defaultVisibleDockIds = ["home", "course", "campus", "profile"]
 
     private let defaults: UserDefaults
 
@@ -165,7 +165,7 @@ final class AppConfig: ObservableObject {
         self.defaults = defaults
         acceptedEulaVersion = defaults.object(forKey: "accepted_eula_version") as? Int ?? 0
         firstLaunchWizardCompleted = defaults.bool(forKey: "first_launch_wizard_completed")
-        visibleDockIds = defaults.stringArray(forKey: "visible_dock_ids") ?? Self.defaultVisibleDockIds
+        visibleDockIds = Self.migratedDockIds(defaults)
         showWeekend = defaults.object(forKey: "course_show_weekend") as? Bool ?? false
         // 旧版默认 72 视为未设置 → 迁移为自动（0）；其余显式值保留
         if let stored = defaults.object(forKey: "course_row_height") as? Double, stored != 72 {
@@ -190,6 +190,23 @@ final class AppConfig: ObservableObject {
         fontScale = defaults.string(forKey: "font_scale") ?? ""
         includePrerelease = defaults.bool(forKey: "include_prerelease")
         developerModeEnabled = defaults.bool(forKey: "developer_mode_enabled")
+    }
+
+    /// 主页 tab 为后加：老用户的 dock 已持久化，一次性把主页插到最前（标记后不再插，
+    /// 用户之后在 Dock 设置里移除主页不会被加回）。init 期赋值不触发 didSet，这里自行落盘
+    private static func migratedDockIds(_ defaults: UserDefaults) -> [String] {
+        guard var ids = defaults.stringArray(forKey: "visible_dock_ids") else {
+            defaults.set(true, forKey: "dock_home_migrated")
+            return defaultVisibleDockIds
+        }
+        if !defaults.bool(forKey: "dock_home_migrated") {
+            if !ids.contains("home") {
+                ids.insert("home", at: 0)
+                defaults.set(ids, forKey: "visible_dock_ids")
+            }
+            defaults.set(true, forKey: "dock_home_migrated")
+        }
+        return ids
     }
 
     func resetDockToDefault() {
@@ -258,6 +275,7 @@ struct DockItem {
 enum DockRegistry {
 
     static let all: [DockItem] = [
+        DockItem(id: "home", label: "主页", icon: "house", accent: 0xFF5B8DEF),
         DockItem(id: "course", label: "课表", icon: "book", accent: 0xFF5B8DEF),
         DockItem(id: "campus", label: "校园", icon: "graduationcap", accent: 0xFF5B8DEF),
         DockItem(id: "profile", label: "我的", icon: "person.crop.circle", accent: 0xFF5B8DEF),

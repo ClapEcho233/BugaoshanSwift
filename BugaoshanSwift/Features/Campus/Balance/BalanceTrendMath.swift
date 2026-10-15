@@ -85,10 +85,11 @@ enum BalanceTrendMath {
         return DateInterval(start: tomorrow.addingTimeInterval(-Double(days) * day), end: tomorrow)
     }
 
-    /// 自定义范围：取两个日期选择器（设备日历）的年月日，按北京日历日解释，
+    /// 自定义范围：取两个日期选择器的年月日，按北京日历日解释，
     /// 覆盖首日 00:00 至末日 24:00；起止颠倒时自动对调（对应 Flutter localDatesToUtc）。
+    /// 选择器按环境时区显示日期，根视图已把环境时区设为北京时间，故默认用北京日历取年月日
     static func customInterval(
-        from start: Date, to end: Date, calendar: Calendar = .current
+        from start: Date, to end: Date, calendar: Calendar = BeijingTime.calendar
     ) -> DateInterval {
         func beijingDay(_ date: Date) -> Date {
             let c = calendar.dateComponents([.year, .month, .day], from: date)

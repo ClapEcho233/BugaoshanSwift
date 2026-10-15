@@ -140,7 +140,7 @@ struct AcademicCalendarPage: View {
 
     /// 当月日期网格（周一为首列，前后月补位到整周；行数按月份所需 4–6 行）
     private var monthGrid: [Date] {
-        let cal = Calendar(identifier: .gregorian)
+        let cal = BeijingTime.calendar
         guard let interval = cal.dateInterval(of: .month, for: displayedMonth),
               let dayCount = cal.range(of: .day, in: .month, for: displayedMonth)?.count else { return [] }
         let first = interval.start
@@ -156,12 +156,12 @@ struct AcademicCalendarPage: View {
                 .font(.headline)
             Spacer()
             Button {
-                displayedMonth = Calendar.current.date(byAdding: .month, value: -1, to: displayedMonth)!
+                displayedMonth = BeijingTime.calendar.date(byAdding: .month, value: -1, to: displayedMonth)!
             } label: {
                 Label("上个月", systemImage: "chevron.left")
             }
             Button {
-                displayedMonth = Calendar.current.date(byAdding: .month, value: 1, to: displayedMonth)!
+                displayedMonth = BeijingTime.calendar.date(byAdding: .month, value: 1, to: displayedMonth)!
             } label: {
                 Label("下个月", systemImage: "chevron.right")
             }
@@ -195,10 +195,10 @@ struct AcademicCalendarPage: View {
     /// 日期格：今天实心圆高亮，非本月淡色，有特殊事件时下方加事件色圆点
     private func dayCell(_ day: Date, semester: AcademicCalendarSemester) -> some View {
         let events = semester.events.filter { $0.isActive(on: day) }
-        let isToday = Calendar.current.isDateInToday(day)
-        let inMonth = Calendar.current.isDate(day, equalTo: displayedMonth, toGranularity: .month)
+        let isToday = BeijingTime.isSameDay(day, Date())
+        let inMonth = BeijingTime.calendar.isDate(day, equalTo: displayedMonth, toGranularity: .month)
         return VStack(spacing: 2) {
-            Text(verbatim: "\(Calendar.current.component(.day, from: day))")
+            Text(verbatim: "\(BeijingTime.calendar.component(.day, from: day))")
                 .font(.callout.weight(isToday ? .semibold : .regular))
                 .monospacedDigit()
                 .foregroundStyle(isToday ? Color.white : (inMonth ? Color.primary : Color(.tertiaryLabel)))

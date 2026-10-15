@@ -55,6 +55,8 @@ struct ExamPlanPage: View {
             }
             .task {
                 if exams.isEmpty {
+                    // 先摆出缓存（主页后台拉过的考表），再刷新；失败时保留缓存
+                    exams = environment.examSchedule.exams
                     await load()
                 }
             }
@@ -134,6 +136,8 @@ struct ExamPlanPage: View {
         do {
             exams = try await api.fetchExamPlan()
             errorMessage = nil
+            // 同步主页「近期考试」缓存
+            environment.examSchedule.update(exams, owner: await environment.scuAuth.principal)
         } catch let error as SCUError where error.isUnauthenticated {
             needsLogin = true
         } catch {
@@ -276,7 +280,7 @@ struct FitnessTestPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
     @State private var score: FitnessApiService.FitnessScore?
-    @State private var year = String(Calendar.current.component(.year, from: Date()))
+    @State private var year = String(BeijingTime.calendar.component(.year, from: Date()))
     /// 初值 true：首次查询前显示加载中而非空态
     @State private var isScoreLoading = true
     @State private var needsLogin = false
@@ -289,7 +293,7 @@ struct FitnessTestPage: View {
     }
 
     private var currentYear: Int {
-        Calendar.current.component(.year, from: Date())
+        BeijingTime.calendar.component(.year, from: Date())
     }
 
     /// 入学年：学号前 4 位（2025141530009 → 2025）；取不到时按本科四年回退

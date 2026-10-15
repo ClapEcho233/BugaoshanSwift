@@ -30,9 +30,11 @@ final class AppEnvironment: ObservableObject {
     let ccylAutoSign: CcylAutoSignManager
     /// 我的页个人信息标签（图书借阅量/校园卡余额/网费余额；随 fetchUserInfo 刷新）
     let profileLabels = ProfileLabelsStore()
+    /// 考表缓存（主页「近期考试」与考表页共用；持久化，登出清空）
+    let examSchedule = ExamScheduleStore()
     /// 电费守护（服务端同步 + 低额推送；未开启时全部行为不变）
     let guardian: GuardianManager
-    /// 通知深链：推送点击后要切换到的 tab（MainTabView 消费后清空）
+    /// 跨 tab 跳转：推送点击、主页「去导入」等要切换到的 tab（MainTabView 消费后清空）
     @Published var pendingTab: String?
 
     /// 启动错误（构造/恢复失败时降级页展示）
@@ -170,6 +172,7 @@ final class AppEnvironment: ObservableObject {
         await qeAuth.invalidateSession()
         await scuAuth.logout()
         profileLabels.clear()
+        examSchedule.clear()
         QeReportDetailCache.removeAll()
     }
 

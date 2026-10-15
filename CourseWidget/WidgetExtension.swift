@@ -34,6 +34,17 @@ struct ScheduleConfig {
 
 let appGroupId = "group.io.github.ClapEcho233.BugaoshanSwift"
 
+/// 学校时区（北京时间，固定 UTC+8，与 App 端 BeijingTime 一致）：开学日 yyyy-MM-dd、
+/// 节次表 HH:mm 都是北京钟面时间。「今天/星期几/现在第几节/下次刷新时刻」一律按它换算，
+/// 不用 Calendar.current（设备不在东八区时会整体错位）
+let schoolTimeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+
+let schoolCalendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = schoolTimeZone
+    return calendar
+}()
+
 func widgetLocalizedString(_ key: String) -> String {
     NSLocalizedString(key, bundle: .main, comment: "")
 }
@@ -169,13 +180,13 @@ func parseConfigJson(_ jsonString: String) -> ScheduleConfig? {
     let dateFormatter = DateFormatter()
     dateFormatter.dateFormat = "yyyy-MM-dd"
     dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-    dateFormatter.timeZone = TimeZone.current
+    dateFormatter.timeZone = schoolTimeZone
     guard let semesterStartDate = dateFormatter.date(from: semesterStartDateStr) else {
         print("BugaoShan Widget: Failed to parse semester start date: \(semesterStartDateStr)")
         return nil
     }
 
-    print("BugaoShan Widget: Parsed semesterStartDate (local time): \(semesterStartDate)")
+    print("BugaoShan Widget: Parsed semesterStartDate (Beijing time): \(semesterStartDate)")
 
     var timeSlots: [TimeSlot] = []
     if let timeSlotsArray = json["timeSlots"] as? [[String: Any]] {
@@ -207,52 +218,49 @@ func parseConfigJson(_ jsonString: String) -> ScheduleConfig? {
     )
 }
 
-func computeCurrentWeek(semesterStartDate: Date, totalWeeks: Int) -> Int {
-    let calendar = Calendar.current
-    let today = calendar.startOfDay(for: Date())
-    let startOfSemester = calendar.startOfDay(for: semesterStartDate)
-
-    print("BugaoShan Widget: computeCurrentWeek - today: \(today), startOfSemester: \(startOfSemester)")
-
-    if today < startOfSemester {
-        print("BugaoShan Widget: computeCurrentWeek - today is before semester start, returning 1")
-        return 1
-    }
-
-    let components1 = calendar.dateComponents([.day], from: startOfSemester, to: today)
-    let days = components1.day ?? 0
-//    let week = days / 7 + 1
-    // 直接请求相差的周数，消除夏令时可能导致的误差
-    let components2 = calendar.dateComponents([.weekOfYear], from: startOfSemester, to: today)
-    let week = (components2.weekOfYear ?? 0) + 1
-
-    let clampedWeek = max(1, min(week, totalWeeks))
-    print("BugaoShan Widget: computeCurrentWeek - days since start: \(days), week: \(week), clampedWeek: \(clampedWeek)")
-    return clampedWeek
+/// 北京日的星期：周一=1 … 周日=7
+func schoolWeekday(_ date: Date) -> Int {
+    (schoolCalendar.component(.weekday, from: date) + 5) % 7 + 1
 }
 
-func computeWeekForDate(semesterStartDate: Date, totalWeeks: Int, date: Date) -> Int {
-    let calendar = Calendar.current
-    let target = calendar.startOfDay(for: date)
+/// date 所在北京日属于第几教学周（不钳制）。与 App 端 ScheduleConfig.teachingWeek(of:) 同一公式，
+/// 是课表网格 dateForCourseDay 的逆映射：教务把周日挂在下一个周一所在的教学周。
+/// 周一开学的学期不能按「距开学天数 / 7」算，否则周日归到上一周、取到另一天的课
+func computeTeachingWeek(semesterStartDate: Date, date: Date) -> Int {
+    let calendar = schoolCalendar
     let startOfSemester = calendar.startOfDay(for: semesterStartDate)
+    let target = calendar.startOfDay(for: date)
+    let mondayOffset = ((1 - schoolWeekday(startOfSemester)) % 7 + 7) % 7
+    let weekday = schoolWeekday(target)
+    let daysFromMonday = weekday == 7 ? -1 : weekday - 1
+    let days = calendar.dateComponents([.day], from: startOfSemester, to: target).day ?? 0
+    // 星期已对齐，delta 恒为 7 的倍数，整除即精确（负数同样精确）
+    let delta = days - mondayOffset - daysFromMonday
+    return delta / 7 + 1
+}
 
-    if target < startOfSemester {
-        return 1
-    }
+func computeCurrentWeek(semesterStartDate: Date, totalWeeks: Int) -> Int {
+    let week = computeWeekForDate(semesterStartDate: semesterStartDate, totalWeeks: totalWeeks, date: Date())
+    print("BugaoShan Widget: computeCurrentWeek - semesterStart: \(semesterStartDate), week: \(week)")
+    return week
+}
 
-    let components = calendar.dateComponents([.day], from: startOfSemester, to: target)
-    let days = components.day ?? 0
-    let week = days / 7 + 1
+/// 钳到 [1, totalWeeks]：学期前按第 1 周、学期后按最后一周取课
+func computeWeekForDate(semesterStartDate: Date, totalWeeks: Int, date: Date) -> Int {
+    let week = computeTeachingWeek(semesterStartDate: semesterStartDate, date: date)
     return max(1, min(week, totalWeeks))
 }
 
-/// 计算学期结束日(最后一周的周日),基于学期开始日与总周数。
-/// totalWeeks 非法时返回 nil,与 Android 端保持一致。
+/// 学期结束日 = 第 totalWeeks 周的周六（随后的周日已归下一教学周）。与 App 端
+/// ScheduleConfig.semesterEndDate(start:totalWeeks:) 同一公式（= dateForCourseDay(totalWeeks, 周六)），改一侧必须同步另一侧。
+/// 周日开学即 start + totalWeeks*7 - 1，周一开学比它早一天。totalWeeks 非法时返回 nil,与 Android 端保持一致。
 func computeSemesterEndDate(semesterStartDate: Date, totalWeeks: Int) -> Date? {
     guard totalWeeks > 0 else { return nil }
-    let calendar = Calendar.current
+    let calendar = schoolCalendar
     let startOfSemester = calendar.startOfDay(for: semesterStartDate)
-    return calendar.date(byAdding: .day, value: totalWeeks * 7 - 1, to: startOfSemester)
+    let mondayOffset = ((1 - schoolWeekday(startOfSemester)) % 7 + 7) % 7
+    // 第 totalWeeks 周周一 + 5 天
+    return calendar.date(byAdding: .day, value: (totalWeeks - 1) * 7 + mondayOffset + 5, to: startOfSemester)
 }
 
 /// 在全部课表中查找在当前学期结束后最早开始的课表,返回其学期开始日。
@@ -268,7 +276,7 @@ func findNextSemesterStart(_ db: OpaquePointer, currentScheduleId: String, curre
     let dateFormatter = DateFormatter()
     dateFormatter.dateFormat = "yyyy-MM-dd"
     dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-    dateFormatter.timeZone = TimeZone.current
+    dateFormatter.timeZone = schoolTimeZone
 
     var next: Date? = nil
     while sqlite3_step(stmt) == SQLITE_ROW {
@@ -285,7 +293,7 @@ func findNextSemesterStart(_ db: OpaquePointer, currentScheduleId: String, curre
               let startDate = dateFormatter.date(from: startStr)
         else { continue }
 
-        let startOfDay = Calendar.current.startOfDay(for: startDate)
+        let startOfDay = schoolCalendar.startOfDay(for: startDate)
         if startOfDay > currentEnd {
             if let currentNext = next {
                 if startOfDay < currentNext {
@@ -300,9 +308,9 @@ func findNextSemesterStart(_ db: OpaquePointer, currentScheduleId: String, curre
 }
 
 /// 判断当前是否处于「学期之间」的假期:当前学期已结束且下学期尚未开始。
-/// 与 App 端 CoursePageController._computeShowVacationPage 保持一致。
+/// 与 App 端 ScheduleConfig.isOnVacation(on:schedules:)（课表页放假页）同一规则，改一侧必须同步另一侧。
 func isOnVacation(_ db: OpaquePointer, currentScheduleId: String, semesterStartDate: Date, totalWeeks: Int) -> Bool {
-    let calendar = Calendar.current
+    let calendar = schoolCalendar
     let today = calendar.startOfDay(for: Date())
     // 学期结束日非法(如 totalWeeks <= 0)→ 不放假
     guard let semesterEnd = computeSemesterEndDate(semesterStartDate: semesterStartDate, totalWeeks: totalWeeks) else {
@@ -336,34 +344,24 @@ func isOnBundledAcademicCalendarVacation(date: Date = Date()) -> Bool {
     let dateFormatter = DateFormatter()
     dateFormatter.dateFormat = "yyyy-MM-dd"
     dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-    dateFormatter.timeZone = TimeZone.current
+    dateFormatter.timeZone = schoolTimeZone
 
-    let calendar = Calendar.current
-    var periods: [(start: Date, end: Date)] = []
+    // 按教学周判定学期内外（与 App 端 AcademicCalendarSemester.isDateInSemester 同一口径）：
+    // 周次在 1...w 为学期内，> w 为已结束，< 1 为未开始。周日开学时等价于 [开学日, 末周周六]
+    var weeks: [(week: Int, total: Int)] = []
     for semester in semesters {
         guard let startString = semester["s"] as? String,
-              let totalWeeks = semester["w"] as? Int,
-              let start = dateFormatter.date(from: startString),
-              let end = computeSemesterEndDate(
-                semesterStartDate: start,
-                totalWeeks: totalWeeks
-              )
+              let totalWeeks = semester["w"] as? Int, totalWeeks > 0,
+              let start = dateFormatter.date(from: startString)
         else { continue }
-        periods.append((calendar.startOfDay(for: start), end))
-    }
-    periods.sort { $0.start < $1.start }
-
-    let target = calendar.startOfDay(for: date)
-    if periods.contains(where: { target >= $0.start && target <= $0.end }) {
-        return false
+        weeks.append((computeTeachingWeek(semesterStartDate: start, date: date), totalWeeks))
     }
 
-    guard periods.last(where: { $0.end < target }) != nil,
-          periods.first(where: { $0.start > target }) != nil
-    else {
+    if weeks.contains(where: { $0.week >= 1 && $0.week <= $0.total }) {
         return false
     }
-    return true
+    // 处于两个已知学期之间：有已结束的学期，也有未开始的学期
+    return weeks.contains(where: { $0.week > $0.total }) && weeks.contains(where: { $0.week < 1 })
 }
 
 func isCourseActive(currentWeek: Int, startWeek: Int, endWeek: Int, weekType: Int) -> Bool {
@@ -553,7 +551,7 @@ func computeNextTransitionMillis(_ courses: [Course], timeSlots: [TimeSlot], cur
 
     guard let m = nextMinutes else { return nil }
 
-    let calendar = Calendar.current
+    let calendar = schoolCalendar
     var components = calendar.dateComponents([.year, .month, .day], from: Date())
     components.hour = m / 60
     components.minute = m % 60
@@ -644,9 +642,9 @@ func loadWidgetData() -> (courses: [Course], dateText: String, weekText: String,
     }
     print("BugaoShan Widget: Schedule config loaded for ID: \(actualScheduleId) - semesterStartDate: \(config.semesterStartDate), totalWeeks: \(config.totalWeeks)")
 
-    let calendar = Calendar.current
+    let calendar = schoolCalendar
     let now = Date()
-    let dayOfWeek = (calendar.component(.weekday, from: now) + 5) % 7 + 1 // Convert to Monday=1 to Sunday=7
+    let dayOfWeek = schoolWeekday(now)
     let currentWeek = computeCurrentWeek(semesterStartDate: config.semesterStartDate, totalWeeks: config.totalWeeks)
     let onVacation = isOnVacation(safeDB, currentScheduleId: currentScheduleId, semesterStartDate: config.semesterStartDate, totalWeeks: config.totalWeeks)
     print("BugaoShan Widget: Today - dayOfWeek: \(dayOfWeek), currentWeek: \(currentWeek), onVacation: \(onVacation)")
@@ -667,7 +665,7 @@ func loadWidgetData() -> (courses: [Course], dateText: String, weekText: String,
     if !onVacation && !hasUnfinishedCourses && shouldShowTomorrow() {
         print("BugaoShan Widget: No active courses for today, checking tomorrow")
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) {
-            let tomorrowDayOfWeek = (calendar.component(.weekday, from: tomorrow) + 5) % 7 + 1
+            let tomorrowDayOfWeek = schoolWeekday(tomorrow)
             let tomorrowWeek = computeWeekForDate(semesterStartDate: config.semesterStartDate, totalWeeks: config.totalWeeks, date: tomorrow)
             let tomorrowCourses = queryCourses(safeDB, scheduleId: actualScheduleId, dayOfWeek: tomorrowDayOfWeek, currentWeek: tomorrowWeek)
 
@@ -685,6 +683,7 @@ func loadWidgetData() -> (courses: [Course], dateText: String, weekText: String,
 
     let dateFormatter = DateFormatter()
     dateFormatter.locale = Locale.current
+    dateFormatter.timeZone = schoolTimeZone
     dateFormatter.setLocalizedDateFormatFromTemplate("MdEEE")
 
     let displayDate = isTomorrow ? calendar.date(byAdding: .day, value: 1, to: now)! : now
@@ -759,6 +758,7 @@ struct CourseProvider: TimelineProvider {
     private func emptyEntry() -> CourseWidgetEntry {
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale.current
+        dateFormatter.timeZone = schoolTimeZone
         dateFormatter.setLocalizedDateFormatFromTemplate("MdEEE")
         let now = Date()
         let dateText = dateFormatter.string(from: now)
@@ -812,16 +812,16 @@ struct CourseProvider: TimelineProvider {
                 isOnVacation: data.isOnVacation
             )
 
-            var nextUpdate = Calendar.current.date(byAdding: .minute, value: 15, to: now)
+            var nextUpdate = schoolCalendar.date(byAdding: .minute, value: 15, to: now)
             if let nextTransition = data.nextTransition, nextTransition > now {
                 // 确保至少有 1 分钟的间隔，防止瞬间重复刷新
                 nextUpdate = max(nextTransition, now.addingTimeInterval(60))
             } else if data.courses.isEmpty {
                 // If no courses, update at midnight
-//                nextUpdate = Calendar.current.date(bySettingHour: 0, minute: 0, second: 0, of: Calendar.current.date(byAdding: .day, value: 1, to: now)!)
+//                nextUpdate = schoolCalendar.date(bySettingHour: 0, minute: 0, second: 0, of: schoolCalendar.date(byAdding: .day, value: 1, to: now)!)
                 // 安全解包
-                if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now),
-                   let midnight = Calendar.current.date(bySettingHour: 0, minute: 0, second: 0, of: tomorrow)
+                if let tomorrow = schoolCalendar.date(byAdding: .day, value: 1, to: now),
+                   let midnight = schoolCalendar.date(bySettingHour: 0, minute: 0, second: 0, of: tomorrow)
                 {
                     nextUpdate = midnight
                 } else {
@@ -834,7 +834,7 @@ struct CourseProvider: TimelineProvider {
         } else {
             // 添加小组件预览（isPreview）时展示示例课程；实际运行无课表数据时展示空状态
             let entry = context.isPreview ? placeholder(in: context) : emptyEntry()
-            let nextUpdate = Calendar.current.date(byAdding: .hour, value: 1, to: now)
+            let nextUpdate = schoolCalendar.date(byAdding: .hour, value: 1, to: now)
             completion(Timeline(entries: [entry], policy: .after(nextUpdate!)))
         }
     }

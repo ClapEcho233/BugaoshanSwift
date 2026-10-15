@@ -22,6 +22,8 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 - 运行目标管理：`xcode_XcodeListRunDestinations` / `xcode_XcodeSwitchRunDestination`；运行与停止 App：`xcode_RunProject` / `xcode_StopProject`
 - 模拟器 UI 交互（tap/swipe/输入）：`xcode_DeviceInteraction*` 系列
 - `xcode_RenderPreview` 与 `RunProject` 启动的 App 共用同一模拟器时会报 AppLaunchTimeoutError（15 秒内起不来），先 `xcode_StopProject` 再渲染。预览进程有独立 Keychain，`AppEnvironment()` 注入即得「未登录/未配对」初始态，适合看引导页；临时加的 `#Preview` 用完删掉（工程内不保留预览）
+- **RenderPreview 会另起一台 Previews 专用模拟器**（`xcrun simctl --set previews list`），与主模拟器、构建同时跑会把用户电脑 CPU 打满（2026-10-14 用户叫停过）：预览报 AppLaunchTimeout 时不要反复重试，验完用 `xcrun simctl --set previews shutdown <UDID>` 关掉。`RunProject` 超时后 App 可能停在等待调试器（`ps` 状态 `Ts`），用 `xcrun simctl terminate booted io.github.ClapEcho233.BugaoshanSwift` 结束，不要连着重跑
+- 要看依赖服务端数据才出现的界面（如主页考试卡片），可临时改模拟器里 App 的本地缓存再启动：`xcrun simctl spawn booted defaults write <App 数据容器>/Library/Preferences/io.github.ClapEcho233.BugaoshanSwift <key> -data <hex>`——domain 必须写容器 plist 的路径（容器用 `xcrun simctl get_app_container booted <bundle id> data` 取），只写 bundle id 会落到模拟器共享域、App 读不到；验完写回原值
 - 模拟器里常驻用户本人的真实登录态与真实守护服务器配对：验证时不要点断开/删除数据/上传凭据等会改服务端或清令牌的操作；要测其他状态换一台干净模拟器（需用户授权访问）或用 `#Preview`
 
 前提：Xcode 需已打开本项目；未打开时先 `xcode_XcodeOpenWorkspace` 打开 `BugaoshanSwift.xcodeproj`。
@@ -90,6 +92,11 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - **CookieClient 语义复刻 Dart 版**：内存 per-host cookie jar、手动重定向（≤10 跳）、跨源敏感头剥离；有 `StubURLProtocol` 单测基准
 - 网络解析（zhjw 教务 HTML+AJAX JSON 混合）需 fixture 测试；周次/节次解析规则以 `docs/notes/data-model-map.md` 第 3 节为单一事实来源
 - 页面模式约定：登录门（未登录占位/自动登录中）→ loading → 错误重试 → 数据；**有缓存时刷新失败保留旧数据**
+- **时间一律按北京时间换算成绝对时刻再比较**（`Core/Utilities/BeijingTime.swift`，固定 UTC+8；用户要求「用 UTC 时间而不是只看时间数字」）：学校的日期串（开学日/校历/考试日 yyyy-MM-dd）、节次表 HH:mm、二课/综测等服务端时间都是北京钟面时间。`ScheduleConfig.parseDate/formatDate`、`Date.dartWeekday/startOfDay/days(since:)`、`currentSection`、`sectionInterval`、`ExamInfo.interval`、`CcylSignDate.parse` 均已按北京日历实现；**不要**用 `Calendar.current`、`TimeZone.current`、不设时区的 `DateFormatter` 或 `Date.formatted()` 处理学校时间（展示用 `BeijingTime.format` / `Date.FormatStyle….beijingTime`）。根视图注入了 `.environment(\.timeZone, BeijingTime.timeZone)`，DatePicker 等系统控件也按北京日历取值；小组件不共享 App 代码，用自己的 `schoolCalendar`。本机模拟器跟随 Mac 时区（UTC-7），时区类 bug 在模拟器上就能复现；单测切 `NSTimeZone.default` 到东西两侧外国时区验证（`BeijingTimeTests`）
+- 校历事件 `isActive/isFinished`、学期 `isDateInSemester` 按北京「日」比较（传任意时刻都行）：早先与末日零点比较，末日白天被误判为已结束
+- **「某天属于第几教学周」只有一个口径：`ScheduleConfig.teachingWeek(of:semesterStart:)`**（静态版供校历复用；实例版 `teachingWeek(of:)` 不钳制，`getCurrentWeek` = 它钳到 ≥1），是 `dateForCourseDay` 的逆映射——教务把周日挂到下一个周一所在的周。主页、课表页「本周/当前第 N 周/未开学」、网格今天高亮、校历页「当前第 N 周」（`AcademicCalendarSemester.getCurrentWeek(on:)`，1...totalWeeks 外返回 nil）都用它；小组件不共享代码，`computeTeachingWeek` 是同一公式的复制（改一侧必须同步另一侧）。**不要**再用「距开学天数 / 7 + 1」：周一开学的学期（如 2026 秋 08-31）每个周日会少算一周，周日显示的是另一天的课；周日开学的学期两种算法恰好一致，所以老测试没暴露
+- 学期边界跟着同一映射走：**末日 = 第 totalWeeks 周的周六**（`ScheduleConfig.semesterEndDate(start:totalWeeks:)` = `dateForCourseDay(totalWeeks, 6)`；`semesterEndDate`、`AcademicCalendarSemester.endDate`、小组件 `computeSemesterEndDate` 同一公式），**学期内 ⟺ 教学周在 1...totalWeeks**（`isDateInSemester` = `getCurrentWeek(on:) != nil`，小组件 `isOnBundledAcademicCalendarVacation` 同样按周次判学期内/已结束/未开始）。周日开学时与旧公式「start + 周数×7 − 1」逐日一致；周一开学时末日早一天（2026 秋 = 2027-01-16 周六，与校历考试周结束、01-17 起寒假吻合；旧公式把 01-17 周日算作学期内、按周次却是第 21 周），开学前一天的周日（08-30）属第 1 周、算学期内。主页 `HomeSchedule.status` 直接按 teachingWeek 判断，与这套边界天然一致
+- 课表页放假页（末周之后多一页「放假中」）由 `ScheduleConfig.isOnVacation(on:schedules:)` 判定：当前课表教学周 > totalWeeks（晚于末日），且另有课表在末日之后开学、今天早于其中最早一个的**开学日**（按北京日比较）；没有后续课表不显示。与 Flutter `_computeShowVacationPage`、小组件 `isOnVacation` 同一规则（改一侧同步另一侧）。下学期一端按开学日而非教学周：周一开学时开学前一天的周日仍算放假，与小组件、主页 afterTerm 的开学倒计时（`findNextSemester` 比开学日）一致。放假中冷启动/切表/「回到本周」直接落到放假页（同 Flutter `_indexForToday`），副标题状态「放假中」描述今天、翻回各周照样显示
 
 ### 字符串目录（`BugaoshanSwift/Localizable.xcstrings`）
 
@@ -122,6 +129,13 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 因此根页面标题/操作只能放在页面内容里：课表页内顶栏用 `.buttonStyle(.glass)` 圆钮 + Menu 标题菜单；校园/我的用内容内 largeTitle，左缘对齐 16pt
 - 已实测排除的方案：每 tab 独立栈 + UIKit `hidesBottomBarWhenPushed`（SwiftUI 在中间插了 TabHostingController，无效）；外层栈里每 tab 再套 NavigationStack（被压平，导航栏不显示）；`.toolbar(.hidden, for: .tabBar)`（胶囊先行退场、转场生硬）
 - 二级页内嵌 TabView（如第二课堂）时 `Tab(role: .search)` + `.searchable` 不出搜索框，改用 `.safeAreaBar(edge: .top)` 放页内搜索框
+
+### 主页（`Features/Home/`）
+
+- 主页是默认首个 tab（用户拍板）：周次与校历（大字周次 + 学期进度环，下面两条最近的校历事件倒计时）→ 今日课程（上课中进度条 + 剩余时间、下一节开课倒计时、已下课变淡；今天没课或已上完时预告「明天」）→ 近期考试（**有则显示**，无考试/未登录整节隐藏）。设备时区不是东八区时课程分区页脚提示「时间均为北京时间」
+- 老用户的 dock 已持久化：`AppConfig.migratedDockIds` 借 `dock_home_migrated` 标记一次性把 `home` 插到最前，之后用户在 Dock 设置里移除主页不会被加回
+- 考表缓存 `ExamScheduleStore`（`AppEnvironment.examSchedule`，UserDefaults `home_exam_cache_v1`）：冷启动即显示，已登录且距上次拉取超 30 分钟才后台刷新（下拉强制）；按账号隔离、登出清空、失败保留旧数据；考表页加载成功也写入它
+- 教学周归属用 `ScheduleConfig.teachingWeek(of:)`（见「关键移植约束」），保证主页「今天的课」与课表网格、日历导出、小组件同一天
 
 ### 原生化 ≠ 全部塞进列表
 

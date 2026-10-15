@@ -228,7 +228,7 @@ private enum CourseStyleDemo {
         c.afternoonSections = 2
         c.eveningSections = 1
         // 学期起点对齐到 7 周前 → 当前教学周 ≈ 8，表头日期真实滚动
-        c.semesterStartDate = Calendar.current.date(byAdding: .day, value: -7 * 7, to: Date())!
+        c.semesterStartDate = BeijingTime.calendar.date(byAdding: .day, value: -7 * 7, to: Date())!
         return c
     }()
 

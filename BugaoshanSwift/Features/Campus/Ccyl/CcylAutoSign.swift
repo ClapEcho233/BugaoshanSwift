@@ -27,7 +27,7 @@ struct CcylSignRecord: Codable, Equatable, Sendable {
 enum CcylSignDate {
 
     /// 支持：epoch 秒(10位)/毫秒(13位) 数字串、yyyy-MM-dd[ H:m[:s]]、yyyy/M/d[ H:m[:s]]
-    /// 服务器为北京时间；设备时区即本地（中国）时区，Calendar.current 直接可用。
+    /// 服务器给的是北京钟面时间：按北京时区换算成绝对时刻（设备不在东八区时也正确）。
     static func parse(_ raw: String?) -> Date? {
         guard let raw else { return nil }
         let s = raw.trimmingCharacters(in: .whitespaces)
@@ -56,7 +56,8 @@ enum CcylSignDate {
         var comps = DateComponents()
         comps.year = y; comps.month = mo; comps.day = da
         comps.hour = h; comps.minute = mi; comps.second = sec
-        return Calendar.current.date(from: comps)
+        comps.timeZone = BeijingTime.timeZone
+        return BeijingTime.calendar.date(from: comps)
     }
 }
 
@@ -424,6 +425,7 @@ final class CcylAutoSignManager: ObservableObject {
     static let checkTimeFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "HH:mm"
+        f.timeZone = BeijingTime.timeZone
         return f
     }()
 }

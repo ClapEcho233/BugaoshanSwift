@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// ICS 生成（对应 lib/services/ics_service.dart）：
 /// 伪 VTIMEZONE 固定 +0800；课程逐周 VEVENT；UID 方案支撑跨版本去重。
@@ -43,7 +42,8 @@ enum IcsBuilder {
     /// 文件名：{semesterName sanitize}.ics
     static func courseScheduleIcs(config: ScheduleConfig, courses: [Course]) -> String {
         var lines = [header(productName: "Course Schedule")]
-        let calendar = Calendar(identifier: .gregorian)
+        // 课程日是北京日历日（dateForCourseDay 返回北京零点），按北京日历取年月日
+        let calendar = BeijingTime.calendar
         for course in courses {
             for week in course.startWeek...course.endWeek where course.isActive(inWeek: week) {
                 let date = config.dateForCourseDay(week: week, dayOfWeek: course.dayOfWeek)
@@ -116,7 +116,7 @@ enum IcsBuilder {
 
     static func academicCalendarIcs(semester: AcademicCalendarSemester) -> String {
         var lines = [header(productName: "Academic Calendar")]
-        let calendar = Calendar(identifier: .gregorian)
+        let calendar = BeijingTime.calendar
         for event in semester.events {
             let startComps = calendar.dateComponents([.year, .month, .day], from: event.date)
             let endComps = calendar.dateComponents([.year, .month, .day], from: event.endDate ?? event.date)
@@ -212,58 +212,3 @@ enum IcsBuilder {
 }
 
 import CryptoKit
-
-// MARK: - 北京时间（对应 beijing_time.dart：固定 UTC+8，不依赖设备时区）
-
-enum BeijingTime {
-    static let timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
-
-    /// 复用 Gregorian 日历：Calendar 构造/桥接成本高，而 date/startOfDayUtc
-    /// 在电费趋势图每次 body 求值计算时间范围时都会调用，必须避免反复创建。
-    /// Calendar 为值类型、所调方法均为只读，静态共享安全（语义与逐次创建一致）。
-    private static let calendar = Calendar(identifier: .gregorian)
-
-    /// DateFormatter 构造成本高（毫秒级），按 pattern 缓存复用；
-    /// 趋势图轴标签与采样列表在 body 中高频调用。Formatter 非线程安全，
-    /// 取用与格式化均在锁内完成。
-    private static let formatterCache = OSAllocatedUnfairLock(
-        initialState: [String: DateFormatter]())
-
-    /// 北京日历日 y/m/d + h/m → UTC Date
-    static func date(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0) -> Date {
-        var comps = DateComponents()
-        comps.year = year
-        comps.month = month
-        comps.day = day
-        comps.hour = hour
-        comps.minute = minute
-        comps.timeZone = timeZone
-        return calendar.date(from: comps)!
-    }
-
-    /// utcTime 所在北京日 00:00 对应的 UTC 即时
-    static func startOfDayUtc(of utcTime: Date) -> Date {
-        let comps = calendar.dateComponents(in: timeZone, from: utcTime)
-        return date(year: comps.year!, month: comps.month!, day: comps.day!)
-    }
-
-    static func startOfTodayUtc() -> Date {
-        startOfDayUtc(of: Date())
-    }
-
-    /// 按北京时区格式化
-    static func format(_ utcTime: Date, pattern: String) -> String {
-        formatterCache.withLock { cache in
-            let formatter: DateFormatter
-            if let cached = cache[pattern] {
-                formatter = cached
-            } else {
-                formatter = DateFormatter()
-                formatter.timeZone = timeZone
-                formatter.dateFormat = pattern
-                cache[pattern] = formatter
-            }
-            return formatter.string(from: utcTime)
-        }
-    }
-}

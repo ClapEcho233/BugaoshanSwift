@@ -74,9 +74,9 @@ struct ScheduleConfig: Codable, Equatable, Identifiable, Sendable {
 
     /// 当前时间所在的节次（1-based）：now 落在 [start, end) 区间内才算，
     /// 课间/课前/课后返回 nil。供课表高亮「正在上」的课程与当前节号。
+    /// 节次表是北京钟面时间，now 按北京时间取分钟数（不看设备时区的钟面数字）
     func currentSection(at now: Date = Date()) -> Int? {
-        let comps = Calendar.current.dateComponents([.hour, .minute], from: now)
-        let minuteOfDay = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        let minuteOfDay = BeijingTime.minuteOfDay(now)
         for (index, slot) in timeSlots.enumerated()
         where minuteOfDay >= slot.startMinuteOfDay && minuteOfDay < slot.endMinuteOfDay {
             return index + 1
@@ -85,27 +85,75 @@ struct ScheduleConfig: Codable, Equatable, Identifiable, Sendable {
     }
 
     var semesterEndDate: Date {
-        Calendar.current.date(byAdding: .day, value: totalWeeks * 7 - 1, to: semesterStartDate)!
+        Self.semesterEndDate(start: semesterStartDate, totalWeeks: totalWeeks)
     }
 
-    /// 当前教学周：以 semesterStartDate 为第 1 周第 1 天，每 7 天进一周；
-    /// 学期前返回 1；无 totalWeeks 上限钳制
+    /// day 所在北京日属于第几教学周（不钳制，可能 ≤0 或超过总周数）
+    func teachingWeek(of day: Date) -> Int {
+        Self.teachingWeek(of: day, semesterStart: semesterStartDate)
+    }
+
+    /// 「某天属于哪一周」的唯一口径（课表、主页、校历共用；小组件 computeTeachingWeek 是同一公式的复制）：
+    /// `dateForCourseDay` 的逆映射——教务把周日挂在下一个周一所在的教学周。
+    /// 周一开学的学期不能按「距开学天数 / 7」算：那会把周末的周日归到上一周，
+    /// 课表「本周」、今天高亮、小组件周日的课都会错一周（取到另一天的课）。
+    /// 周日开学的学期两种算法结果相同
+    static func teachingWeek(of day: Date, semesterStart: Date) -> Int {
+        let mondayOffset = ((1 - semesterStart.dartWeekday) % 7 + 7) % 7
+        let weekday = day.dartWeekday
+        let daysFromMonday = weekday == 7 ? -1 : weekday - 1
+        // 星期已对齐，delta 恒为 7 的倍数，整除即精确（负数同样精确）
+        let delta = day.days(since: semesterStart) - mondayOffset - daysFromMonday
+        return delta / 7 + 1
+    }
+
+    /// 学期最后一天 = 第 totalWeeks 周的周六（该周最后一天；随后的周日已归第 totalWeeks+1 周）。
+    /// 周日开学时即 start + totalWeeks*7 - 1；周一开学时比它早一天
+    /// （2026 秋 08-31 开学、20 周 → 2027-01-16 周六，校历考试周同日结束、01-17 起寒假）
+    static func semesterEndDate(start: Date, totalWeeks: Int) -> Date {
+        dateForCourseDay(week: totalWeeks, dayOfWeek: 6, semesterStart: start)
+    }
+
+    /// 课表页是否显示放假页（Flutter CoursePageController._computeShowVacationPage；小组件 isOnVacation
+    /// 同一规则，改一侧须同步另一侧）：本学期已结束（day 的教学周超过 totalWeeks，即晚于末周周六
+    /// semesterEndDate，与主页 HomeSchedule.status 的 afterTerm 同一边界），另有课表在本学期末日之后开学，
+    /// 且 day 早于其中最早一个的开学日。没有后续课表时不知道假期何时结束，不算放假。
+    /// 均按北京日比较（新建课表的开学日带当天时刻，不能直接比较 Date）
+    func isOnVacation(on day: Date, schedules: [ScheduleConfig]) -> Bool {
+        guard totalWeeks > 0, teachingWeek(of: day) > totalWeeks else { return false }
+        let end = semesterEndDate
+        let nextStart = schedules
+            .filter { $0.id != id && $0.semesterStartDate.days(since: end) > 0 }
+            .map(\.semesterStartDate)
+            .min()
+        guard let nextStart else { return false }
+        return nextStart.days(since: day) > 0
+    }
+
+    /// 当前教学周（课表页「本周」）：teachingWeek 钳到 ≥1（学期前返回 1）；无 totalWeeks 上限钳制
     func getCurrentWeek(from now: Date = Date()) -> Int {
-        let today = now.startOfDay
-        let start = semesterStartDate.startOfDay
-        if today < start { return 1 }
-        let days = today.days(since: start)
-        return days / 7 + 1
+        max(1, teachingWeek(of: now))
     }
 
     /// 第 week 周 dayOfWeek（1=周一…7=周日）对应的日期。
     /// 周日语义：教务把周日挂在同一教学周内（周日=本周周一的前一天）。
     func dateForCourseDay(week: Int, dayOfWeek: Int) -> Date {
-        let startWeekday = semesterStartDate.dartWeekday
-        let mondayOffset = ((1 - startWeekday) % 7 + 7) % 7
+        Self.dateForCourseDay(week: week, dayOfWeek: dayOfWeek, semesterStart: semesterStartDate)
+    }
+
+    static func dateForCourseDay(week: Int, dayOfWeek: Int, semesterStart: Date) -> Date {
+        let mondayOffset = ((1 - semesterStart.dartWeekday) % 7 + 7) % 7
         let daysFromMonday = dayOfWeek == 7 ? -1 : dayOfWeek - 1
         let offset = (week - 1) * 7 + mondayOffset + daysFromMonday
-        return Calendar.current.date(byAdding: .day, value: offset, to: semesterStartDate)!
+        return BeijingTime.calendar.date(byAdding: .day, value: offset, to: semesterStart)!
+    }
+
+    /// 某天第 section 节（1-based）的上课/下课绝对时刻；节次越界返回 nil
+    func sectionInterval(on day: Date, startSection: Int, endSection: Int) -> DateInterval? {
+        guard startSection >= 1, endSection >= startSection, endSection <= timeSlots.count else { return nil }
+        let start = BeijingTime.date(on: day, minuteOfDay: timeSlots[startSection - 1].startMinuteOfDay)
+        let end = BeijingTime.date(on: day, minuteOfDay: timeSlots[endSection - 1].endMinuteOfDay)
+        return end > start ? DateInterval(start: start, end: end) : nil
     }
 
     // MARK: - Codable（键名与 Dart toJson 逐字一致）
@@ -190,6 +238,9 @@ struct ScheduleConfig: Codable, Equatable, Identifiable, Sendable {
     }
 
     // MARK: - 日期编解码（yyyy-MM-dd，月/日 padLeft 2 位）
+    //
+    // 字符串是北京日历日：解析为北京零点的绝对时刻，格式化按北京日历取年月日。
+    // 两侧同一时区，存库/读库往返不随设备时区漂移
 
     static func parseDate(_ string: String) -> Date? {
         let parts = string.split(separator: "-")
@@ -202,11 +253,12 @@ struct ScheduleConfig: Codable, Equatable, Identifiable, Sendable {
         components.month = month
         components.day = day
         components.hour = 0
-        return Calendar(identifier: .gregorian).date(from: components)
+        components.timeZone = BeijingTime.timeZone
+        return BeijingTime.calendar.date(from: components)
     }
 
     static func formatDate(_ date: Date) -> String {
-        let comps = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        let comps = BeijingTime.calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
     }
 

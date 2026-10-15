@@ -82,7 +82,8 @@ final class CcylSigningTests: XCTestCase {
     // MARK: - CcylSignDate.parse
 
     func testDateParsingFormats() {
-        let c = Calendar.current
+        // 服务端给北京钟面时间，解析结果是对应的北京时刻
+        let c = BeijingTime.calendar
         func comps(_ y: Int, _ mo: Int, _ d: Int, _ h: Int, _ mi: Int, _ s: Int = 0) -> DateComponents {
             var x = DateComponents(); x.year = y; x.month = mo; x.day = d; x.hour = h; x.minute = mi; x.second = s
             return x
@@ -129,8 +130,7 @@ final class CcylSigningTests: XCTestCase {
     }
 
     private func date(_ h: Int, _ m: Int = 0) -> Date {
-        var c = DateComponents(); c.year = 2025; c.month = 9; c.day = 27; c.hour = h; c.minute = m
-        return Calendar.current.date(from: c)!
+        BeijingTime.date(year: 2025, month: 9, day: 27, hour: h, minute: m)
     }
 
     func testPlanDuringActivitySignsInOnly() {

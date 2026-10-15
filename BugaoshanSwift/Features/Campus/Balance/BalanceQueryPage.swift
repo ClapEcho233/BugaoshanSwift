@@ -60,7 +60,7 @@ struct BalanceQueryPage: View {
     /// 趋势时间范围由用户选择（对应 Flutter BalanceTrendRangeSelector，默认近 7 天）
     @State private var trendRange = BalanceTrendRange.days7
     /// 自定义起止日期（仅年月日有效，按北京日历日解释），默认近 7 天
-    @State private var customStart = Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date()
+    @State private var customStart = BeijingTime.calendar.date(byAdding: .day, value: -6, to: Date()) ?? Date()
     @State private var customEnd = Date()
     /// 各类型全部历史（数据库仅保留 365 天，按时间升序）。时间范围在内存中筛选：
     /// 切换 7/30/90 天时坐标域与数据同一帧更新，不会先按新坐标域画旧数据、
@@ -329,7 +329,7 @@ struct BalanceQueryPage: View {
 
     /// 自定义范围最早可选日：一年前（历史记录仅保留 365 天）
     private var earliestCustomDate: Date {
-        Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
+        BeijingTime.calendar.date(byAdding: .year, value: -1, to: Date()) ?? Date()
     }
 
     /// 趋势查询条件：类型或时间范围变化即视为新查询（重置选中态与记录展开）

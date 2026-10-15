@@ -24,6 +24,46 @@
         }
       }
     },
+    "· %lld 个未签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %lld pending"
+          }
+        }
+      }
+    },
+    "（单）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Odd)"
+          }
+        }
+      }
+    },
+    "（双）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Even)"
+          }
+        }
+      }
+    },
+    "/ %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/ %@ credits"
+          }
+        }
+      }
+    },
     "%.1f 学时" : {
       "localizations" : {
         "en" : {
@@ -64,32 +104,6 @@
         }
       }
     },
-    "%@ %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ %3$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ %3$@"
-          }
-        }
-      }
-    },
-    "%@ / %@ 学分" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ / %2$@ credits"
-          }
-        }
-      }
-    },
     "%@ · %@校区" : {
       "localizations" : {
         "en" : {
@@ -118,6 +132,32 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld 门"
+          }
+        }
+      }
+    },
+    "%@ / %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ credits"
+          }
+        }
+      }
+    },
+    "%@ %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ %3$@"
           }
         }
       }
@@ -218,6 +258,52 @@
         }
       }
     },
+    "%lld 分钟后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in %lld min"
+          }
+        }
+      }
+    },
+    "%lld 天后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in %lld days"
+          }
+        }
+      }
+    },
+    "%lld 小时 %lld 分后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in %1$lld hr %2$lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 小时 %2$lld 分后"
+          }
+        }
+      }
+    },
+    "%lld 小时后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in %lld hr"
+          }
+        }
+      }
+    },
     "%lld 座" : {
       "localizations" : {
         "en" : {
@@ -268,16 +354,6 @@
         }
       }
     },
-    "/ %@ 学分" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "/ %@ credits"
-          }
-        }
-      }
-    },
     "0-365 天，0 表示最长有效期 6 年" : {
       "localizations" : {
         "en" : {
@@ -290,6 +366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "0-365 天，0 表示最长有效期 6 年"
+          }
+        }
+      }
+    },
+    "7 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 Days"
           }
         }
       }
@@ -330,12 +416,12 @@
         }
       }
     },
-    "7 天" : {
+    "90 天" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "7 Days"
+            "value" : "90 Days"
           }
         }
       }
@@ -352,16 +438,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "800/1000米跑"
-          }
-        }
-      }
-    },
-    "90 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "90 Days"
           }
         }
       }
@@ -416,6 +492,16 @@
         }
       }
     },
+    "GitHub 仓库" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub Repo"
+          }
+        }
+      }
+    },
     "GPA" : {
       "localizations" : {
         "en" : {
@@ -432,12 +518,12 @@
         }
       }
     },
-    "GitHub 仓库" : {
+    "iOS 原生重制版" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GitHub Repo"
+            "value" : "Native iOS Remake"
           }
         }
       }
@@ -506,26 +592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "W Warning"
-          }
-        }
-      }
-    },
-    "iOS 原生重制版" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Native iOS Remake"
-          }
-        }
-      }
-    },
-    "· %lld 个未签" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %lld pending"
           }
         }
       }
@@ -894,6 +960,17 @@
         }
       }
     },
+    "主页" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
+        }
+      }
+    },
     "主题色" : {
       "localizations" : {
         "en" : {
@@ -954,6 +1031,36 @@
     "仅在签到/签退时间段内可提交" : {
 
     },
+    "今天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        }
+      }
+    },
+    "今天没有课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No classes today"
+          }
+        }
+      }
+    },
+    "今日课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's Classes"
+          }
+        }
+      }
+    },
     "从分享文件导入（粘贴 JSON）" : {
       "localizations" : {
         "en" : {
@@ -990,6 +1097,16 @@
         }
       }
     },
+    "从教务系统导入，或从其他设备分享的文件导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import from the academic system or a file shared from another device"
+          }
+        }
+      }
+    },
     "从教务系统导入课表" : {
       "localizations" : {
         "en" : {
@@ -1002,16 +1119,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从教务系统导入课表"
-          }
-        }
-      }
-    },
-    "从教务系统导入，或从其他设备分享的文件导入" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import from the academic system or a file shared from another device"
           }
         }
       }
@@ -1329,6 +1436,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disable Developer Mode"
+          }
+        }
+      }
+    },
+    "最终用户许可协议" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End User License Agreement"
+          }
+        }
+      }
+    },
+    "最近采样" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Sample"
+          }
+        }
+      }
+    },
+    "最长有效期6年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max 6 years"
           }
         }
       }
@@ -1800,6 +1937,16 @@
     },
     "历年综测报告" : {
 
+    },
+    "去导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import"
+          }
+        }
+      }
     },
     "去登录" : {
       "localizations" : {
@@ -2296,17 +2443,6 @@
         }
       }
     },
-    "墨灰" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slate Gray"
-          }
-        }
-      }
-    },
     "处理进度" : {
       "localizations" : {
         "en" : {
@@ -2359,6 +2495,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Large"
+          }
+        }
+      }
+    },
+    "天后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "days"
+          }
+        }
+      }
+    },
+    "天后开学" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "days to term"
           }
         }
       }
@@ -2738,6 +2894,16 @@
         }
       }
     },
+    "导入后这里会显示每天的课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import a schedule to see your daily classes here"
+          }
+        }
+      }
+    },
     "导入失败" : {
       "localizations" : {
         "en" : {
@@ -2933,6 +3099,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld uploaded"
+          }
+        }
+      }
+    },
+    "已下课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ended"
           }
         }
       }
@@ -4525,12 +4701,32 @@
         }
       }
     },
+    "时间均为北京时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All times are Beijing Time (UTC+8)."
+          }
+        }
+      }
+    },
     "时间范围" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time Range"
+          }
+        }
+      }
+    },
+    "明天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomorrow"
           }
         }
       }
@@ -4933,36 +5129,6 @@
         }
       }
     },
-    "最终用户许可协议" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "End User License Agreement"
-          }
-        }
-      }
-    },
-    "最近采样" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last Sample"
-          }
-        }
-      }
-    },
-    "最长有效期6年" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Max 6 years"
-          }
-        }
-      }
-    },
     "有改动未应用" : {
       "localizations" : {
         "en" : {
@@ -5273,6 +5439,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pine Green"
+          }
+        }
+      }
+    },
+    "查看全部 %lld 场考试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View All %lld Exams"
           }
         }
       }
@@ -7329,10 +7505,10 @@
     "计入 %lld" : {
 
     },
-    "计分活动" : {
+    "计分：%@" : {
 
     },
-    "计分：%@" : {
+    "计分活动" : {
 
     },
     "计划完成度" : {
@@ -8132,6 +8308,16 @@
     "输入现场公布的验证码" : {
 
     },
+    "近期考试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming Exams"
+          }
+        }
+      }
+    },
     "返校报备" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8149,6 +8335,42 @@
         }
       }
     },
+    "还剩 %lld 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min left"
+          }
+        }
+      }
+    },
+    "还剩 %lld 小时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hr left"
+          }
+        }
+      }
+    },
+    "还剩 %lld 小时 %lld 分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld hr %2$lld min left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩 %1$lld 小时 %2$lld 分"
+          }
+        }
+      }
+    },
     "还差 %@ 学分" : {
       "localizations" : {
         "en" : {
@@ -8159,12 +8381,44 @@
         }
       }
     },
+    "还没有课表" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Schedule Yet"
+          }
+        }
+      }
+    },
     "进行中" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In Progress"
+          }
+        }
+      }
+    },
+    "进行中 · 还剩 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ongoing · %lld day left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ongoing · %lld days left"
+                }
+              }
+            }
           }
         }
       }
@@ -8713,6 +8967,16 @@
         }
       }
     },
+    "验证码（不区分大小写）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captcha (case-insensitive)"
+          }
+        }
+      }
+    },
     "验证码加载失败" : {
       "localizations" : {
         "en" : {
@@ -8723,12 +8987,13 @@
         }
       }
     },
-    "验证码（不区分大小写）" : {
+    "墨灰" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Captcha (case-insensitive)"
+            "value" : "Slate Gray"
           }
         }
       }
@@ -8755,26 +9020,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认课表"
-          }
-        }
-      }
-    },
-    "（单）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (Odd)"
-          }
-        }
-      }
-    },
-    "（双）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (Even)"
           }
         }
       }

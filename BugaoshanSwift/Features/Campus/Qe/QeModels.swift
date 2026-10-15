@@ -139,6 +139,7 @@ enum QeTimeRange {
     private static let shortFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "MM-dd HH:mm"
+        f.timeZone = BeijingTime.timeZone
         return f
     }()
 

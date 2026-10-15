@@ -37,7 +37,7 @@ struct CourseGridHeader: View {
             ForEach(0..<dayCount, id: \.self) { index in
                 let day = dayOfWeek(for: index)
                 let date = config.dateForCourseDay(week: week, dayOfWeek: day)
-                let isToday = showDates && week == todayWeek && Calendar.current.isDate(date, inSameDayAs: Date())
+                let isToday = showDates && week == todayWeek && BeijingTime.isSameDay(date, Date())
                 VStack(spacing: 2) {
                     Text(weekdayName(day))
                         .font(.caption.weight(isToday ? .bold : .regular))
@@ -62,7 +62,7 @@ struct CourseGridHeader: View {
     }
 
     private func dateText(_ date: Date) -> String {
-        let comps = Calendar.current.dateComponents([.month, .day], from: date)
+        let comps = BeijingTime.calendar.dateComponents([.month, .day], from: date)
         return "\(comps.month!)/\(comps.day!)"
     }
 
@@ -211,8 +211,7 @@ struct CourseGridDayColumns: View {
         let dayCourses = visibleCourses(dayOfWeek: day)
         // 今天且正在浏览本周 → 当前时刻所在节次；据此高亮「正在上」的课程
         let isToday = week == todayWeek
-            && Calendar.current.isDate(
-                config.dateForCourseDay(week: week, dayOfWeek: day), inSameDayAs: now)
+            && BeijingTime.isSameDay(config.dateForCourseDay(week: week, dayOfWeek: day), now)
         let currentSection = isToday ? config.currentSection(at: now) : nil
         return ZStack(alignment: .topLeading) {
             // 节次网格底
@@ -263,8 +262,7 @@ struct CourseGridDayColumns: View {
               course.startSection <= section, section <= course.endSection,
               course.startSection - 1 < config.timeSlots.count,
               course.endSection - 1 < config.timeSlots.count else { return nil }
-        let comps = Calendar.current.dateComponents([.hour, .minute], from: now)
-        let minuteOfDay = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        let minuteOfDay = BeijingTime.minuteOfDay(now)
         let start = config.timeSlots[course.startSection - 1].startMinuteOfDay
         let end = config.timeSlots[course.endSection - 1].endMinuteOfDay
         guard end > start else { return nil }

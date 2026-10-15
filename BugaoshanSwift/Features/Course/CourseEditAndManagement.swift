@@ -345,7 +345,7 @@ struct ImportScheduleSheet: View {
                 let parsed = try JwxtParser.parse(jsonString: trimmed)
                 var config = parsed.suggestedConfig
                 config.id = String(Int(Date().timeIntervalSince1970 * 1000))
-                let now = Calendar.current.dateComponents([.month, .day], from: Date())
+                let now = BeijingTime.calendar.dateComponents([.month, .day], from: Date())
                 config.semesterName = "导入的课表 \(now.month!)月\(now.day!)日"
                 try JwxtParser.validate(config: config, courses: parsed.courses)
                 await provider.importSchedule(config: &config, courses: parsed.courses) { _ in

@@ -8,13 +8,14 @@ struct AcademicCalendarEvent: Codable, Equatable, Sendable {
     /// holiday / exam / start / course / event
     var tag: String
 
+    /// 按北京日比较：事件末日当天全天都算进行中（传入任意时刻均可，不只零点）
     func isActive(on target: Date) -> Bool {
-        let upper = endDate ?? date
-        return target >= date && target <= upper
+        let day = target.startOfDay
+        return day >= date.startOfDay && day <= (endDate ?? date).startOfDay
     }
 
     func isFinished(on target: Date) -> Bool {
-        target > (endDate ?? date)
+        target.startOfDay > (endDate ?? date).startOfDay
     }
 
     func getDaysDifference(target: Date) -> Int {
@@ -56,23 +57,22 @@ struct AcademicCalendarSemester: Codable, Equatable, Sendable {
     var totalWeeks: Int
     var events: [AcademicCalendarEvent]
 
-    /// (days/7).floor()+1；学期前或超过 totalWeeks 返回 nil
+    /// target 所在北京日的教学周（与课表同一口径 `ScheduleConfig.teachingWeek`）；
+    /// 不在 1...totalWeeks 内返回 nil。周一开学时开学前一天的周日已是第 1 周
     func getCurrentWeek(on target: Date) -> Int? {
-        let start = startDate.startOfDay
-        let today = target.startOfDay
-        if today < start { return nil }
-        let days = today.days(since: start)
-        let week = days / 7 + 1
+        let week = ScheduleConfig.teachingWeek(of: target, semesterStart: startDate)
         return week >= 1 && week <= totalWeeks ? week : nil
     }
 
+    /// 学期内 ⟺ 教学周在 1...totalWeeks（与 getCurrentWeek 同一判定，按北京日比较、末日全天都算）。
+    /// 周日开学即 [startDate, endDate]；周一开学还含开学前一天的周日（课表第 1 周周日列）
     func isDateInSemester(_ target: Date) -> Bool {
-        let end = Calendar.current.date(byAdding: .day, value: totalWeeks * 7 - 1, to: startDate)!
-        return target >= startDate && target <= end
+        getCurrentWeek(on: target) != nil
     }
 
+    /// 最后一天：第 totalWeeks 周的周六（见 `ScheduleConfig.semesterEndDate(start:totalWeeks:)`）
     var endDate: Date {
-        Calendar.current.date(byAdding: .day, value: totalWeeks * 7 - 1, to: startDate)!
+        ScheduleConfig.semesterEndDate(start: startDate, totalWeeks: totalWeeks)
     }
 
     /// 第一个 label 含「报到」的事件
@@ -105,9 +105,9 @@ struct AcademicCalendarSemester: Codable, Equatable, Sendable {
                 }
             }
         }
-        let comps = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: startDate)
+        let comps = BeijingTime.calendar.dateComponents([.year, .month], from: startDate)
         if let byYearMonth = schedules.first(where: { schedule in
-            Calendar(identifier: .gregorian).dateComponents([.year, .month], from: schedule.startDate) == comps
+            BeijingTime.calendar.dateComponents([.year, .month], from: schedule.startDate) == comps
         }) {
             return byYearMonth.id
         }

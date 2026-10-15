@@ -23,7 +23,6 @@ struct CoursePage: View {
     @StateObject private var provider: CourseProvider
 
     @State private var pageIndex = 0
-    @State private var showVacationPage = false
     /// 详情/编辑共用一个呈现槽（单一 sheet(item:)）：
     /// 冷启动后首次「详情→编辑」若用两个独立 sheet 状态，编辑 sheet 的
     /// content 会在旧状态快照中求值（editingCourse 仍为 nil）而弹出新建；
@@ -67,6 +66,12 @@ struct CoursePage: View {
         }
         .onChange(of: provider.config?.id) {
             resetToToday()
+        }
+        .onChange(of: showVacationPage) { _, available in
+            // 放假页消失（如删掉了下学期课表）时，停在放假页的页码已越界，落回末周
+            guard !available, let scheduleConfig = provider.config,
+                  pageIndex >= scheduleConfig.totalWeeks else { return }
+            pageIndex = scheduleConfig.totalWeeks - 1
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -112,8 +117,14 @@ struct CoursePage: View {
 
     // MARK: - 主体
 
+    /// 今天处于两学期之间的假期：末周之后多一页放假页（规则见 ScheduleConfig.isOnVacation）
+    private var showVacationPage: Bool {
+        provider.config?.isOnVacation(on: Date(), schedules: provider.schedules) ?? false
+    }
+
     @ViewBuilder
     private func courseContent(_ scheduleConfig: ScheduleConfig) -> some View {
+        let showVacationPage = self.showVacationPage
         let pageCount = showVacationPage ? scheduleConfig.totalWeeks + 1 : scheduleConfig.totalWeeks
         let headerWeek = min(pageIndex + 1, scheduleConfig.totalWeeks)
         let isViewingVacation = showVacationPage && pageIndex >= scheduleConfig.totalWeeks
@@ -121,7 +132,7 @@ struct CoursePage: View {
         VStack(spacing: 0) {
             headerBar(
                 title: isViewingVacation ? Text("放假中") : Text("第 \(headerWeek) 周"),
-                subtitle: subtitle(scheduleConfig, visibleWeek: headerWeek, isViewingVacation: isViewingVacation),
+                subtitle: subtitle(scheduleConfig, visibleWeek: headerWeek, isOnVacation: showVacationPage),
                 pageCount: pageCount
             )
             CourseGridHeader(
@@ -142,12 +153,12 @@ struct CoursePage: View {
                 if rowHeight > autoRowHeight {
                     ScrollView(.vertical) {
                         gridBody(scheduleConfig, headerWeek: headerWeek, rowHeight: rowHeight,
-                                 gridHeight: gridHeight, style: style)
+                                 gridHeight: gridHeight, style: style, showVacationPage: showVacationPage)
                     }
                     .scrollBounceBehavior(.basedOnSize)
                 } else {
                     gridBody(scheduleConfig, headerWeek: headerWeek, rowHeight: rowHeight,
-                             gridHeight: gridHeight, style: style)
+                             gridHeight: gridHeight, style: style, showVacationPage: showVacationPage)
                 }
             }
         }
@@ -277,13 +288,15 @@ struct CoursePage: View {
         )
     }
 
-    /// 导航副标题：今天日期 · 周次状态（未开学/放假中/本周/当前第 N 周）
-    private func subtitle(_ scheduleConfig: ScheduleConfig, visibleWeek: Int, isViewingVacation: Bool) -> String {
-        let today = Date().formatted(.dateTime.month().day().weekday(.abbreviated))
+    /// 导航副标题：今天日期 · 周次状态（未开学/放假中/本周/当前第 N 周）。
+    /// 「放假中」描述今天而非所看的页：假期里翻回各周也照样显示（同 Flutter 顶栏假期徽章）
+    private func subtitle(_ scheduleConfig: ScheduleConfig, visibleWeek: Int, isOnVacation: Bool) -> String {
+        let today = Date().formatted(Date.FormatStyle.dateTime.month().day().weekday(.abbreviated).beijingTime)
         let status: String
-        if Date().startOfDay < scheduleConfig.semesterStartDate.startOfDay {
+        // 与 getCurrentWeek 同一口径：周一开学时，开学前一天的周日已属第 1 周（网格第 1 周周日列）
+        if scheduleConfig.teachingWeek(of: Date()) < 1 {
             status = String(localized: "未开学")
-        } else if isViewingVacation {
+        } else if isOnVacation {
             status = String(localized: "放假中")
         } else if visibleWeek == scheduleConfig.getCurrentWeek() {
             status = String(localized: "本周")
@@ -299,7 +312,8 @@ struct CoursePage: View {
         headerWeek: Int,
         rowHeight: Double,
         gridHeight: Double,
-        style: CourseGridStyle
+        style: CourseGridStyle,
+        showVacationPage: Bool
     ) -> some View {
         HStack(alignment: .top, spacing: 0) {
             // 节次列固定在分页视图外：横向翻周时不随页滑动
@@ -351,10 +365,15 @@ struct CoursePage: View {
 
     // MARK: - 翻周
 
+    /// 落到今天所在的页：放假中直接进放假页（同 Flutter _indexForToday，不再先停末周），
+    /// 否则当前教学周（学期前第 1 周、学期后末周）。冷启动、切换课表、「回到本周」共用
     private func resetToToday() {
         guard let scheduleConfig = provider.config else { return }
+        let target = showVacationPage
+            ? scheduleConfig.totalWeeks
+            : min(max(provider.currentWeek - 1, 0), scheduleConfig.totalWeeks - 1)
         withAnimation(config.pageAnimation) {
-            pageIndex = min(max(provider.currentWeek - 1, 0), scheduleConfig.totalWeeks - 1)
+            pageIndex = target
         }
     }
 

@@ -13,7 +13,8 @@ struct MainTabView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
 
-    @State private var selection: String = "course"
+    /// 默认停在主页；主页被移出 dock 时回落到第一个 tab（见 onAppear）
+    @State private var selection: String = "home"
 
     var body: some View {
         let visibleIds = visibleTabIds
@@ -28,7 +29,12 @@ struct MainTabView: View {
                         .tag(id)
                 }
             }
-            // 守护推送深链：切到指定 tab（消费后清空，避免返回时重复跳转）
+            .onAppear {
+                if !visibleIds.contains(selection), let first = visibleIds.first {
+                    selection = first
+                }
+            }
+            // 跨 tab 跳转（守护推送深链、主页「去导入」）：切到指定 tab（消费后清空，避免返回时重复跳转）
             .onChange(of: environment.pendingTab) { _, pending in
                 guard let pending, visibleIds.contains(pending) else { return }
                 selection = pending
@@ -50,6 +56,8 @@ struct MainTabView: View {
     @ViewBuilder
     private func tabContent(for id: String) -> some View {
         switch id {
+        case "home":
+            HomePage()
         case "course":
             CoursePage()
         case "campus":

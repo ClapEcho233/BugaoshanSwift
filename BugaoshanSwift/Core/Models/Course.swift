@@ -94,33 +94,35 @@ struct Course: Identifiable, Codable, Equatable, Hashable, Sendable {
 }
 
 // MARK: - 周界计算（Dart DateTimeExtension 语义；dayIndex 1=周一 … 7=周日）
+//
+// 全部按北京日历（BeijingTime.calendar）计算：开学日、课程日都是学校当地的日历日，
+// 设备不在东八区时用 Calendar.current 会把「今天/星期几」算到相邻一天
 
 extension Date {
-    /// Dart weekday：周一=1 … 周日=7
+    /// Dart weekday：周一=1 … 周日=7（北京日）
     var dartWeekday: Int {
-        let weekday = Calendar(identifier: .gregorian).component(.weekday, from: self)
-        return weekday == 1 ? 7 : weekday - 1
+        BeijingTime.weekday(self)
     }
 
     /// 本周周一（Dart toMonday）
     var dartMonday: Date {
-        Calendar.current.date(byAdding: .day, value: -(dartWeekday - 1), to: self)!
+        BeijingTime.calendar.date(byAdding: .day, value: -(dartWeekday - 1), to: self)!
     }
 
     /// 教务语义的「本周周日」：周日挂在同一教学周内（Dart toSunday：
     /// weekday % 7 —— 周日=7 → 0）
     var dartSunday: Date {
-        Calendar.current.date(byAdding: .day, value: -(dartWeekday % 7), to: self)!
+        BeijingTime.calendar.date(byAdding: .day, value: -(dartWeekday % 7), to: self)!
     }
 
-    /// 当天零点（公历）
+    /// 所在北京日的零点
     var startOfDay: Date {
-        Calendar.current.startOfDay(for: self)
+        BeijingTime.startOfDayUtc(of: self)
     }
 
-    /// 天数差（today.difference(start).inDays 语义，按零点算）
+    /// 天数差（today.difference(start).inDays 语义，按北京零点算）
     func days(since earlier: Date) -> Int {
-        let cal = Calendar(identifier: .gregorian)
+        let cal = BeijingTime.calendar
         let a = cal.startOfDay(for: earlier)
         let b = cal.startOfDay(for: self)
         return cal.dateComponents([.day], from: a, to: b).day ?? 0

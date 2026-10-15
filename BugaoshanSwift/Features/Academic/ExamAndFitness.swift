@@ -1,7 +1,7 @@
 import Foundation
 
 /// 考表条目（对应 exam_info.dart + _parseExamCards）
-struct ExamInfo: Identifiable, Equatable, Sendable {
+struct ExamInfo: Identifiable, Equatable, Codable, Sendable {
     var id: String { "\(courseName)-\(date)-\(timeRange)" }
     var courseName: String
     var week: String
@@ -13,21 +13,37 @@ struct ExamInfo: Identifiable, Equatable, Sendable {
     var ticketNumber: String
     var tip: String
 
-    var isPast: Bool {
-        // 按结束时间判断
+    /// 考试起止的绝对时刻：date + timeRange 是北京钟面时间，按北京时区换算；
+    /// 日期或时间段为「未知」/格式不符时返回 nil
+    var interval: DateInterval? {
         let parts = timeRange.split(separator: "-")
-        let endHM = parts.count == 2 ? parts[1].split(separator: ":") : []
         guard parts.count == 2,
               let day = ScheduleConfig.parseDate(date),
-              endHM.count == 2,
-              let hour = Int(endHM[0]), let minute = Int(endHM[1]) else {
-            return false
+              let start = Self.minuteOfDay(parts[0]),
+              let end = Self.minuteOfDay(parts[1]),
+              end > start else {
+            return nil
         }
-        var comps = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
-        comps.hour = hour
-        comps.minute = minute
-        guard let end = comps.date else { return false }
-        return end < Date()
+        return DateInterval(
+            start: BeijingTime.date(on: day, minuteOfDay: start),
+            end: BeijingTime.date(on: day, minuteOfDay: end)
+        )
+    }
+
+    /// 按结束时刻判断（与当前绝对时间比较，不看设备钟面）；时间无法解析视为未结束
+    func isPast(at now: Date = Date()) -> Bool {
+        guard let interval else { return false }
+        return interval.end < now
+    }
+
+    var isPast: Bool { isPast() }
+
+    /// "08:30" → 510
+    private static func minuteOfDay<S: StringProtocol>(_ hm: S) -> Int? {
+        let comps = hm.split(separator: ":")
+        guard comps.count == 2, let hour = Int(comps[0]), let minute = Int(comps[1]),
+              (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
+        return hour * 60 + minute
     }
 }
 

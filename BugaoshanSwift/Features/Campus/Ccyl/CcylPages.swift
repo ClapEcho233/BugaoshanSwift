@@ -528,11 +528,13 @@ enum CcylTimeDisplay {
     private static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "MM-dd HH:mm"
+        f.timeZone = BeijingTime.timeZone
         return f
     }()
     private static let timeFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "HH:mm"
+        f.timeZone = BeijingTime.timeZone
         return f
     }()
 
@@ -543,7 +545,7 @@ enum CcylTimeDisplay {
         guard let sd = CcylSignDate.parse(s), let ed = CcylSignDate.parse(e) else {
             return s.isEmpty ? e : (e.isEmpty ? s : "\(s) ~ \(e)")
         }
-        if Calendar.current.isDate(sd, inSameDayAs: ed) {
+        if BeijingTime.isSameDay(sd, ed) {
             return "\(dayFormatter.string(from: sd))~\(timeFormatter.string(from: ed))"
         }
         return "\(dayFormatter.string(from: sd)) ~ \(dayFormatter.string(from: ed))"

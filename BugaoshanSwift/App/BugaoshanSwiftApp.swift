@@ -18,6 +18,9 @@ struct BugaoshanSwiftApp: App {
                 }
             } else {
                 RootView()
+                    // 学校时间统一按北京时间：日期选择器、Text(date, style:) 等系统控件
+                    // 跟随环境时区，设备不在东八区时也按北京日历显示与取值（见 BeijingTime）
+                    .environment(\.timeZone, BeijingTime.timeZone)
                     .environmentObject(environment)
                     .environmentObject(environment.config)
                     .environmentObject(environment.authBus)

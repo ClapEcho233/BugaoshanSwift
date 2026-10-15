@@ -105,17 +105,71 @@ final class DataLayerTests: XCTestCase {
         // 2026-09-14 是周一
         config.semesterStartDate = ScheduleConfig.parseDate("2026-09-14")!
         XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-14")!), 1)
-        XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-20")!), 1)  // 周日仍在第 1 周
+        XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-19")!), 1)  // 周六仍在第 1 周
+        // 周日挂下一个周一所在的周（= dateForCourseDay 的周日列）：9-20 是第 2 周的周日，
+        // 开学前一天的 9-13 是第 1 周的周日
+        XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-20")!), 2)
+        XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-13")!), 1)
         XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-21")!), 2)
         XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-12-28")!), 16)
         // 学期前 → 1
         XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-01")!), 1)
     }
 
+    private func makeConfig(start: String, totalWeeks: Int) -> ScheduleConfig {
+        var config = ScheduleConfig()
+        config.semesterStartDate = ScheduleConfig.parseDate(start)!
+        config.totalWeeks = totalWeeks
+        return config
+    }
+
+    /// teachingWeek 与 dateForCourseDay 互逆：课表网格某周某天的日期（取北京午后任意时刻），
+    /// 归回同一教学周；getCurrentWeek 在学期内与之一致。2026 秋 08-31 周一开学、2026 春 03-08 周日开学
+    func testTeachingWeekInvertsDateForCourseDay() {
+        for config in [makeConfig(start: "2026-08-31", totalWeeks: 20), makeConfig(start: "2026-03-08", totalWeeks: 19)] {
+            for week in 1...config.totalWeeks {
+                for dow in 1...7 {
+                    let date = config.dateForCourseDay(week: week, dayOfWeek: dow).addingTimeInterval(13 * 3600)
+                    XCTAssertEqual(config.teachingWeek(of: date), week)
+                    XCTAssertEqual(config.getCurrentWeek(from: date), week)
+                }
+            }
+        }
+    }
+
+    /// 周一开学的学期，周日的周次与课表网格一致（旧算法「距开学天数 / 7」会少算一周）
+    func testMondayStartSundayWeek() {
+        let mondayStart = makeConfig(start: "2026-08-31", totalWeeks: 20)
+        func bj(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ mi: Int = 0) -> Date {
+            BeijingTime.date(year: y, month: m, day: d, hour: h, minute: mi)
+        }
+        // 开学前一天的周日挂第 1 周；再往前是学期前（不钳制为 0，getCurrentWeek 钳为 1）
+        XCTAssertEqual(mondayStart.teachingWeek(of: bj(2026, 8, 30)), 1)
+        XCTAssertEqual(mondayStart.teachingWeek(of: bj(2026, 8, 29)), 0)
+        XCTAssertEqual(mondayStart.getCurrentWeek(from: bj(2026, 8, 29)), 1)
+        // 第一个周六仍是第 1 周，随后的周日（一天之初到一天之末）归第 2 周
+        XCTAssertEqual(mondayStart.teachingWeek(of: bj(2026, 9, 5, 23, 59)), 1)
+        XCTAssertEqual(mondayStart.getCurrentWeek(from: bj(2026, 9, 6)), 2)
+        XCTAssertEqual(mondayStart.getCurrentWeek(from: bj(2026, 9, 6, 23, 59)), 2)
+        XCTAssertEqual(ScheduleConfig.formatDate(mondayStart.dateForCourseDay(week: 2, dayOfWeek: 7)), "2026-09-06")
+        // 2026-10-18 周日：第 8 周的周日列，不是第 7 周
+        XCTAssertEqual(mondayStart.getCurrentWeek(from: bj(2026, 10, 18, 9)), 8)
+        XCTAssertEqual(ScheduleConfig.formatDate(mondayStart.dateForCourseDay(week: 8, dayOfWeek: 7)), "2026-10-18")
+        XCTAssertEqual(mondayStart.getCurrentWeek(from: bj(2026, 10, 14, 23, 59)), 7)
+        // 第 20 周止于 2027-01-16（周六）；01-17 周日已是第 21 周（getCurrentWeek 不钳上限）
+        XCTAssertEqual(mondayStart.getCurrentWeek(from: bj(2027, 1, 16, 12)), 20)
+        XCTAssertEqual(mondayStart.getCurrentWeek(from: bj(2027, 1, 17, 12)), 21)
+    }
+
     /// 起点为周日（2026-09-13 周日）：周日属于第 1 教学周
     func testSundayStartSemester() {
         var config = ScheduleConfig()
         config.semesterStartDate = ScheduleConfig.parseDate("2026-09-13")!
+        // 周次与「距开学天数 / 7」一致：起点周日为第 1 周，周六仍是第 1 周，下一个周日进第 2 周
+        XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-13")!), 1)
+        XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-19")!), 1)
+        XCTAssertEqual(config.getCurrentWeek(from: ScheduleConfig.parseDate("2026-09-20")!), 2)
+        XCTAssertEqual(config.teachingWeek(of: ScheduleConfig.parseDate("2026-09-12")!), 0)
         // 第 1 周的周一 = 9-14
         let monday = config.dateForCourseDay(week: 1, dayOfWeek: 1)
         XCTAssertEqual(ScheduleConfig.formatDate(monday), "2026-09-14")
@@ -142,11 +196,9 @@ final class DataLayerTests: XCTestCase {
     /// 默认时间表（8:00 起，45+10）：第 1 节 08:00-08:45、第 2 节 08:55-09:40…
     func testCurrentSection() {
         let config = ScheduleConfig()
+        // 节次表是北京钟面时间：用北京时刻构造（与设备时区无关）
         func at(_ h: Int, _ m: Int) -> Date {
-            var comps = DateComponents()
-            comps.year = 2026; comps.month = 9; comps.day = 15
-            comps.hour = h; comps.minute = m
-            return Calendar.current.date(from: comps)!
+            BeijingTime.date(year: 2026, month: 9, day: 15, hour: h, minute: m)
         }
         XCTAssertEqual(config.currentSection(at: at(8, 0)), 1)    // 含开始时刻
         XCTAssertEqual(config.currentSection(at: at(8, 44)), 1)
@@ -222,17 +274,89 @@ final class DataLayerTests: XCTestCase {
     // MARK: - AcademicCalendar
 
     func testAcademicCalendarSemester() {
+        // 2026-09-14 周一开学，18 周：周次与课表同一口径（周日挂下一个周一所在的周）
         let semester = AcademicCalendarSemester(
             name: "2026-2027学年秋季学期",
             startDate: ScheduleConfig.parseDate("2026-09-14")!,
             totalWeeks: 18
         )
         XCTAssertEqual(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2026-09-14")!), 1)
-        XCTAssertEqual(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2027-01-17")!), 18)
-        XCTAssertNil(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2027-01-18")!))
+        XCTAssertEqual(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2026-09-19")!), 1)
+        XCTAssertEqual(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2026-09-20")!), 2)
+        // 开学前一天的周日是第 1 周周日列；再往前是学期前
+        XCTAssertEqual(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2026-09-13")!), 1)
+        XCTAssertNil(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2026-09-12")!))
         XCTAssertNil(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2026-09-01")!))
-        // endDate = start + 18*7 - 1
-        XCTAssertEqual(ScheduleConfig.formatDate(semester.endDate), "2027-01-17")
+        // 第 18 周止于 2027-01-16（周六）；01-17 周日已是第 19 周 → 学期外
+        XCTAssertEqual(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2027-01-16")!), 18)
+        XCTAssertNil(semester.getCurrentWeek(on: ScheduleConfig.parseDate("2027-01-17")!))
+        XCTAssertEqual(ScheduleConfig.formatDate(semester.endDate), "2027-01-16")
+        XCTAssertTrue(semester.isDateInSemester(ScheduleConfig.parseDate("2026-09-13")!))
+        XCTAssertTrue(semester.isDateInSemester(ScheduleConfig.parseDate("2027-01-16")!))
+        XCTAssertFalse(semester.isDateInSemester(ScheduleConfig.parseDate("2027-01-17")!))
+    }
+
+    /// 校历学期与课表配置逐日同口径：周次、学期内外、末日。周一开学（2026 秋 08-31）末日比
+    /// 「start + 周数*7 - 1」早一天（周六），周日开学（2026 春 03-08）两种算法一致、结果不变
+    func testAcademicCalendarSemesterMatchesScheduleConfig() {
+        let cases: [(start: String, weeks: Int, end: String)] = [
+            ("2026-08-31", 20, "2027-01-16"),
+            ("2026-03-08", 19, "2026-07-18"),
+            ("2027-02-28", 20, "2027-07-17"),
+        ]
+        for c in cases {
+            let config = makeConfig(start: c.start, totalWeeks: c.weeks)
+            let semester = AcademicCalendarSemester(name: c.start, startDate: config.semesterStartDate, totalWeeks: c.weeks)
+            XCTAssertEqual(ScheduleConfig.formatDate(config.semesterEndDate), c.end)
+            XCTAssertEqual(semester.endDate, config.semesterEndDate)
+            // 末日 = 第 totalWeeks 周周六：当天仍在末周，次日（周日）已进入下一周
+            XCTAssertEqual(config.semesterEndDate, config.dateForCourseDay(week: c.weeks, dayOfWeek: 6))
+            XCTAssertEqual(config.teachingWeek(of: config.semesterEndDate.addingTimeInterval(23 * 3600)), c.weeks)
+            XCTAssertEqual(config.teachingWeek(of: config.semesterEndDate.addingTimeInterval(25 * 3600)), c.weeks + 1)
+
+            for offset in -10...(c.weeks * 7 + 10) {
+                let day = BeijingTime.calendar.date(byAdding: .day, value: offset, to: config.semesterStartDate)!
+                    .addingTimeInterval(13 * 3600)
+                let week = config.teachingWeek(of: day)
+                let inTerm = week >= 1 && week <= c.weeks
+                XCTAssertEqual(semester.getCurrentWeek(on: day), inTerm ? week : nil, "\(c.start) +\(offset)")
+                XCTAssertEqual(semester.isDateInSemester(day), inTerm, "\(c.start) +\(offset)")
+            }
+        }
+        // 周日开学：学期内恰为 [开学日, start + 周数*7 - 1]（与旧算法一致）
+        let sunday = AcademicCalendarSemester(name: "春", startDate: ScheduleConfig.parseDate("2026-03-08")!, totalWeeks: 19)
+        XCTAssertFalse(sunday.isDateInSemester(ScheduleConfig.parseDate("2026-03-07")!))
+        XCTAssertTrue(sunday.isDateInSemester(ScheduleConfig.parseDate("2026-03-08")!))
+        XCTAssertEqual(sunday.getCurrentWeek(on: ScheduleConfig.parseDate("2026-07-18")!), 19)
+        XCTAssertFalse(sunday.isDateInSemester(ScheduleConfig.parseDate("2026-07-19")!))
+    }
+
+    /// 周一开学学期的周日：校历页「当前第 N 周」与课表一致（旧算法「距开学天数 / 7」少一周）
+    func testAcademicCalendarMondayStartSundays() {
+        let semester = AcademicCalendarSemester(
+            name: "2026-2027学年秋季学期", startDate: ScheduleConfig.parseDate("2026-08-31")!, totalWeeks: 20)
+        let config = makeConfig(start: "2026-08-31", totalWeeks: 20)
+        // 2026-10-18 周日是第 8 周周日列（全天，北京时间）
+        for hour in [0, 9, 23] {
+            let sunday = BeijingTime.date(year: 2026, month: 10, day: 18, hour: hour)
+            XCTAssertEqual(semester.getCurrentWeek(on: sunday), 8)
+            XCTAssertEqual(semester.getCurrentWeek(on: sunday), config.getCurrentWeek(from: sunday))
+        }
+        XCTAssertEqual(semester.getCurrentWeek(on: BeijingTime.date(year: 2026, month: 10, day: 17, hour: 23, minute: 59)), 7)
+        // 每个周日都与课表网格的周日列一致
+        for week in 1...20 {
+            let sunday = config.dateForCourseDay(week: week, dayOfWeek: 7).addingTimeInterval(12 * 3600)
+            XCTAssertEqual(semester.getCurrentWeek(on: sunday), week)
+        }
+        // 开学前一天 08-30 周日：已属本学期第 1 周（校历页默认选中本学期）
+        let data = AcademicCalendarData(semesters: [
+            AcademicCalendarSemester(name: "春", startDate: ScheduleConfig.parseDate("2026-03-08")!, totalWeeks: 19),
+            semester,
+        ])
+        XCTAssertEqual(data.findCurrentSemester(on: BeijingTime.date(year: 2026, month: 8, day: 30, hour: 10))?.name, semester.name)
+        XCTAssertNil(data.findCurrentSemester(on: BeijingTime.date(year: 2026, month: 8, day: 29, hour: 10)))
+        // 末周周日 2027-01-17 已放寒假：不属于任何学期
+        XCTAssertNil(data.findCurrentSemester(on: BeijingTime.date(year: 2027, month: 1, day: 17, hour: 10)))
     }
 
     func testAcademicCalendarJsonRoundTrip() throws {

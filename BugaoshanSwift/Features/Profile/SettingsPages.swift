@@ -160,7 +160,7 @@ struct SetDockPage: View {
     /// 可放入主 dock 的候选（除固定项外的功能页）
     private var candidates: [DockItem] {
         DockRegistry.all.filter { item in
-            ["course", "campus", "profile", "grades"].contains(item.id)
+            ["home", "course", "campus", "profile", "grades"].contains(item.id)
         }
     }
 

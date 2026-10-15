@@ -158,7 +158,7 @@ struct ClassroomRoomsPage: View {
     @State private var filterPeriodEnd: Int?
     @State private var showPeriodSheet = false
 
-    private var isToday: Bool { Calendar.current.isDateInToday(selectedDate) }
+    private var isToday: Bool { BeijingTime.isSameDay(selectedDate, Date()) }
     private var hasFilter: Bool { filterPeriodStart != nil && filterPeriodEnd != nil }
 
     /// 各校区上课时间表不同，优先用当前查询校区的时间表
@@ -168,9 +168,9 @@ struct ClassroomRoomsPage: View {
 
     /// 可选日期范围：过去 7 天 ~ 未来 30 天（与 Dart 版一致）
     private var dateRange: ClosedRange<Date> {
-        let today = Calendar.current.startOfDay(for: Date())
-        let start = Calendar.current.date(byAdding: .day, value: -7, to: today)!
-        let end = Calendar.current.date(byAdding: .day, value: 30, to: today)!
+        let today = BeijingTime.startOfTodayUtc()
+        let start = BeijingTime.calendar.date(byAdding: .day, value: -7, to: today)!
+        let end = BeijingTime.calendar.date(byAdding: .day, value: 30, to: today)!
         return start...end
     }
 

@@ -211,9 +211,8 @@ enum ClassroomTimeMath {
         return nil
     }
 
-    /// 当前分钟数（设备本地时区，与日期选择器一致）
+    /// 当前分钟数（北京钟面，与节次表、日期选择器一致——根视图把环境时区设为北京时间）
     static func minuteOfDay(of date: Date) -> Int {
-        let comps = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        BeijingTime.minuteOfDay(date)
     }
 }
