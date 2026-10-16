@@ -66,6 +66,8 @@ struct CampusPage: View {
             ClassroomPage()
         case "fitness_test":
             FitnessTestPage()
+        case "chingao":
+            ChingaoPage()
         case "plan_completion":
             PlanCompletionPage()
         case "leave":

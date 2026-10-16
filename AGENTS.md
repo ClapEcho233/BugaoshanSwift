@@ -164,6 +164,18 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - iOS 27 空 List 不画 insetGrouped 灰底：状态覆盖层自带 `.stateOverlayBackground()`，且只能挂在「确实在显示」的分支上——对可空内容整体加 frame/background 会渲染整页底色、盖住列表
 - 分段切换两个不同视图时外层用 `ZStack` 而非 `Group`（Group 会把 safeAreaBar 分发到各分支，分段控件随分支重建、动画被截断）；更好的做法是共用一个 Form/List 按 tab 换分区，各 tab 状态由页面持有的 ObservableObject 保存（参考宿舍报修页）
 
+### 校园跑（`Features/Campus/Chingao/`，创高守护前端）
+
+- 入口：校园页「学业」分区的「校园跑」（DockItem `chingao`）。与电费守护共用守护服务器与配对令牌（`GuardianManager.chingaoClient`，超时 60 秒——上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求）；未连接时页面引导到电费守护页连接，不另做连接表单。旧镜像没有 `/v1/chingao/*`（Go ServeMux 纯文本 404）映射为 `GuardianError.unsupported`，页面提示更新服务器镜像
+- 结构同电费守护页（单页 Form + 步骤徽标，共用 `App/FormStepSupport.swift`）：概览（进行中任务的进度/取消，或最近一次任务）→ 跑步任务 / 创高成绩入口 → 创高账号 → 路线与场地 → 跑步参数 → 定时 → 清空创高数据。场地/路线/参数/定时是一份**草稿**（`ChingaoModel.draft`），服务端 `PUT /config` 整体替换：有改动时底部通栏是「保存配置」（导航栏可「撤销修改」），否则是「开始跑步」（二次确认）；用户编辑中刷新状态不覆盖草稿
+- 配置编码只能含服务端已知字段（DisallowUnknownFields）：`options.coordinate_system` 由路线决定、填了会被拒，Swift 模型不编码它；关闭定时且没选星期时整体清空成零值（服务端对「部分填写」的定时报错），关闭但时间/星期齐全则保留以便下次打开
+- **启动幂等键**：`POST /runs` 的 `Idempotency-Key` 只在「没拿到响应」（传输层错误）时保留并在重试时沿用（服务端同键返回原任务、不会再申请运动 ID）；拿到任何明确响应（含 202 的 failed 任务、409）即清除。202 也要看 `state`：准备阶段失败同样返回任务，弹「未能开始跑步」
+- 本地提示与服务端同口径：`ChingaoEstimate` 移植自 `server/internal/chingao/track.go` 的 `targetSpeed` 与 `validate` 最不利里程估算（起步速度 ×(1−0.12·p^1.2)，夹在场地时速内各留 0.2），`ChingaoGeo.wgs84ToGCJ02` 与服务端逐式一致——**改服务端轨迹/坐标算法时同步这两处**；围栏外关键点只做提示，最终以服务端逐段校验为准
+- 地图：路线按上传坐标系转 GCJ-02，场地围栏本身是 GCJ-02；国内 Apple 地图底图（高德）就是 GCJ-02，直接叠加不偏。Map 内容不继承 App 主题色（`Color.accentColor` 在 MapPolyline 里解析成系统蓝），路线固定 `.blue`、图例同色，围栏灰色虚线
+- 无效原因：实测字段是 `isValidReason`（兼容 `inValidReason`），代码含义取 cg-api 附录 1–17；未收录的代码（如实测的 24）显示上游 `tip` + 「原因码 N」，不猜含义。`checkStatus` 语义未知，只在详情页原样展示「审核状态码」
+- 验证：Debug 启动参数 `-ChingaoMock setup|idle|running`（`ChingaoMockService`，内存数据、不连守护服务器、不发任何请求）截图各状态：`xcrun simctl launch booted io.github.ClapEcho233.BugaoshanSwift -ChingaoMock idle` → 校园 → 校园跑，验完不带参数重新启动。**不要用真实账号开始跑步或上传凭据**（用户已叫停真实测试，见服务端小节）
+- `Text(cond ? "甲" : "乙")` 会推断成 `String` 走 verbatim、不本地化（`TextFunnelLocalizationTests` 会拦）：写成 `cond ? Text("甲") : Text("乙")`
+
 ### SwiftUI / iOS 27 实测坑
 
 - List 行内复合布局里不要用 `Label`（放进 HStack 或 LabeledContent 值位会吞标题、行高暴涨、图标被放大成行图标尺寸）：手排 `Image + Text`，参考 `CcylPages.swift` 的 `CcylInfoRow`；小状态点用 `Circle().frame(width: 8, height: 8)`。整行就是一个 Label 时照常用

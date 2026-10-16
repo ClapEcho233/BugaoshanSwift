@@ -162,6 +162,42 @@
         }
       }
     },
+    "%@ km/h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ km/h"
+          }
+        }
+      }
+    },
+    "%@ 公里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ km"
+          }
+        }
+      }
+    },
+    "%@ 公里 · %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 公里 · %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ km · %@"
+          }
+        }
+      }
+    },
     "%@ 分 · %@" : {
       "localizations" : {
         "en" : {
@@ -174,6 +210,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ 分 · %2$@"
+          }
+        }
+      }
+    },
+    "%@ 围栏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Fence"
           }
         }
       }
@@ -214,6 +260,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Starts %@"
+          }
+        }
+      }
+    },
+    "%@：至少 %@ 公里，时速 %@–%@ km/h。" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@：至少 %2$@ 公里，时速 %3$@–%4$@ km/h。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: at least %@ km, speed %@–%@ km/h."
+          }
+        }
+      }
+    },
+    "%@：至少 %@ 公里、%@ 分钟，时速 %@–%@ km/h。" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@：至少 %2$@ 公里、%3$@ 分钟，时速 %4$@–%5$@ km/h。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: at least %@ km and %@ min, speed %@–%@ km/h."
+          }
+        }
+      }
+    },
+    "%@（原因码 %@）" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@（原因码 %2$@）"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (reason code %@)"
           }
         }
       }
@@ -274,6 +368,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¥%lld"
+          }
+        }
+      }
+    },
+    "%lld 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
           }
         }
       }
@@ -340,6 +444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld stars"
+          }
+        }
+      }
+    },
+    "%lld 步/分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld steps/min"
           }
         }
       }
@@ -538,12 +652,32 @@
         }
       }
     },
+    "GPS 记录、谷歌地球导出的 KML/GPX 是 WGS-84；从高德、腾讯等国内地图导出、已经加偏的路线选 GCJ-02，选错会整体偏移几百米。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS recordings and KML/GPX exported from Google Earth use WGS-84. Choose GCJ-02 for routes exported from Chinese maps such as Amap or Tencent, which are already offset. The wrong choice shifts the whole route by a few hundred meters."
+          }
+        }
+      }
+    },
     "iOS 原生重制版" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Native iOS Remake"
+          }
+        }
+      }
+    },
+    "km/h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/h"
           }
         }
       }
@@ -668,6 +802,16 @@
         }
       }
     },
+    "上传" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload"
+          }
+        }
+      }
+    },
     "上传中…" : {
       "localizations" : {
         "en" : {
@@ -704,12 +848,52 @@
         }
       }
     },
+    "上传创高账号后即可开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload your Chingao account to get started"
+          }
+        }
+      }
+    },
+    "上传创高账号并保存跑步配置后即可开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload your Chingao account and save a run setup to get started"
+          }
+        }
+      }
+    },
+    "上传失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload Failed"
+          }
+        }
+      }
+    },
     "上传统一认证凭据后自动开始" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Starts once you upload your SSO credentials"
+          }
+        }
+      }
+    },
+    "上传账号后可选" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available after account upload"
           }
         }
       }
@@ -746,6 +930,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Location"
+          }
+        }
+      }
+    },
+    "上课期间不记锻炼次数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs during class time don't count"
           }
         }
       }
@@ -816,6 +1010,26 @@
         }
       }
     },
+    "下次 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %@"
+          }
+        }
+      }
+    },
+    "下次自动开始：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next automatic run: %@"
+          }
+        }
+      }
+    },
     "下线" : {
       "localizations" : {
         "en" : {
@@ -880,6 +1094,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不同意"
+          }
+        }
+      }
+    },
+    "不在指定运动时段内" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outside the allowed exercise hours"
           }
         }
       }
@@ -1173,6 +1397,16 @@
         }
       }
     },
+    "从文件导入连续的 KML 或 GPX 路线，路线需位于运动场地围栏内。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import a continuous KML or GPX route from Files. The route must stay inside the field fence."
+          }
+        }
+      }
+    },
     "仰卧起坐" : {
       "localizations" : {
         "en" : {
@@ -1185,6 +1419,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仰卧起坐"
+          }
+        }
+      }
+    },
+    "传感器上传" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor Upload"
+          }
+        }
+      }
+    },
+    "传感器数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor Data"
           }
         }
       }
@@ -1334,6 +1588,26 @@
         }
       }
     },
+    "保存跑步配置后即可开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save a run setup to get started"
+          }
+        }
+      }
+    },
+    "保存配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Setup"
+          }
+        }
+      }
+    },
     "修读模块" : {
       "localizations" : {
         "en" : {
@@ -1398,6 +1672,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All enabled"
+          }
+        }
+      }
+    },
+    "公里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km"
           }
         }
       }
@@ -1540,6 +1824,26 @@
         }
       }
     },
+    "准备中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing"
+          }
+        }
+      }
+    },
+    "准备就绪" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready"
+          }
+        }
+      }
+    },
     "准考证 %@" : {
       "localizations" : {
         "en" : {
@@ -1622,12 +1926,82 @@
         }
       }
     },
+    "创建时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created"
+          }
+        }
+      }
+    },
     "创建课程副本" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Duplicate Course"
+          }
+        }
+      }
+    },
+    "创高 App 的独立账号，不是统一身份认证。服务器登录验证后加密保存；更换账号需先清空创高数据。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your separate Chingao app account, not University SSO. The server verifies it by signing in, then stores it encrypted. Clear Chingao data before switching accounts."
+          }
+        }
+      }
+    },
+    "创高密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chingao Password"
+          }
+        }
+      }
+    },
+    "创高成绩" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chingao Records"
+          }
+        }
+      }
+    },
+    "创高记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chingao Record"
+          }
+        }
+      }
+    },
+    "创高账号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chingao Account"
+          }
+        }
+      }
+    },
+    "创高账号（学号）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chingao account (student ID)"
           }
         }
       }
@@ -1750,6 +2124,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "剩余 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
           }
         }
       }
@@ -2008,6 +2392,16 @@
     "历年综测报告" : {
 
     },
+    "原因" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason"
+          }
+        }
+      }
+    },
     "去导入" : {
       "localizations" : {
         "en" : {
@@ -2117,6 +2511,16 @@
         }
       }
     },
+    "取消后不会提交这次成绩。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This run won't be submitted if you cancel."
+          }
+        }
+      }
+    },
     "取消报名" : {
       "localizations" : {
         "en" : {
@@ -2159,6 +2563,36 @@
         }
       }
     },
+    "取消本次运动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel This Run"
+          }
+        }
+      }
+    },
+    "取消本次运动？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel this run?"
+          }
+        }
+      }
+    },
+    "取消运动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Run"
+          }
+        }
+      }
+    },
     "取消选择" : {
       "localizations" : {
         "en" : {
@@ -2195,6 +2629,16 @@
         }
       }
     },
+    "取自创高运动列表；「已入库」只表示找到了这条记录，审核结果以创高为准。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the Chingao run list. “Recorded” only means the record was found; Chingao's review result is final."
+          }
+        }
+      }
+    },
     "取色失败" : {
       "localizations" : {
         "en" : {
@@ -2221,12 +2665,42 @@
         }
       }
     },
+    "只查询创高运动列表，不会重新提交成绩。结果未知时请先核对，再决定是否重新开始。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only checks the Chingao run list and never resubmits. If the result is unknown, check first before starting another run."
+          }
+        }
+      }
+    },
+    "只查询创高运动列表并补传失败的传感器数据，不会重新提交成绩。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only checks the Chingao run list and re-uploads failed sensor data. Never resubmits the run."
+          }
+        }
+      }
+    },
     "可上传 1-%lld 张图片作为请假证明（非必填）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You may attach 1-%lld images as proof (optional)"
+          }
+        }
+      }
+    },
+    "可以手动开始，或开启定时自动跑步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start manually, or turn on scheduled runs"
           }
         }
       }
@@ -2441,6 +2915,16 @@
         }
       }
     },
+    "地图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map"
+          }
+        }
+      }
+    },
     "地址" : {
       "localizations" : {
         "en" : {
@@ -2461,6 +2945,16 @@
         }
       }
     },
+    "场地" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field"
+          }
+        }
+      }
+    },
     "坐位体前屈" : {
       "localizations" : {
         "en" : {
@@ -2473,6 +2967,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "坐位体前屈"
+          }
+        }
+      }
+    },
+    "坐标系" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coordinate System"
           }
         }
       }
@@ -2549,6 +3053,16 @@
         }
       }
     },
+    "多次锻炼只计一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multiple runs count only once"
+          }
+        }
+      }
+    },
     "多课表管理、教务导入、日历导出、桌面小组件" : {
       "localizations" : {
         "en" : {
@@ -2565,6 +3079,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Large"
+          }
+        }
+      }
+    },
+    "失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
           }
         }
       }
@@ -2856,12 +3380,62 @@
         }
       }
     },
+    "定时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedule"
+          }
+        }
+      }
+    },
+    "定时已开启" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedule On"
+          }
+        }
+      }
+    },
     "定时查询照明与空调余额" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checks lighting and A/C balances on a schedule"
+          }
+        }
+      }
+    },
+    "定时自动跑步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled Runs"
+          }
+        }
+      }
+    },
+    "定时至少选择一天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose at least one day for the schedule"
+          }
+        }
+      }
+    },
+    "定时触发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled"
           }
         }
       }
@@ -2899,6 +3473,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Processing"
+          }
+        }
+      }
+    },
+    "审核状态码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review Status Code"
           }
         }
       }
@@ -2990,6 +3574,16 @@
         }
       }
     },
+    "导入路线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Route"
+          }
+        }
+      }
+    },
     "导出" : {
       "localizations" : {
         "en" : {
@@ -3052,12 +3646,22 @@
         }
       }
     },
-    "将清空服务器保存的统一认证凭据、守护配置与采样历史并断开连接，此操作不可撤销。本机已同步的电费历史不受影响。" : {
+    "将删除创高账号、路线、配置与任务记录，进行中的跑步不再提交。电费守护不受影响，已提交到创高的成绩不会撤回。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This erases the SSO credentials, guard configuration and sample history stored on the server, then disconnects. This can't be undone. History already synced to this device is kept."
+            "value" : "Deletes the Chingao account, routes, setup and run history. A run in progress won't be submitted. Power Guard is unaffected, and runs already submitted to Chingao aren't withdrawn."
+          }
+        }
+      }
+    },
+    "将清空服务器保存的统一认证凭据、守护配置与采样历史，以及校园跑的创高账号、路线与任务，并断开连接，此操作不可撤销。本机已同步的电费历史不受影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clears the SSO credentials, guard configuration and sample history, plus the Campus Run Chingao account, routes and runs stored on the server, then disconnects. This can't be undone. Electricity history already synced to this device is unaffected."
           }
         }
       }
@@ -3068,6 +3672,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Small"
+          }
+        }
+      }
+    },
+    "小于指定运动时长" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shorter than the required duration"
+          }
+        }
+      }
+    },
+    "尚未完成设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setup Incomplete"
           }
         }
       }
@@ -3153,6 +3777,36 @@
         }
       }
     },
+    "已上传（文件）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploaded (file)"
+          }
+        }
+      }
+    },
+    "已上传（表单）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploaded (form)"
+          }
+        }
+      }
+    },
+    "已中断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupted"
+          }
+        }
+      }
+    },
     "已保存" : {
       "localizations" : {
         "en" : {
@@ -3205,6 +3859,16 @@
         }
       }
     },
+    "已入库" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded"
+          }
+        }
+      }
+    },
     "已关闭" : {
       "localizations" : {
         "en" : {
@@ -3224,6 +3888,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passed Courses"
+          }
+        }
+      }
+    },
+    "已取消" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled"
           }
         }
       }
@@ -3319,6 +3993,16 @@
     "已报名且需要签到的活动会出现在这里" : {
 
     },
+    "已提交，正在运动列表中确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submitted, confirming in the run list"
+          }
+        }
+      }
+    },
     "已添加到系统日历（%lld 个事件）" : {
       "localizations" : {
         "en" : {
@@ -3410,12 +4094,32 @@
         }
       }
     },
+    "已跳过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped"
+          }
+        }
+      }
+    },
     "已通过 %lld/%lld" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passed %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "已验证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified"
           }
         }
       }
@@ -3540,6 +4244,16 @@
         }
       }
     },
+    "开始时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Time"
+          }
+        }
+      }
+    },
     "开始节次" : {
       "localizations" : {
         "en" : {
@@ -3552,6 +4266,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始节次"
+          }
+        }
+      }
+    },
+    "开始跑步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Run"
           }
         }
       }
@@ -3666,6 +4390,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This account has not signed up for the activity, so the server will reject check-in"
+          }
+        }
+      }
+    },
+    "往返" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out and back"
+          }
+        }
+      }
+    },
+    "待上传" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        }
+      }
+    },
+    "待定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
           }
         }
       }
@@ -4036,12 +4790,62 @@
         }
       }
     },
+    "所选场地" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the selected field"
+          }
+        }
+      }
+    },
     "所选时段内没有余额记录；每次查询余额会记录一次" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No balance records in this period. A record is saved each time the balance is queried."
+          }
+        }
+      }
+    },
+    "所选路线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the selected route"
+          }
+        }
+      }
+    },
+    "手动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual"
+          }
+        }
+      }
+    },
+    "手动开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started Manually"
+          }
+        }
+      }
+    },
+    "手动开始或定时触发的跑步都会记录在这里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual and scheduled runs appear here."
           }
         }
       }
@@ -4166,6 +4970,26 @@
     "拍照" : {
 
     },
+    "按北京时间在所选日子的该时刻开始，每天最多一次，错过不补；修改配置不影响正在进行的跑步。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts at this Beijing time on the selected days, at most once a day. Missed runs aren't made up, and changing the setup doesn't affect a run in progress."
+          }
+        }
+      }
+    },
+    "按当前速度和时长可能跑不满 %@ 公里，请增加时长" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This speed and duration may not reach %@ km. Increase the duration."
+          }
+        }
+      }
+    },
     "按活动开始/结束时间自动签到、签退已报名的活动" : {
       "localizations" : {
         "en" : {
@@ -4202,6 +5026,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Submit"
+          }
+        }
+      }
+    },
+    "提交中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submitting"
           }
         }
       }
@@ -4268,6 +5102,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Submit Review"
+          }
+        }
+      }
+    },
+    "提交过程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submission"
           }
         }
       }
@@ -4367,6 +5211,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Withdraw this ticket?"
+          }
+        }
+      }
+    },
+    "撤销修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard Changes"
           }
         }
       }
@@ -4482,6 +5336,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "教师"
+          }
+        }
+      }
+    },
+    "文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File"
           }
         }
       }
@@ -4636,6 +5500,16 @@
         }
       }
     },
+    "无效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid"
+          }
+        }
+      }
+    },
     "无法从背景图提取颜色，请重新设置背景图。" : {
       "localizations" : {
         "en" : {
@@ -4721,6 +5595,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "时长"
+          }
+        }
+      }
+    },
+    "时长不能少于场地要求的 %@ 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duration can't be shorter than the field's %@ minutes"
           }
         }
       }
@@ -5126,6 +6010,16 @@
         }
       }
     },
+    "暂无运动记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Runs Yet"
+          }
+        }
+      }
+    },
     "暑假离校" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5149,6 +6043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More"
+          }
+        }
+      }
+    },
+    "更换创高账号前需要先清空。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear before switching Chingao accounts."
           }
         }
       }
@@ -5189,6 +6093,16 @@
         }
       }
     },
+    "更新密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Password"
+          }
+        }
+      }
+    },
     "更新服务器配置" : {
       "localizations" : {
         "en" : {
@@ -5205,6 +6119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unapplied Changes"
+          }
+        }
+      }
+    },
+    "有效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid"
           }
         }
       }
@@ -5265,6 +6189,32 @@
         }
       }
     },
+    "服务器将按已保存的配置在「%@」沿「%@」跑 %lld 分钟，跑满后自动提交成绩，提交前可以取消。" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "服务器将按已保存的配置在「%1$@」沿「%2$@」跑 %3$lld 分钟，跑满后自动提交成绩，提交前可以取消。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Using the saved setup, the server will run at “%@” along “%@” for %lld minutes and then submit automatically. You can cancel before it submits."
+          }
+        }
+      }
+    },
+    "服务器未提供校园跑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server Doesn't Support Campus Run"
+          }
+        }
+      }
+    },
     "服务器正在定时代查电费" : {
       "localizations" : {
         "en" : {
@@ -5321,6 +6271,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not Uploaded"
+          }
+        }
+      }
+    },
+    "未上传有效照片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No valid photo uploaded"
+          }
+        }
+      }
+    },
+    "未保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Saved"
+          }
+        }
+      }
+    },
+    "未到上传阶段" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Yet"
           }
         }
       }
@@ -5397,14 +6377,44 @@
         }
       }
     },
+    "未知状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown State"
+          }
+        }
+      }
+    },
     "未确认" : {
 
+    },
+    "未确认入库" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Confirmed"
+          }
+        }
+      }
     },
     "未签到" : {
 
     },
     "未签退" : {
 
+    },
+    "未经过全部途经点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missed some waypoints"
+          }
+        }
+      }
     },
     "未绑定" : {
       "localizations" : {
@@ -5422,6 +6432,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Room Bound"
+          }
+        }
+      }
+    },
+    "未能开始跑步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Start Run"
+          }
+        }
+      }
+    },
+    "未达到指定的公里数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Didn't reach the required distance"
+          }
+        }
+      }
+    },
+    "未连接守护服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Connected to Guard Server"
+          }
+        }
+      }
+    },
+    "未选择" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Selected"
           }
         }
       }
@@ -5460,6 +6510,16 @@
     },
     "本学年暂无已参与活动" : {
 
+    },
+    "本学期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Semester"
+          }
+        }
+      }
     },
     "本学期已结束（%lld 天前）" : {
       "localizations" : {
@@ -5545,6 +6605,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Searching…"
+          }
+        }
+      }
+    },
+    "查询入库结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Record Status"
           }
         }
       }
@@ -5712,6 +6782,27 @@
         }
       }
     },
+    "校园跑" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus Run"
+          }
+        }
+      }
+    },
+    "校园跑由你自建的守护服务器代为执行，与电费守护共用同一台服务器。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus Run is carried out by your self-hosted guard server, the same server used by Power Guard."
+          }
+        }
+      }
+    },
     "样式" : {
       "localizations" : {
         "en" : {
@@ -5783,6 +6874,16 @@
         }
       }
     },
+    "正在准备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing"
+          }
+        }
+      }
+    },
     "正在加载个人信息..." : {
       "localizations" : {
         "en" : {
@@ -5795,6 +6896,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在加载个人信息..."
+          }
+        }
+      }
+    },
+    "正在向创高提交成绩与传感器数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submitting the run and sensor data to Chingao"
           }
         }
       }
@@ -5831,6 +6942,16 @@
         }
       }
     },
+    "正在提交成绩" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submitting Run"
+          }
+        }
+      }
+    },
     "正在清除…" : {
       "localizations" : {
         "en" : {
@@ -5843,6 +6964,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在清除…"
+          }
+        }
+      }
+    },
+    "正在登录创高、生成轨迹并申请运动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in to Chingao, generating the track and requesting a run"
           }
         }
       }
@@ -5880,12 +7011,42 @@
         }
       }
     },
+    "正在跑步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        }
+      }
+    },
     "正在进行首次查询" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Running the first check"
+          }
+        }
+      }
+    },
+    "步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "steps"
+          }
+        }
+      }
+    },
+    "步频不满足规定要求" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadence doesn't meet the requirement"
           }
         }
       }
@@ -6057,6 +7218,36 @@
         }
       }
     },
+    "清空" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        }
+      }
+    },
+    "清空创高数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Chingao Data"
+          }
+        }
+      }
+    },
+    "清空服务器上的创高数据？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Chingao data on the server?"
+          }
+        }
+      }
+    },
     "清除" : {
       "localizations" : {
         "en" : {
@@ -6177,6 +7368,16 @@
         }
       }
     },
+    "点按选择路线；左滑删除。正在使用的路线需先在配置中换掉才能删除。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to choose a route; swipe left to delete. To delete the route in use, switch to another one in the setup first."
+          }
+        }
+      }
+    },
     "照明" : {
       "localizations" : {
         "en" : {
@@ -6239,6 +7440,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Now"
+          }
+        }
+      }
+    },
+    "现在开始跑步？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a run now?"
           }
         }
       }
@@ -6514,6 +7725,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove Passpoint access from this device?\nMAC address: %1$@"
+          }
+        }
+      }
+    },
+    "确认入库中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirming"
           }
         }
       }
@@ -6860,6 +8081,16 @@
         }
       }
     },
+    "等待入库确认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Awaiting Confirmation"
+          }
+        }
+      }
+    },
     "筛选" : {
       "localizations" : {
         "en" : {
@@ -7000,6 +8231,16 @@
         }
       }
     },
+    "约 %@ 公里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ km"
+          }
+        }
+      }
+    },
     "级别" : {
       "localizations" : {
         "en" : {
@@ -7117,6 +8358,26 @@
         }
       }
     },
+    "结束日期不能早于开始日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The end date can't be earlier than the start date"
+          }
+        }
+      }
+    },
+    "结束时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End Time"
+          }
+        }
+      }
+    },
     "结束时间需晚于开始时间" : {
       "localizations" : {
         "en" : {
@@ -7139,6 +8400,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "结束节次"
+          }
+        }
+      }
+    },
+    "结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result"
+          }
+        }
+      }
+    },
+    "结果未知" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result Unknown"
           }
         }
       }
@@ -7216,6 +8497,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unified Auth Password"
+          }
+        }
+      }
+    },
+    "继续跑步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Running"
           }
         }
       }
@@ -7563,6 +8854,16 @@
         }
       }
     },
+    "自由锻炼不纳入考核" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free exercise doesn't count"
+          }
+        }
+      }
+    },
     "至" : {
       "localizations" : {
         "en" : {
@@ -7854,6 +9155,16 @@
         }
       }
     },
+    "该场地开启了随机打卡，暂不支持" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This field uses random checkpoints, which aren't supported yet"
+          }
+        }
+      }
+    },
     "详细地址（街道、门牌号等）" : {
       "localizations" : {
         "en" : {
@@ -8047,6 +9358,16 @@
         }
       }
     },
+    "请把守护服务器更新到最新镜像后重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update the guard server to the latest image, then try again."
+          }
+        }
+      }
+    },
     "请拍照并上传" : {
 
     },
@@ -8122,6 +9443,26 @@
     },
     "请选择并上传附件" : {
 
+    },
+    "请选择路线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a route"
+          }
+        }
+      }
+    },
+    "请选择运动场地" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a field"
+          }
+        }
+      }
     },
     "课程" : {
       "localizations" : {
@@ -8354,6 +9695,42 @@
         }
       }
     },
+    "起步步频" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting Cadence"
+          }
+        }
+      }
+    },
+    "起步速度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting Speed"
+          }
+        }
+      }
+    },
+    "起步速度需在场地允许的 %@–%@ km/h 之间" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "起步速度需在场地允许的 %1$@–%2$@ km/h 之间"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting speed must be within the field's %@–%@ km/h"
+          }
+        }
+      }
+    },
     "超过两个查询周期没有新的采样" : {
       "localizations" : {
         "en" : {
@@ -8364,12 +9741,92 @@
         }
       }
     },
+    "超过指定运动时长" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longer than the allowed duration"
+          }
+        }
+      }
+    },
+    "超过每周最大有效锻炼次数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exceeded the weekly limit of valid runs"
+          }
+        }
+      }
+    },
     "趋势图采样连续，不必每天打开 App" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuous trend data without opening the app every day"
+          }
+        }
+      }
+    },
+    "跑步中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        }
+      }
+    },
+    "跑步任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run History"
+          }
+        }
+      }
+    },
+    "跑步任务是服务器上的执行记录；创高成绩是创高 App 里的运动记录与学期统计。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run History lists what the server has run. Chingao Records shows the runs and semester totals in the Chingao app."
+          }
+        }
+      }
+    },
+    "跑步参数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Settings"
+          }
+        }
+      }
+    },
+    "跑步详情" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Details"
+          }
+        }
+      }
+    },
+    "跑步进行中，暂时不能修改账号。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account can't be changed while a run is in progress."
           }
         }
       }
@@ -8426,6 +9883,76 @@
         }
       }
     },
+    "路线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route"
+          }
+        }
+      }
+    },
+    "路线与场地" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route & Field"
+          }
+        }
+      }
+    },
+    "路线名称" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route Name"
+          }
+        }
+      }
+    },
+    "路线地图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route Map"
+          }
+        }
+      }
+    },
+    "路线文件不能超过 8 MB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route files can't exceed 8 MB"
+          }
+        }
+      }
+    },
+    "路线有 %lld 个关键点在场地围栏外，开始时会被服务器拒绝。请检查场地与路线坐标系。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld route points are outside the field fence, so the server will reject the run. Check the field and the route's coordinate system."
+          }
+        }
+      }
+    },
+    "路线需位于场地围栏内：闭环路线循环绕圈，开放路线往返。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routes must stay inside the field fence. Closed routes are run in laps; open routes are run out and back."
+          }
+        }
+      }
+    },
     "跳过" : {
       "localizations" : {
         "en" : {
@@ -8438,6 +9965,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跳过"
+          }
+        }
+      }
+    },
+    "身份核验失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identity verification failed"
           }
         }
       }
@@ -8483,6 +10020,46 @@
     },
     "输入现场公布的验证码" : {
 
+    },
+    "运动 ID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run ID"
+          }
+        }
+      }
+    },
+    "运动场地" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field"
+          }
+        }
+      }
+    },
+    "运动类型有变动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The exercise type changed"
+          }
+        }
+      }
+    },
+    "运动记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs"
+          }
+        }
+      }
     },
     "近期考试" : {
       "localizations" : {
@@ -8563,6 +10140,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Schedule Yet"
+          }
+        }
+      }
+    },
+    "还没有跑步任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Runs Yet"
+          }
+        }
+      }
+    },
+    "还没有路线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Routes"
           }
         }
       }
@@ -8817,6 +10414,16 @@
         }
       }
     },
+    "速度与步频会随时间逐渐衰减，实际里程低于按起步速度直接推算的结果。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed and cadence taper off over time, so the actual distance is lower than the starting speed alone would suggest."
+          }
+        }
+      }
+    },
     "邮箱" : {
       "localizations" : {
         "en" : {
@@ -8859,6 +10466,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Samples (%lld)"
+          }
+        }
+      }
+    },
+    "重新加载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload"
           }
         }
       }
@@ -8965,6 +10582,26 @@
         }
       }
     },
+    "锻炼作弊" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cheating detected"
+          }
+        }
+      }
+    },
+    "闭环" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loop"
+          }
+        }
+      }
+    },
     "附件" : {
       "localizations" : {
         "en" : {
@@ -8977,6 +10614,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "附件"
+          }
+        }
+      }
+    },
+    "限定日期范围" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit Date Range"
           }
         }
       }
@@ -9043,6 +10690,16 @@
         }
       }
     },
+    "预判" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pre-check"
+          }
+        }
+      }
+    },
     "预约" : {
       "localizations" : {
         "en" : {
@@ -9095,6 +10752,26 @@
         }
       }
     },
+    "预计 %@ 提交成绩" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submits around %@"
+          }
+        }
+      }
+    },
+    "预计里程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated Distance"
+          }
+        }
+      }
+    },
     "预设" : {
       "localizations" : {
         "en" : {
@@ -9123,6 +10800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "颜色浓度"
+          }
+        }
+      }
+    },
+    "验证并保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify & Save"
           }
         }
       }

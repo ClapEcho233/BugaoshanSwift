@@ -2,21 +2,25 @@ import Foundation
 
 /// 电费守护服务端 API 客户端（对应 docs/server-design.md 第 5 节 v1 接口）。
 /// 无状态：令牌由 GuardianManager 持有，这里只管编解码与传输。
-struct GuardianClient {
+struct GuardianClient: Sendable {
 
     /// 服务器地址（默认官方部署，可在设置里改为自建）
     let baseURL: URL
     let token: String?
     let session: URLSession
 
-    init(baseURL: URL, token: String? = nil, session: URLSession? = nil) {
+    /// 单次请求超时（秒）：电费接口 15 秒；创高登录/启动要同步走完上游请求，调用方传更长的值
+    let timeout: TimeInterval
+
+    init(baseURL: URL, token: String? = nil, session: URLSession? = nil, timeout: TimeInterval = 15) {
         self.baseURL = baseURL
         self.token = token
+        self.timeout = timeout
         if let session {
             self.session = session
         } else {
             let config = URLSessionConfiguration.ephemeral
-            config.timeoutIntervalForRequest = 15
+            config.timeoutIntervalForRequest = timeout
             self.session = URLSession(configuration: config)
         }
     }
@@ -82,6 +86,8 @@ struct GuardianClient {
         case notConfigured
         /// 传输层失败（TLS/DNS/超时）：附诊断提示（常见根因是设备代理拦截自建服务器）
         case transport(String)
+        /// 端点不存在（404 且不是服务端 JSON 错误体）：服务器镜像早于该功能
+        case unsupported
 
         var errorDescription: String? {
             switch self {
@@ -90,6 +96,7 @@ struct GuardianClient {
             case .unauthorized: "守护服务登录已失效，请重新登录"
             case .notConfigured: "未配置守护服务器地址"
             case .transport(let msg): msg
+            case .unsupported: "守护服务器版本过旧，不支持该功能，请更新服务器镜像"
             }
         }
     }
@@ -187,11 +194,24 @@ struct GuardianClient {
     }
 
     /// 空对象响应（服务端统一 {"ok":true}）
-    private struct IgnoredBody: Codable {}
+    struct IgnoredBody: Codable {}
 
     private func request<Response: Decodable>(
         path: String, method: String, body: [String: Any]?
     ) async throws -> Response {
+        let data = try await perform(
+            path: path, method: method,
+            body: try body.map { try JSONSerialization.data(withJSONObject: $0) },
+            contentType: body == nil ? nil : "application/json")
+        return try decode(data)
+    }
+
+    /// 发送请求并校验状态码，返回响应体（创高接口扩展同样走这里）。
+    /// headers 为附加请求头（如 Idempotency-Key）
+    func perform(
+        path: String, method: String, body: Data? = nil, contentType: String? = nil,
+        headers: [String: String] = [:]
+    ) async throws -> Data {
         // RFC 3986 相对解析（path 可含 query，如 "/v1/samples?type=1&since=0"）。
         // 不能用 appendingPathComponent：它会把 "?" 百分号编码进路径
         guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else {
@@ -199,14 +219,17 @@ struct GuardianClient {
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 15
+        request.timeoutInterval = timeout
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        if let contentType {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }
+        for (name, value) in headers {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        request.httpBody = body
         let data: Data
         let resp: URLResponse
         do {
@@ -217,10 +240,17 @@ struct GuardianClient {
         guard let http = resp as? HTTPURLResponse else { throw GuardianError.invalidResponse }
         if http.statusCode == 401 { throw GuardianError.unauthorized }
         guard (200..<300).contains(http.statusCode) else {
-            let msg = (try? JSONDecoder().decode(ErrorResponse.self, from: data).error)
-                ?? "守护服务错误 (HTTP \(http.statusCode))"
-            throw GuardianError.server(msg)
+            if let msg = try? JSONDecoder().decode(ErrorResponse.self, from: data).error {
+                throw GuardianError.server(msg)
+            }
+            // 路由未注册时 Go ServeMux 回纯文本 404：旧镜像没有该功能
+            if http.statusCode == 404 { throw GuardianError.unsupported }
+            throw GuardianError.server("守护服务错误 (HTTP \(http.statusCode))")
         }
+        return data
+    }
+
+    func decode<Response: Decodable>(_ data: Data) throws -> Response {
         do {
             return try JSONDecoder().decode(Response.self, from: data)
         } catch {

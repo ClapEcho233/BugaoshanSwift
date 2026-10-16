@@ -410,7 +410,7 @@ struct GuardianSettingsPage: View {
                     deleteAll()
                 }
             } message: {
-                Text("将清空服务器保存的统一认证凭据、守护配置与采样历史并断开连接，此操作不可撤销。本机已同步的电费历史不受影响。")
+                Text("将清空服务器保存的统一认证凭据、守护配置与采样历史，以及校园跑的创高账号、路线与任务，并断开连接，此操作不可撤销。本机已同步的电费历史不受影响。")
             }
         } header: {
             Text("服务器")
@@ -690,93 +690,6 @@ private enum Health: Equatable {
         case .degraded: .red
         case .waiting: .blue
         case .running: .green
-        }
-    }
-}
-
-// MARK: - 小组件
-
-/// 步骤完成状态（分区标题右侧）
-private struct StepBadge {
-    let text: LocalizedStringKey
-    let symbol: String
-    let tint: Color
-
-    static func done(_ text: LocalizedStringKey) -> StepBadge {
-        StepBadge(text: text, symbol: "checkmark.circle.fill", tint: .green)
-    }
-
-    static func todo(_ text: LocalizedStringKey) -> StepBadge {
-        StepBadge(text: text, symbol: "exclamationmark.circle.fill", tint: .orange)
-    }
-
-    static func off(_ text: LocalizedStringKey) -> StepBadge {
-        StepBadge(text: text, symbol: "minus.circle.fill", tint: .secondary)
-    }
-}
-
-private struct StepHeader: View {
-    let title: LocalizedStringKey
-    let badge: StepBadge?
-
-    var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            if let badge {
-                HStack(spacing: 4) {
-                    Image(systemName: badge.symbol)
-                    Text(badge.text)
-                }
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(badge.tint)
-                .textCase(nil)
-            }
-        }
-    }
-}
-
-/// 行内提示：图标 + 说明文字（手排 Image + Text，List 行内不用 Label）
-private struct NoticeRow<Content: View>: View {
-    let systemImage: String
-    let tint: Color
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: systemImage)
-                .foregroundStyle(tint)
-            content
-                .foregroundStyle(.secondary)
-        }
-        .font(.footnote)
-    }
-}
-
-/// 按钮文字 + 进行中转圈（表单行内按钮：转圈靠右；紧凑按钮：转圈替换文字）
-private struct ProgressButtonLabel: View {
-    let title: LocalizedStringKey
-    let isLoading: Bool
-    var trailing = true
-
-    var body: some View {
-        if trailing {
-            HStack {
-                Text(title)
-                Spacer()
-                if isLoading {
-                    ProgressView()
-                }
-            }
-        } else {
-            ZStack {
-                Text(title)
-                    .opacity(isLoading ? 0 : 1)
-                if isLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-            }
         }
     }
 }

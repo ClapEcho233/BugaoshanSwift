@@ -95,6 +95,17 @@ final class GuardianManager: ObservableObject {
         }
     }
 
+    /// 创高（校园跑）接口客户端：同一服务器与令牌，超时放宽到 60 秒——
+    /// 上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求
+    var chingaoClient: GuardianClient? {
+        get async {
+            guard let url = serverURL,
+                  let token = await secure.read(Self.tokenKey),
+                  !token.isEmpty else { return nil }
+            return GuardianClient(baseURL: url, token: token, session: sessionOverride, timeout: 60)
+        }
+    }
+
     /// 配对：保存服务器地址 + 配对令牌，并立即拉状态验证连通性与令牌有效性。
     /// 验证失败抛错（unauthorized = 令牌不匹配）；成功置 loggedIn。
     func configure(serverURL: String, token: String) async throws {
