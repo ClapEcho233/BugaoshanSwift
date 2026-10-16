@@ -152,6 +152,13 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 考表缓存 `ExamScheduleStore`（`AppEnvironment.examSchedule`，UserDefaults `home_exam_cache_v1`）：冷启动即显示，已登录且距上次拉取超 30 分钟才后台刷新（下拉强制）；按账号隔离、登出清空、失败保留旧数据；考表页加载成功也写入它
 - 教学周归属用 `ScheduleConfig.teachingWeek(of:)`（见「关键移植约束」），保证主页「今天的课」与课表网格、日历导出、小组件同一天
 
+### 校历页（`Features/Campus/AcademicCalendar/`）
+
+- 2026-10-16 重做（用户反馈「交互太差」：旧版月历只能点小箭头逐月翻、日期点不了、圆点颜色要拉到页底列表去对照、事件列表与日历不联动）。现为**整学期一屏连续滚动**：一行 = 一个教学周，**周日为首列**（教务周以周日为首日，`teachingWeek` 把周日挂到下一个周一；周一起的网格做不到「一行一周」），行首「月份 | 周次」两列（月份只标首行和含 1 日的行），星期表头 `safeAreaBar` 钉顶；事件日铺事件色浅条，同一事件相邻日连成一段，跨行的区间在行边平切表示延续；事件说明（色点 + 名称 + 倒计时 + 日期/天数）直接列在它开始那周的下方，不再有页底图例。同一天多个事件时着色优先级 假期 > 考试 > 开学 > 实践周 > 其它（`colorPriority`）
+- 网格行范围：最早事件（报到/补缓考）所在周 → 「学期末日」与「最晚事件开始日」中较晚者所在周；学期外的行无周次、日期淡显；寒暑假只占开始那一行（延续到网格外的部分不着色，说明里写全区间）。排版逻辑在 `AcademicCalendarLayout`，单测 `AcademicCalendarLayoutTests`
+- 默认学期：今天所在学期（教学周内优先，其次网格含今天）→ 下一个开学的 → 最后一个；含今天时定位到本周（本周行靠上，露出一点上一周）。导航栏「今天」随时回到本周（在别的学期时先切回来），寒暑假中段（不在任何网格里）不显示；学期仍经 `toolbarTitleMenu` 切换
+- 切学期时滚动视图整体 `.id(学期名)` 重建：只换内容会留着旧滚动偏移，且新内容 onAppear 时尚未布局、`scrollTo` 不生效
+
 ### 原生化 ≠ 全部塞进列表
 
 用户要原生控件、符合 HIG，但信息密度与扫读效率优先。被否决过：成绩统计改成 LabeledContent 逐行、签到/签退拆两行按钮、校历换系统 UICalendarView、同一分区叠两个分段控件。
@@ -192,6 +199,8 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - List 增删行后，变动处与上一行之间可能漏出一条 1px 页面底色（看着像残留的通栏分隔线，滚动也不消失；重新进页面就没了）：是亚像素取整问题，那一格比应有位置少了一个像素。与动画、编辑态、ForEach 身份、分区 `.id` 都无关（逐一实测排除过）。Dock 设置页让预览、分区页眉与行内容的高度向上取整到整点后消失（`SettingsPages.swift` 的 `IntegralHeightLayout` / `.integralHeight()`）；分区起点此后仍是 280.667pt，所以起作用的多半是行内容取整。验证方法：`xcrun simctl io booted screenshot` 后逐像素扫分区内是否有整行底色
 - 与系统灰底控件（如 compact DatePicker）并排的 `.bordered` 按钮不要 `.tint(.primary)`：tint 会把底色染成 primary 低透明度填充、深一档；要黑字就用 `.foregroundStyle(.primary)`
 - `ShapeStyle` 没有 `.accent` 成员，用 `Color.accentColor`；tab bar 收起用 `.tabBarMinimizeBehavior`
+- 修饰符挂在空视图上不占位：`if let x { Text(x) }` 再 `.frame(width: 34)`，x 为 nil 时整列消失，网格里那一行整体左移。定宽列先垫 `Color.clear.frame(width: w, height: 0)` 再叠内容（校历 `GridColumns.column`）
+- `safeAreaBar` 这类按内容定高的顶栏里不要放裸 `Color.clear` 占位：它纵向可伸展，会把顶栏撑满整屏、内容全被压到屏幕底（校历星期表头踩过）
 - 判断 App 是否钉选语言要读 App 偏好域（`persistentDomain(forName: bundleId)?["AppleLanguages"]`，见 `AppLanguageOverride`）：`UserDefaults.standard.stringArray(forKey: "AppleLanguages")` 是合并查找，未覆盖时会落到全局域的系统语言列表（如 `zh-Hans-US`），把「跟随系统」误判成钉选；系统每-App 语言设置写的是带地区标识，回显前要归一到 Picker tag。语言页曾因此 + onChange 把 onAppear 的初始化赋值当成用户选择，一进页面就写覆盖并弹「需要重启」——会写存储的 Picker 用自定义 Binding 在 set 里处理，不用 onChange
 - WKWebView 不是 KVC 合规的：绝不能 `setValue(_:forKey:)` 自造属性（通知页曾因此必崩）；`estimatedProgress` 用 `NSKeyValueObservation` 回调直接更新 `@State`
 

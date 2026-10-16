@@ -115,6 +115,11 @@ extension Date {
         BeijingTime.calendar.date(byAdding: .day, value: -(dartWeekday % 7), to: self)!
     }
 
+    /// 前后若干个北京日历日（保留时刻）
+    func adding(days: Int) -> Date {
+        BeijingTime.calendar.date(byAdding: .day, value: days, to: self)!
+    }
+
     /// 所在北京日的零点
     var startOfDay: Date {
         BeijingTime.startOfDayUtc(of: self)
