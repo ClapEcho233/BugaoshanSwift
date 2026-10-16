@@ -153,74 +153,201 @@ struct SetThemeColorPage: View {
 
 // MARK: - Dock 设置（set_dock_page.dart）
 
-/// 主 dock 项可见性与顺序
+/// 主 dock 项的增删与排序：顶部实时预览 → 已添加（常驻编辑态拖动排序、行首移除）
+/// → 按校园页分组列出可添加项 → 恢复默认。
+/// 主页/课表/校园/我的是 tab 根页面，其余功能页在 dock 里是快捷入口（见 MainTabView）
 struct SetDockPage: View {
     @EnvironmentObject private var config: AppConfig
 
-    /// 可放入主 dock 的候选（除固定项外的功能页）
-    private var candidates: [DockItem] {
-        DockRegistry.all.filter { item in
-            ["home", "course", "campus", "profile", "grades"].contains(item.id)
+    @State private var confirmReset = false
+
+    private var addedItems: [DockItem] {
+        config.visibleDockIds.compactMap(DockRegistry.item(id:))
+    }
+
+    /// 可添加项：根页面一组，功能页沿用校园页分组
+    private var availableSections: [(title: String, items: [DockItem])] {
+        let groups = [(title: "页面", ids: ["home", "course", "campus", "profile"])] + DockRegistry.campusSections
+        return groups.map { group in
+            (group.title, group.ids.filter { !config.visibleDockIds.contains($0) }.compactMap(DockRegistry.item(id:)))
         }
+        .filter { !$0.items.isEmpty }
+    }
+
+    private var isFull: Bool {
+        config.visibleDockIds.count >= DockRegistry.maxCount
     }
 
     var body: some View {
         List {
-            Section("已启用（自上而下）") {
-                ForEach(config.visibleDockIds, id: \.self) { id in
-                    if let item = DockRegistry.item(id: id) {
-                        dockRow(item)
-                    }
-                }
-                .onMove { from, to in
-                    config.visibleDockIds.move(fromOffsets: from, toOffset: to)
-                }
-                .onDelete { offsets in
-                    let removable = offsets.filter { config.visibleDockIds[$0] != "course" && config.visibleDockIds[$0] != "profile" }
-                    for index in removable.reversed() {
-                        config.visibleDockIds.remove(at: index)
-                    }
-                }
+            Section {
+                DockPreview(ids: config.visibleDockIds)
+                    .integralHeight()
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             }
-            Section("可添加") {
-                let available = candidates.filter { !config.visibleDockIds.contains($0.id) }
-                if available.isEmpty {
-                    Text("全部已启用").foregroundStyle(.secondary)
-                }
-                ForEach(available, id: \.id) { item in
-                    Button {
-                        config.visibleDockIds.append(item.id)
-                    } label: {
-                        HStack {
-                            Image(systemName: item.icon).foregroundStyle(item.accent.argbColor)
-                            Text(LocalizedStringKey(item.label)).foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "plus.circle").foregroundStyle(Color.accentColor)
+
+            Section {
+                ForEach(addedItems, id: \.id) { item in
+                    let fixed = DockRegistry.fixedIds.contains(item.id)
+                    HStack(spacing: 12) {
+                        // 自绘删除控件（不用系统 onDelete）：固定项也占同一列、置灰，
+                        // 各分区行首对齐；点一下即移除，可随时从下方加回
+                        Button {
+                            withAnimation {
+                                config.visibleDockIds.removeAll { $0 == item.id }
+                            }
+                        } label: {
+                            Image(systemName: "minus.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(Color.white, fixed ? Color(.systemGray3) : Color.red)
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(fixed)
+                        .accessibilityLabel(Text("从 Dock 移除"))
+                        DockItemIcon(item: item)
+                        Text(LocalizedStringKey(item.label))
+                        Spacer()
+                        if fixed {
+                            Text("固定")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
                     }
+                    .integralHeight()
+                }
+                .onMove { from, to in
+                    var ids = addedItems.map(\.id)
+                    ids.move(fromOffsets: from, toOffset: to)
+                    config.visibleDockIds = ids
+                }
+            } header: {
+                Text("已添加 \(config.visibleDockIds.count)/\(DockRegistry.maxCount)")
+                    .integralHeight()
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("拖动调整顺序。课表和我的固定在 Dock 中；其余功能页是快捷入口，点按后直接打开该页面。")
+                    if isFull {
+                        Text("Dock 最多 \(DockRegistry.maxCount) 项，移除一项后才能添加。")
+                    }
                 }
             }
+
+            ForEach(availableSections, id: \.title) { section in
+                Section(LocalizedStringKey(section.title)) {
+                    ForEach(section.items, id: \.id) { item in
+                        Button {
+                            withAnimation {
+                                config.visibleDockIds.insert(item.id, at: DockRegistry.insertionIndex(in: config.visibleDockIds))
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                // 与上方删除控件同列
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(.white, isFull ? Color.secondary : Color.green)
+                                DockItemIcon(item: item)
+                                    .opacity(isFull ? 0.5 : 1)
+                                // Button 内 .primary 会解析成主题色，禁用变灰也要自己处理
+                                Text(LocalizedStringKey(item.label))
+                                    .foregroundStyle(isFull ? Color.secondary : Color.primary)
+                            }
+                        }
+                        .disabled(isFull)
+                        .accessibilityHint(Text("添加到 Dock"))
+                    }
+                }
+            }
+
             Section {
                 Button("恢复默认") {
-                    config.resetDockToDefault()
+                    confirmReset = true
+                }
+                .disabled(config.visibleDockIds == AppConfig.defaultVisibleDockIds)
+                .confirmationDialog("恢复默认 Dock？", isPresented: $confirmReset, titleVisibility: .visible) {
+                    Button("恢复默认", role: .destructive) {
+                        withAnimation { config.resetDockToDefault() }
+                    }
+                } message: {
+                    Text("Dock 将恢复为主页、课表、校园、我的。")
                 }
             }
         }
+        // 常驻编辑态：拖动手柄始终可见，不用再点「编辑」
+        .environment(\.editMode, .constant(.active))
         .navigationTitle("Dock 设置")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            EditButton()
-        }
     }
+}
 
-    private func dockRow(_ item: DockItem) -> some View {
-        HStack {
-            Image(systemName: item.icon).foregroundStyle(item.accent.argbColor)
-            Text(LocalizedStringKey(item.label))
-            if item.id == "course" || item.id == "profile" {
-                Text("固定").font(.caption2).foregroundStyle(.tertiary)
+/// Dock 实时预览：仿液态玻璃 tab bar，启动时停留的 tab 呈选中态
+private struct DockPreview: View {
+    let ids: [String]
+
+    var body: some View {
+        let selected = DockRegistry.initialTab(in: ids)
+        HStack(spacing: 0) {
+            ForEach(ids.compactMap(DockRegistry.item(id:)), id: \.id) { item in
+                let isSelected = item.id == selected
+                VStack(spacing: 3) {
+                    Image(systemName: item.icon)
+                        .font(.title3.weight(.medium))
+                        .frame(height: 24)
+                    Text(LocalizedStringKey(item.dockLabel))
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background {
+                    if isSelected {
+                        Capsule().fill(Color.primary.opacity(0.08))
+                    }
+                }
             }
         }
+        .padding(4)
+        .glassEffect(.regular, in: .capsule)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .animation(.snappy, value: ids)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Dock 预览"))
+    }
+}
+
+/// 把高度向上取整到整点。「已添加」分区增删行后，变动处与上一行之间会漏出 1px 页面底色
+///（亚像素取整，看着像一条残留的通栏分隔线；与动画、编辑态、行身份无关，均实测排除）；
+/// 预览、页眉与行内容的高度都落在整点后不再出现
+private struct IntegralHeightLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: size.width, height: size.height.rounded(.up))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+private extension View {
+    func integralHeight() -> some View {
+        IntegralHeightLayout { self }
+    }
+}
+
+/// Dock 项图标：与校园页功能格同一视觉（主题色浅底圆角块）
+private struct DockItemIcon: View {
+    let item: DockItem
+
+    var body: some View {
+        let accent = item.accent.argbColor
+        Image(systemName: item.icon)
+            .font(.body.weight(.medium))
+            .foregroundStyle(accent)
+            .frame(width: 30, height: 30)
+            .background(accent.opacity(0.14), in: .rect(cornerRadius: 8))
     }
 }
 

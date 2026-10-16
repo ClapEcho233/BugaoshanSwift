@@ -7,38 +7,54 @@ import SwiftUI
 /// tab 根页面统一隐藏导航栏，标题/操作由页面内容承担（见 body 内注释）；
 /// TabView 子视图的导航偏好不会传到外层共享导航栏，嵌套 NavigationStack
 /// 也会被外层栈压平，因此根页面无法使用系统导航栏。
+/// 也正因如此，成绩、电费等依赖导航栏（标题/工具栏/搜索）的功能页不能当 tab 根页面：
+/// 它们在 dock 里是快捷入口——点按时不切 tab，而是把该页推入外层栈，
+/// 与从校园页点进去完全一致（盖住 tab bar，返回回到原 tab）。
 /// visibleDockIds 决定 tab 内容与顺序；少于 2 项时不显示 tab bar。
 struct MainTabView: View {
     @EnvironmentObject private var config: AppConfig
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
 
-    /// 默认停在主页；主页被移出 dock 时回落到第一个 tab（见 onAppear）
+    /// 默认停在主页；主页被移出 dock 时回落到第一个根页面（见 onAppear）
     @State private var selection: String = "home"
+    /// 点按 dock 快捷入口后推入的功能页
+    @State private var shortcut: String?
 
     var body: some View {
         let visibleIds = visibleTabIds
         NavigationStack {
-            TabView(selection: $selection) {
+            TabView(selection: tabSelection) {
                 ForEach(visibleIds, id: \.self) { id in
                     tabContent(for: id)
                         .tabItem {
                             let item = DockRegistry.item(id: id)
-                            Label(LocalizedStringKey(item?.label ?? id), systemImage: item?.icon ?? "circle")
+                            Label(LocalizedStringKey(item?.dockLabel ?? id), systemImage: item?.icon ?? "circle")
                         }
                         .tag(id)
                 }
             }
+            .navigationDestination(item: $shortcut) { id in
+                CampusPage.destination(for: id)
+            }
             .onAppear {
-                if !visibleIds.contains(selection), let first = visibleIds.first {
-                    selection = first
+                if !visibleIds.contains(selection) || !DockRegistry.rootTabIds.contains(selection) {
+                    selection = DockRegistry.initialTab(in: visibleIds)
+                }
+                if let pending = environment.pendingTab {
+                    open(pending, visibleIds: visibleIds)
+                }
+            }
+            // Dock 设置里移除了当前 tab：回落到默认 tab
+            .onChange(of: visibleIds) { _, ids in
+                if !ids.contains(selection) {
+                    selection = DockRegistry.initialTab(in: ids)
                 }
             }
             // 跨 tab 跳转（守护推送深链、主页「去导入」）：切到指定 tab（消费后清空，避免返回时重复跳转）
             .onChange(of: environment.pendingTab) { _, pending in
-                guard let pending, visibleIds.contains(pending) else { return }
-                selection = pending
-                environment.pendingTab = nil
+                guard let pending else { return }
+                open(pending, visibleIds: visibleIds)
             }
             // 根级所有 tab 统一隐藏导航栏：标题由页面内容承担。
             // 规避单栈架构下共享导航栏大标题的滚动跟踪在 tab 间切换不重绑的
@@ -47,6 +63,29 @@ struct MainTabView: View {
             .toolbar(.hidden, for: .navigationBar)
             // 右滑返回根页面时导航栏由显示变隐藏，iOS 27.1 起返回键/标题会脱离退出页跳位
             .anchorsNavigationBarOnInteractivePop()
+        }
+    }
+
+    /// 选中快捷入口时不切 tab（它没有根页面），改为推入对应功能页
+    private var tabSelection: Binding<String> {
+        Binding {
+            selection
+        } set: { id in
+            if DockRegistry.rootTabIds.contains(id) {
+                selection = id
+            } else {
+                shortcut = id
+            }
+        }
+    }
+
+    /// 消费跨 tab 跳转：目标是可见的根页面就切过去；被移出 dock 的根页面忽略
+    private func open(_ id: String, visibleIds: [String]) {
+        environment.pendingTab = nil
+        if DockRegistry.rootTabIds.contains(id) {
+            if visibleIds.contains(id) { selection = id }
+        } else if DockRegistry.item(id: id) != nil {
+            shortcut = id
         }
     }
 
@@ -67,7 +106,8 @@ struct MainTabView: View {
         case "profile":
             ProfilePage()
         default:
-            PlaceholderFeaturePage(dockId: id)
+            // 快捷入口不会被选中（见 tabSelection），无需根页面
+            Color.clear
         }
     }
 }

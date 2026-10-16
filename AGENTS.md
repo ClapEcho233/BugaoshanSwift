@@ -101,7 +101,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 ### 字符串目录（`BugaoshanSwift/Localizable.xcstrings`）
 
 - 源语言 zh-Hans、键为中文原文，另有 en 翻译；编译器（`SWIFT_EMIT_LOC_STRINGS`）只提取「字面量直接处于本地化位置」的键，每个 stale 条目在 Xcode 里算一个 warning
-- **stale ≠ 没用**：运行时 `LocalizedStringKey(变量)` / `NSLocalizedString(变量)` 查的键编译器看不到，会被标 stale，删掉则英文界面回退中文。这类键必须标 `"extractionState" : "manual"`（Xcode 不会把 manual 标 stale）。当前动态键来源：`DockRegistry.all` 标签与 `campusSections` 分组名（AppConfig）、星期列头「一…日」（CourseGrid / 校历）、`QeFiveEduType.label` 及其拼接键「X成绩」（QePages 维度分段/报告页）、`serviceAppCatalog` 的 title/desc、主题色 `presets` 名；新增这类数据源时要在目录里手动登记并标 manual
+- **stale ≠ 没用**：运行时 `LocalizedStringKey(变量)` / `NSLocalizedString(变量)` 查的键编译器看不到，会被标 stale，删掉则英文界面回退中文。这类键必须标 `"extractionState" : "manual"`（Xcode 不会把 manual 标 stale）。当前动态键来源：`DockRegistry.all` 标签、tab bar 短名 `shortLabel`（完成度/教室/校园网/无感/电费/报修/志愿）与 `campusSections` 分组名（AppConfig）、Dock 设置页「页面」分组名、星期列头「一…日」（CourseGrid / 校历）、`QeFiveEduType.label` 及其拼接键「X成绩」（QePages 维度分段/报告页）、`serviceAppCatalog` 的 title/desc、主题色 `presets` 名；新增这类数据源时要在目录里手动登记并标 manual
 - 其余 stale 条目（源码已不再引用，或只以普通 `String` 赋值、经 `Text(String)` verbatim 展示）直接删除。判定依据用编译器产物而非 grep：DerivedData 里 `BugaoshanSwift.build/Objects-normal/arm64/*.stringsdata` 的 `key` 集合即实际提取集合（**stringsdata 是 JSON，直接解析**，别按二进制描；Intermediates 会残留已删文件/旧版源码的 stringsdata，把真 stale 误判为「仍被引用」——它只能证明「有引用」，判定「不再引用」需再过一道源码 grep/IDE 索引复核）
 - **`String(localized:)` 不得嵌套在字符串插值里**（如 `Text(verbatim: "\(…String(localized: "到期时间")…)")`）：编译器提取正常（stringsdata 有记录、构建不报 stale），但 Xcode 目录的实时引用索引解析不到，会误报 “References to this key could not be found”。要先提成局部变量/计算属性再拼接
 - 目录编辑器还有一类校验 warning **不进构建日志**，只在打开 xcstrings / Issue Navigator 里显形：某语言值被自动规范化为位置说明符（`%1$@ · %2$lld`）后，同键其他语言也必须用位置说明符，否则报 “Missing position specifier”。零 warning 交付前建议在 Xcode 里打开一次目录目视确认
@@ -132,6 +132,13 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 二级页右滑返回 tab 根页面是「导航栏显示 → 隐藏」的交互式转场（SwiftUI 在手势 began 之后才把导航栏切隐藏）：iOS 27.1 真机（24B5089g）上返回键/标题会脱离退出页跳到别处，27.0 模拟器正常（导航栏随退出页整体滑走），二级页之间返回也正常。由 `App/InteractivePopBarAnchor.swift` 规避：began 时把静止的导航栏截图贴到退出页上随页滑动，真导航栏用空 `layer.mask` 藏起（系统转场会改它的 frame/hidden，遮罩不受影响），转场完成/取消后恢复。本机 Xcode 只有 27.0 模拟器，这条链路的改动必须真机验证
 - 二级页内嵌 TabView（如第二课堂）时 `Tab(role: .search)` + `.searchable` 不出搜索框，改用 `.safeAreaBar(edge: .top)` 放页内搜索框
 
+### Dock 自定义（`DockRegistry` / `SetDockPage` / `MainTabView`）
+
+- **只有主页/课表/校园/我的是 tab 根页面**（`DockRegistry.rootTabIds`）。成绩、电费等功能页依赖导航栏（标题/工具栏/搜索），而 tab 子页面的导航偏好传不到外层导航栏（见上），不能当 tab 根页面；它们在 dock 里是**快捷入口**（用户拍板）：`MainTabView` 的 selection Binding 拦下选中，改为 `navigationDestination(item:)` 推入 `CampusPage.destination(for:)`，与从校园页点进去完全一致（盖住 tab bar、返回回到原 tab）。快捷入口的 tab 内容是 `Color.clear`，录屏逐帧确认推入时原 tab 内容不闪空；唯一的痕迹是液态玻璃选中胶囊作为按压反馈滑到该项、返回后已回到原 tab。被否决的方案：功能页在 tab 内自带一套导航（二级页会被 tab bar 浮在上面）、只允许四个根页面
+- 规则：课表、我的固定（`fixedIds`；课表是主页「去导入」的跳转目标，我的承载设置入口）；上限 5 项（iPhone tab bar 超过 5 项会被系统收进「更多」）；新加项插在末尾的「我的」之前；启动停在主页，主页被移出时落到第一个根页面（`initialTab(in:)`）。持久化的 dock 在 `AppConfig` 加载时经 `DockRegistry.sanitized` 归一化（丢已下线 id 与重复项、补回固定项、超限从末尾删非固定项），单测见 `DockTests`
+- tab bar 用短名 `dockLabel`（`shortLabel ?? label`，对应 Flutter dockLabel），设置页列表用全名
+- 设置页：顶部仿液态玻璃 tab bar 的实时预览（启动 tab 呈选中态）→「已添加 n/5」常驻编辑态（系统拖动手柄）+ 自绘行首移除钮（固定项同列置灰，各分区行首对齐；系统 `onDelete` 的删除控件会让固定行不缩进、列不齐）→ 按校园页分组列出可添加项（行首绿色加号，满 5 项置灰）→「恢复默认」二次确认
+
 ### 主页（`Features/Home/`）
 
 - 主页是默认首个 tab（用户拍板）。2026-10-15 参照用户设计稿重做，**主页不走原生 List，用自绘卡片做仪表盘式布局**（用户拍板：「主页可以不局限于完全的原生 iOS UI，不然怎么做都很丑」——insetGrouped 列表版本迭代了四轮都被评为丑：64pt 大字时刻、悬空主视觉、四行余额、两列/一行数字网格、首行堆叠 + 时间列混排都试过）。其他页面仍按下方「原生化」约定。结构（`HomePage.swift` 页面壳 + `HomeCards.swift` 组件）：
@@ -141,7 +148,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
   - 近期考试（**有则显示**，最多 3 场，多了标题右侧「全部 N 场」）与校历两条最近事件同一行样式：日历式日期块（上月份、下日期，`HomeDateBadge`；考试三天内橙色、否则主题色，校历按事件类型色同校历页）+ 名称 + 详情 + 尾部倒计时
   - 余额是 **2×2 小卡片**（图标圆底 + ¥ 金额圆体粗体 + 名称；校园卡靛蓝、网费绿、照明橙、空调蓝，后两者与电费页一致）：校园卡/网费取「我的」页标签（`ProfileLabelsStore`，仅内存，登录后拉取），照明/空调取本地最新电费采样（`getLatestBalanceRecord`），电费卡点进电费页；校园卡/电费 <10 元、网费为 0 金额标红并挂「余额不足 / 已用完」红角标；电费读数超 3 小时在网格下方注明「电费读数更新于 N 小时前」。电费最新读数超 1 小时且已登录时自动实时查询（下拉强制），采样落库走与电费页共用的 `ElectricitySampler`（守护云端新鲜时不落库，所以主页内存读数与库里取较新的）；房间绑定用 `RoomBinding.stored()` 读电费页同键 UserDefaults
   - **每次改主页后必须截五个时段给用户看**（用户要求）：第一节课前 / 某节课上 / 下课时 / 最后一节课上 / 最后一节课后。Debug 构建内置模拟场景 `HomeMockScenario`（`#if DEBUG`，启动参数 `-HomeMockScenario before|during|break|last|after`，固定课表 + 固定时刻 2026-10-15，只在内存替换课表、不写数据库；电费读数新旧仍按真实时间判断）：先 `xcode_RunProject` 装好当前代码，再跑 `scripts/home_screenshots.sh <输出目录>` 自动截 `home-<场景>.png`（结束时恢复正常启动），自查后用 SendUserFile 发给用户。深色模式用 `xcrun simctl ui booted appearance dark/light`
-- 老用户的 dock 已持久化：`AppConfig.migratedDockIds` 借 `dock_home_migrated` 标记一次性把 `home` 插到最前，之后用户在 Dock 设置里移除主页不会被加回
+- 老用户的 dock 已持久化：`AppConfig.migratedDockIds` 借 `dock_home_migrated` 标记一次性把 `home` 插到最前，之后用户在 Dock 设置里移除主页不会被加回（随后统一过 `DockRegistry.sanitized`，见「Dock 自定义」）
 - 考表缓存 `ExamScheduleStore`（`AppEnvironment.examSchedule`，UserDefaults `home_exam_cache_v1`）：冷启动即显示，已登录且距上次拉取超 30 分钟才后台刷新（下拉强制）；按账号隔离、登出清空、失败保留旧数据；考表页加载成功也写入它
 - 教学周归属用 `ScheduleConfig.teachingWeek(of:)`（见「关键移植约束」），保证主页「今天的课」与课表网格、日历导出、小组件同一天
 
@@ -182,6 +189,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 
 - List 行内复合布局里不要用 `Label`（放进 HStack 或 LabeledContent 值位会吞标题、行高暴涨、图标被放大成行图标尺寸）：手排 `Image + Text`，参考 `CcylPages.swift` 的 `CcylInfoRow`；小状态点用 `Circle().frame(width: 8, height: 8)`。整行就是一个 Label 时照常用
 - `confirmationDialog` 在 iOS 26+ 是从来源视图弹出的气泡：挂在触发它的按钮上，挂页面根部会指向顶部卡片
+- List 增删行后，变动处与上一行之间可能漏出一条 1px 页面底色（看着像残留的通栏分隔线，滚动也不消失；重新进页面就没了）：是亚像素取整问题，那一格比应有位置少了一个像素。与动画、编辑态、ForEach 身份、分区 `.id` 都无关（逐一实测排除过）。Dock 设置页让预览、分区页眉与行内容的高度向上取整到整点后消失（`SettingsPages.swift` 的 `IntegralHeightLayout` / `.integralHeight()`）；分区起点此后仍是 280.667pt，所以起作用的多半是行内容取整。验证方法：`xcrun simctl io booted screenshot` 后逐像素扫分区内是否有整行底色
 - 与系统灰底控件（如 compact DatePicker）并排的 `.bordered` 按钮不要 `.tint(.primary)`：tint 会把底色染成 primary 低透明度填充、深一档；要黑字就用 `.foregroundStyle(.primary)`
 - `ShapeStyle` 没有 `.accent` 成员，用 `Color.accentColor`；tab bar 收起用 `.tabBarMinimizeBehavior`
 - 判断 App 是否钉选语言要读 App 偏好域（`persistentDomain(forName: bundleId)?["AppleLanguages"]`，见 `AppLanguageOverride`）：`UserDefaults.standard.stringArray(forKey: "AppleLanguages")` 是合并查找，未覆盖时会落到全局域的系统语言列表（如 `zh-Hans-US`），把「跟随系统」误判成钉选；系统每-App 语言设置写的是带地区标识，回显前要归一到 Picker tag。语言页曾因此 + onChange 把 onAppear 的初始化赋值当成用户选择，一进页面就写覆盖并弹「需要重启」——会写存储的 Picker 用自定义 Binding 在 set 里处理，不用 onChange

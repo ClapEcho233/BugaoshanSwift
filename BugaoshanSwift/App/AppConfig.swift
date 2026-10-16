@@ -193,18 +193,23 @@ final class AppConfig: ObservableObject {
     }
 
     /// 主页 tab 为后加：老用户的 dock 已持久化，一次性把主页插到最前（标记后不再插，
-    /// 用户之后在 Dock 设置里移除主页不会被加回）。init 期赋值不触发 didSet，这里自行落盘
+    /// 用户之后在 Dock 设置里移除主页不会被加回）。随后按 `DockRegistry.sanitized`
+    /// 归一化（已删功能的旧 id、超出上限等）。init 期赋值不触发 didSet，这里自行落盘
     private static func migratedDockIds(_ defaults: UserDefaults) -> [String] {
-        guard var ids = defaults.stringArray(forKey: "visible_dock_ids") else {
+        guard let stored = defaults.stringArray(forKey: "visible_dock_ids") else {
             defaults.set(true, forKey: "dock_home_migrated")
             return defaultVisibleDockIds
         }
+        var ids = stored
         if !defaults.bool(forKey: "dock_home_migrated") {
             if !ids.contains("home") {
                 ids.insert("home", at: 0)
-                defaults.set(ids, forKey: "visible_dock_ids")
             }
             defaults.set(true, forKey: "dock_home_migrated")
+        }
+        ids = DockRegistry.sanitized(ids)
+        if ids != stored {
+            defaults.set(ids, forKey: "visible_dock_ids")
         }
         return ids
     }
@@ -270,6 +275,14 @@ struct DockItem {
     let label: String
     let icon: String   // SF Symbol
     let accent: Int    // ARGB
+    /// tab bar 上的短名（全名放不下时缩写，对应 Flutter dockLabel；nil = 同全名）
+    var shortLabel: String? = nil
+
+    var dockLabel: String { shortLabel ?? label }
+
+    /// 主页/课表/校园/我的是真正的 tab 根页面；其余功能页在 dock 里是快捷入口，
+    /// 点按时推入该页面（tab 子页面的标题/工具栏传不到外层导航栏，见 MainTabView）
+    var isRootTab: Bool { DockRegistry.rootTabIds.contains(id) }
 }
 
 enum DockRegistry {
@@ -282,19 +295,51 @@ enum DockRegistry {
         DockItem(id: "grades", label: "成绩", icon: "chart.bar", accent: 0xFF5B8DEF),
         DockItem(id: "ccyl", label: "第二课堂", icon: "calendar.badge.plus", accent: 0xFF8B7CF6),
         DockItem(id: "qe", label: "综测", icon: "checkmark.seal", accent: 0xFFE0A458),
-        DockItem(id: "plan_completion", label: "计划完成度", icon: "checkmark.circle", accent: 0xFF3FA796),
+        DockItem(id: "plan_completion", label: "计划完成度", icon: "checkmark.circle", accent: 0xFF3FA796, shortLabel: "完成度"),
         DockItem(id: "fitness_test", label: "体测", icon: "figure.run", accent: 0xFFF27059),
         DockItem(id: "chingao", label: "校园跑", icon: "figure.run.circle", accent: 0xFF4CB782),
         DockItem(id: "exam_plan", label: "考表", icon: "doc.text", accent: 0xFFE86A92),
-        DockItem(id: "classroom", label: "教室查询", icon: "door.left.hand.open", accent: 0xFF57A773),
-        DockItem(id: "network_device", label: "校园网设备", icon: "wifi.router", accent: 0xFF5AB8A8),
-        DockItem(id: "passpoint", label: "无感认证", icon: "wifi.router.fill", accent: 0xFF5AB8A8),
-        DockItem(id: "balance_query", label: "电费查询", icon: "yensign.circle", accent: 0xFFE8A33D),
-        DockItem(id: "repair", label: "宿舍报修", icon: "wrench.and.screwdriver", accent: 0xFF6C8CD5),
+        DockItem(id: "classroom", label: "教室查询", icon: "door.left.hand.open", accent: 0xFF57A773, shortLabel: "教室"),
+        DockItem(id: "network_device", label: "校园网设备", icon: "wifi.router", accent: 0xFF5AB8A8, shortLabel: "校园网"),
+        DockItem(id: "passpoint", label: "无感认证", icon: "wifi.router.fill", accent: 0xFF5AB8A8, shortLabel: "无感"),
+        DockItem(id: "balance_query", label: "电费查询", icon: "yensign.circle", accent: 0xFFE8A33D, shortLabel: "电费"),
+        DockItem(id: "repair", label: "宿舍报修", icon: "wrench.and.screwdriver", accent: 0xFF6C8CD5, shortLabel: "报修"),
         DockItem(id: "academic_calendar", label: "校历", icon: "calendar.circle", accent: 0xFFD97757),
-        DockItem(id: "zysc", label: "志愿四川", icon: "heart.circle", accent: 0xFF9A7FD1),
+        DockItem(id: "zysc", label: "志愿四川", icon: "heart.circle", accent: 0xFF9A7FD1, shortLabel: "志愿"),
         DockItem(id: "leave", label: "办事大厅", icon: "checklist", accent: 0xFF6488C4),
     ]
+
+    static let rootTabIds: Set<String> = ["home", "course", "campus", "profile"]
+
+    /// 不可移出 dock：课表是核心功能（主页「去导入」跳它），我的承载设置入口
+    static let fixedIds: Set<String> = ["course", "profile"]
+
+    /// dock 上限：iPhone tab bar 超过 5 项会被系统收进「更多」
+    static let maxCount = 5
+
+    /// 持久化的 dock 归一化：丢掉已下线/未知的 id 与重复项，补回固定项，
+    /// 超出上限时从末尾起移除非固定项
+    static func sanitized(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        var result = ids.filter { item(id: $0) != nil && seen.insert($0).inserted }
+        if !result.contains("course") { result.insert("course", at: 0) }
+        if !result.contains("profile") { result.append("profile") }
+        while result.count > maxCount, let index = result.lastIndex(where: { !fixedIds.contains($0) }) {
+            result.remove(at: index)
+        }
+        return result
+    }
+
+    /// 启动时停留的 tab：主页优先，否则第一个根页面（快捷入口不能被选中）
+    static func initialTab(in ids: [String]) -> String {
+        if ids.contains("home") { return "home" }
+        return ids.first(where: rootTabIds.contains) ?? "course"
+    }
+
+    /// 新加入项的位置：「我的」在末尾时插在它前面，否则追加到末尾
+    static func insertionIndex(in ids: [String]) -> Int {
+        ids.last == "profile" ? ids.count - 1 : ids.count
+    }
 
     /// 校园页三节分组（顺序即展示顺序）
     static let campusSections: [(title: String, ids: [String])] = [
