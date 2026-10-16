@@ -1,8 +1,9 @@
 import Combine
 import Foundation
 
-/// 校园跑（创高守护）页面状态：服务端状态、场地/路线、配置草稿与任务操作。
-/// 页面持有（各子页共享同一实例）；服务端是唯一事实来源，本地只保存草稿与未决的启动幂等键
+/// 校园跑（创高守护）页面状态：服务端状态、场地/路线与任务操作。
+/// 页面持有（各子页、编辑表单共享同一实例）；服务端是唯一事实来源——配置由编辑表单各自持有
+/// 草稿、点「保存」才整体写回，本地只额外保存未决的启动幂等键
 @MainActor
 final class ChingaoModel: ObservableObject {
 
@@ -25,16 +26,11 @@ final class ChingaoModel: ObservableObject {
     @Published private(set) var routesLoaded = false
     @Published private(set) var routesError: String?
 
-    /// 编辑中的配置（场地/路线/参数/定时）；与服务端不同时页面显示「保存配置」
-    @Published var draft = ChingaoModel.emptyDraft
-
     /// 已经验证过的账号资料（只在本次会话内展示姓名）
     @Published private(set) var verifiedUser: ChingaoUserInfo?
 
     private let provider: () async -> (any ChingaoService)?
     private let defaults: UserDefaults
-    /// 最近一次与服务端同步的配置（草稿未改动时随服务端更新）
-    private var syncedConfig: ChingaoConfig?
 
     /// Debug 模拟服务（不连守护服务器，页面跳过「未连接」门）
     let isMock: Bool
@@ -69,7 +65,7 @@ final class ChingaoModel: ObservableObject {
         defer { refreshing = false }
         do {
             let latest = try await requireService().chingaoStatus()
-            apply(status: latest)
+            status = latest
             availability = .ready
             refreshError = nil
         } catch GuardianClient.GuardianError.unsupported {
@@ -92,20 +88,7 @@ final class ChingaoModel: ObservableObject {
         _ = await (routes, fields)
     }
 
-    private func apply(status latest: ChingaoStatus) {
-        let serverConfig = latest.config
-        // 草稿没被改动（或首次加载）时跟随服务端；用户正在编辑时保留草稿
-        let untouched = syncedConfig.map {
-            draft.normalizedForUpload() == Self.draft(from: $0).normalizedForUpload()
-        } ?? true
-        if untouched {
-            draft = Self.draft(from: serverConfig)
-        }
-        syncedConfig = serverConfig
-        status = latest
-    }
-
-    /// 服务端零值配置 → 可编辑草稿（参数给默认值）
+    /// 服务端配置 → 可编辑草稿（尚无配置时参数给默认值）
     nonisolated static func draft(from config: ChingaoConfig) -> ChingaoConfig {
         var draft = config
         if draft.options.speedKmh <= 0 || draft.options.cadence <= 0 || draft.options.durationSeconds < 2 {
@@ -114,33 +97,10 @@ final class ChingaoModel: ObservableObject {
         return draft
     }
 
-    /// 草稿是否与服务端不同（服务端尚无配置时，选好场地+路线才算有改动）
-    var isDraftDirty: Bool {
-        guard let syncedConfig else { return false }
-        if !syncedConfig.isConfigured && !draft.isConfigured { return false }
-        return draft.normalizedForUpload() != syncedConfig.normalizedForUpload()
-    }
-
     var isConfigured: Bool { status?.config.isConfigured ?? false }
 
-    var selectedField: ChingaoField? { fields.first { $0.id == draft.fieldID } }
-    var selectedRoute: ChingaoRoute? { routes.first { $0.id == draft.routeID } }
-
-    /// 草稿里阻止保存的问题（服务端 Validate 同口径，场地相关问题只提示不阻止）
-    var draftBlockingProblem: String? {
-        if draft.routeID.isEmpty { return String(localized: "请选择路线") }
-        if draft.fieldID <= 0 { return String(localized: "请选择运动场地") }
-        let schedule = draft.schedule
-        if schedule.enabled && schedule.weekdays.isEmpty { return String(localized: "定时至少选择一天") }
-        if let start = schedule.startDate, let end = schedule.endDate, end < start {
-            return String(localized: "结束日期不能早于开始日期")
-        }
-        return nil
-    }
-
-    func discardDraft() {
-        if let syncedConfig { draft = Self.draft(from: syncedConfig) }
-    }
+    func field(id: Int) -> ChingaoField? { fields.first { $0.id == id } }
+    func route(id: String) -> ChingaoRoute? { routes.first { $0.id == id } }
 
     // MARK: - 场地与路线
 
@@ -176,7 +136,6 @@ final class ChingaoModel: ObservableObject {
     func deleteRoute(_ route: ChingaoRoute) async throws {
         try await requireService().deleteChingaoRoute(id: route.id)
         routes.removeAll { $0.id == route.id }
-        if draft.routeID == route.id { draft.routeID = "" }
     }
 
     // MARK: - 账号与配置
@@ -187,11 +146,9 @@ final class ChingaoModel: ObservableObject {
         if fields.isEmpty { await loadFields() }
     }
 
-    func saveDraft() async throws {
-        let config = draft.normalizedForUpload()
-        try await requireService().putChingaoConfig(config)
-        draft = config
-        syncedConfig = config
+    /// 整体替换服务端配置（编辑表单点「保存」）
+    func save(_ config: ChingaoConfig) async throws {
+        try await requireService().putChingaoConfig(config.normalizedForUpload())
         await refresh()
     }
 
@@ -200,8 +157,6 @@ final class ChingaoModel: ObservableObject {
         verifiedUser = nil
         routes = []
         fields = []
-        syncedConfig = nil
-        draft = Self.emptyDraft
         pendingStartKey = nil
         await refresh()
     }

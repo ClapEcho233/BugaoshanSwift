@@ -167,11 +167,12 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 ### 校园跑（`Features/Campus/Chingao/`，创高守护前端）
 
 - 入口：校园页「学业」分区的「校园跑」（DockItem `chingao`）。与电费守护共用守护服务器与配对令牌（`GuardianManager.chingaoClient`，超时 60 秒——上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求）；未连接时页面引导到电费守护页连接，不另做连接表单。旧镜像没有 `/v1/chingao/*`（Go ServeMux 纯文本 404）映射为 `GuardianError.unsupported`，页面提示更新服务器镜像
-- 结构同电费守护页（单页 Form + 步骤徽标，共用 `App/FormStepSupport.swift`）：概览（进行中任务的进度/取消，或最近一次任务）→ 跑步任务 / 创高成绩入口 → 创高账号 → 路线与场地 → 跑步参数 → 定时 → 清空创高数据。场地/路线/参数/定时是一份**草稿**（`ChingaoModel.draft`），服务端 `PUT /config` 整体替换：有改动时底部通栏是「保存配置」（导航栏可「撤销修改」），否则是「开始跑步」（二次确认）；用户编辑中刷新状态不覆盖草稿
+- 主页只放状态与操作，一屏放下：状态卡（进行中任务的进度/取消；就绪且无进行中任务时**卡内**「开始跑步」胶囊按钮 + 从按钮弹出的二次确认，写明场地/路线/时长）→「设置」三行（创高账号 push 到账号页，清空创高数据也在账号页；「跑步配置」「定时」各开一个 sheet）→「记录」（最近一次、跑步任务、创高成绩）。**用户否决过**：「开始跑步」放底部 safeAreaBar 通栏（「容易误触」）；场地/路线/参数/定时全部平铺在主页长表单 + 底部通栏在「保存配置/开始跑步」之间切换
+- 编辑表单（`ChingaoEditors.swift`）：服务端 `PUT /config` 是整体替换，每个 sheet 从已保存配置复制草稿、只改自己负责的部分，工具栏「取消/保存」（无改动或 `blockingProblem` 非空时保存置灰）；有未保存修改时 `interactiveDismissDisabled`，「取消」先确认放弃。sheet 行在 Form 里是 Button，要手补 chevron；Button 里 `.primary/.secondary` 会解析成主题色，行内文字用 `Color.primary/secondary` 并自己处理禁用变灰（`ChingaoSettingRow`）。定时摘要「19:30 · 周一、周三和周五」时间在前，星期名要给 `BeijingTime.calendar` 补 locale（它没设 locale，`shortWeekdaySymbols` 会是英文）
 - 配置编码只能含服务端已知字段（DisallowUnknownFields）：`options.coordinate_system` 由路线决定、填了会被拒，Swift 模型不编码它；关闭定时且没选星期时整体清空成零值（服务端对「部分填写」的定时报错），关闭但时间/星期齐全则保留以便下次打开
 - **启动幂等键**：`POST /runs` 的 `Idempotency-Key` 只在「没拿到响应」（传输层错误）时保留并在重试时沿用（服务端同键返回原任务、不会再申请运动 ID）；拿到任何明确响应（含 202 的 failed 任务、409）即清除。202 也要看 `state`：准备阶段失败同样返回任务，弹「未能开始跑步」
 - 本地提示与服务端同口径：`ChingaoEstimate` 移植自 `server/internal/chingao/track.go` 的 `targetSpeed` 与 `validate` 最不利里程估算（起步速度 ×(1−0.12·p^1.2)，夹在场地时速内各留 0.2），`ChingaoGeo.wgs84ToGCJ02` 与服务端逐式一致——**改服务端轨迹/坐标算法时同步这两处**；围栏外关键点只做提示，最终以服务端逐段校验为准
-- 地图：路线按上传坐标系转 GCJ-02，场地围栏本身是 GCJ-02；国内 Apple 地图底图（高德）就是 GCJ-02，直接叠加不偏。Map 内容不继承 App 主题色（`Color.accentColor` 在 MapPolyline 里解析成系统蓝），路线固定 `.blue`、图例同色，围栏灰色虚线
+- **不画地图**（用户拍板：「没有地图 SDK 就不要凭空画个地图」，MapKit 路线/围栏预览与全屏地图已删除）。路线只用文字呈现：「2.03 公里 · 往返 · WGS-84 · 41 个点」+ 围栏检查结果行（关键点都在围栏内 / N 个点在围栏外）；路线按上传坐标系转 GCJ-02 后与 GCJ-02 围栏比较
 - 无效原因：实测字段是 `isValidReason`（兼容 `inValidReason`），代码含义取 cg-api 附录 1–17；未收录的代码（如实测的 24）显示上游 `tip` + 「原因码 N」，不猜含义。`checkStatus` 语义未知，只在详情页原样展示「审核状态码」
 - 验证：Debug 启动参数 `-ChingaoMock setup|idle|running`（`ChingaoMockService`，内存数据、不连守护服务器、不发任何请求）截图各状态：`xcrun simctl launch booted io.github.ClapEcho233.BugaoshanSwift -ChingaoMock idle` → 校园 → 校园跑，验完不带参数重新启动。**不要用真实账号开始跑步或上传凭据**（用户已叫停真实测试，见服务端小节）
 - `Text(cond ? "甲" : "乙")` 会推断成 `String` 走 verbatim、不本地化（`TextFunnelLocalizationTests` 会拦）：写成 `cond ? Text("甲") : Text("乙")`

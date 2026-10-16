@@ -227,32 +227,48 @@ final class ChingaoTests: XCTestCase {
         XCTAssertNil(model.pendingStartKey)
     }
 
-    @MainActor
-    func testDraftDirtyTracksServerConfig() async throws {
-        let client = makeClient()
-        let model = ChingaoModel(provider: { client }, defaults: UserDefaults(suiteName: "chingao-draft-\(UUID().uuidString)")!)
-        stub(["/v1/chingao/status": (200, #"{"credentials_set":true,"username":"u","config":{"route_id":"","field_id":0,"options":{"speed_kmh":0,"cadence":0,"duration_seconds":0},"schedule":{"enabled":false,"time":"","weekdays":null}},"next_run_at":0,"server_time":1}"#)])
-        await model.refresh()
-        // 未配置：草稿给默认参数，但没选场地+路线不算改动
-        XCTAssertEqual(model.draft.options, .suggested)
-        XCTAssertFalse(model.isDraftDirty)
-        model.draft.routeID = "r"
-        model.draft.fieldID = 27
-        XCTAssertTrue(model.isDraftDirty)
-        XCTAssertNil(model.draftBlockingProblem)
-        model.draft.schedule = .init(enabled: true, time: "19:00", weekdays: [], startDate: nil, endDate: nil)
-        XCTAssertNotNil(model.draftBlockingProblem, "开启定时至少选一天")
+    func testEditableDraftAndValidation() {
+        // 服务端零值配置 → 草稿给默认参数
+        let zero = ChingaoConfig(routeID: "", fieldID: 0, options: .init(speedKmh: 0, cadence: 0, durationSeconds: 0), schedule: .off)
+        var draft = ChingaoModel.draft(from: zero)
+        XCTAssertEqual(draft.options, .suggested)
+        XCTAssertNotNil(draft.blockingProblem, "未选路线不能保存")
+        draft.routeID = "r"
+        XCTAssertNotNil(draft.blockingProblem, "未选场地不能保存")
+        draft.fieldID = 27
+        XCTAssertNil(draft.blockingProblem)
+        XCTAssertTrue(draft.differs(from: zero))
 
-        // 服务端已配置：草稿未动时跟随服务端；编辑中刷新不覆盖草稿
-        stub(["/v1/chingao/status": (200, #"{"credentials_set":true,"username":"u","config":{"route_id":"r","field_id":27,"options":{"speed_kmh":11,"cadence":165,"duration_seconds":1500},"schedule":{"enabled":true,"time":"07:00","weekdays":[1]}},"next_run_at":0,"server_time":1}"#)])
-        model.discardDraft()
-        await model.refresh()
-        XCTAssertEqual(model.draft.options.durationSeconds, 1500)
-        XCTAssertFalse(model.isDraftDirty)
-        model.draft.options.speedKmh = 12
-        await model.refresh()
-        XCTAssertEqual(model.draft.options.speedKmh, 12)
-        XCTAssertTrue(model.isDraftDirty)
+        // 定时：开启却没选星期、结束早于开始都不能保存
+        draft.schedule = .init(enabled: true, time: "19:00", weekdays: [], startDate: nil, endDate: nil)
+        XCTAssertNotNil(draft.blockingProblem)
+        draft.schedule = .init(enabled: true, time: "19:00", weekdays: [3, 1], startDate: "2026-10-20", endDate: "2026-10-19")
+        XCTAssertNotNil(draft.blockingProblem)
+        draft.schedule.endDate = "2026-10-20"
+        XCTAssertNil(draft.blockingProblem, "起止同一天合法")
+
+        // 星期顺序不同不算改动
+        var reordered = draft
+        reordered.schedule.weekdays = [1, 3]
+        XCTAssertFalse(reordered.differs(from: draft))
+    }
+
+    @MainActor
+    func testSaveSendsWholeNormalizedConfig() async throws {
+        let client = makeClient()
+        let model = ChingaoModel(provider: { client }, defaults: UserDefaults(suiteName: "chingao-save-\(UUID().uuidString)")!)
+        stub(["/v1/chingao/config": (200, #"{"ok":true}"#),
+              "/v1/chingao/status": (200, #"{"credentials_set":true,"username":"u","config":{"route_id":"r","field_id":27,"options":{"speed_kmh":11.5,"cadence":170,"duration_seconds":1200},"schedule":{"enabled":false,"time":"","weekdays":null}},"next_run_at":0,"server_time":1}"#)])
+        let config = ChingaoConfig(routeID: "r", fieldID: 27, options: .suggested,
+                                   schedule: .init(enabled: false, time: "19:00", weekdays: [], startDate: nil, endDate: nil))
+        try await model.save(config)
+        let put = try XCTUnwrap(StubURLProtocol.recordedRequests.last { $0.url.path == "/v1/chingao/config" })
+        XCTAssertEqual(put.method, "PUT")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: put.body) as? [String: Any])
+        let schedule = try XCTUnwrap(body["schedule"] as? [String: Any])
+        XCTAssertEqual(schedule["time"] as? String, "", "关闭且没选星期的定时整体清空后再上传")
+        // 保存后刷新状态
+        XCTAssertTrue(model.isConfigured)
     }
 
     // MARK: - 估算与坐标

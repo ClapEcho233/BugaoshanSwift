@@ -1,14 +1,15 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 路线管理：选择（写入配置草稿后返回）、从文件导入 KML/GPX、左滑删除、地图预览
+/// 路线管理：点按选择（写回编辑中的配置后返回）、从文件导入 KML/GPX、左滑删除
 struct ChingaoRoutesPage: View {
     @ObservedObject var model: ChingaoModel
+    /// 编辑表单里的路线选择
+    @Binding var selection: String
     @Environment(\.dismiss) private var dismiss
 
     @State private var importing = false
     @State private var pendingFile: ChingaoPickedFile?
-    @State private var mapRouteID: String?
     @State private var deleting: ChingaoRoute?
     @State private var actionError: String?
 
@@ -20,7 +21,7 @@ struct ChingaoRoutesPage: View {
                         row(route)
                     }
                 } footer: {
-                    Text("点按选择路线；左滑删除。正在使用的路线需先在配置中换掉才能删除。")
+                    Text("点按选择路线；左滑删除。已保存配置正在使用的路线不能删除。")
                 }
             }
         }
@@ -53,12 +54,7 @@ struct ChingaoRoutesPage: View {
         }
         .sheet(item: $pendingFile) { file in
             ChingaoRouteUploadSheet(model: model, file: file) { route in
-                model.draft.routeID = route.id
-            }
-        }
-        .navigationDestination(item: $mapRouteID) { id in
-            if let route = model.routes.first(where: { $0.id == id }) {
-                ChingaoMapPage(route: route, field: model.selectedField)
+                selection = route.id
             }
         }
         .alert("操作失败", isPresented: .init(
@@ -71,35 +67,28 @@ struct ChingaoRoutesPage: View {
     }
 
     private func row(_ route: ChingaoRoute) -> some View {
-        HStack(spacing: 12) {
-            Button {
-                model.draft.routeID = route.id
-                dismiss()
-            } label: {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: route.name)
-                            .foregroundStyle(.primary)
-                        Text(verbatim: detail(route))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                    if route.id == model.draft.routeID {
-                        Image(systemName: "checkmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.tint)
-                    }
+        Button {
+            selection = route.id
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: route.name)
+                        .foregroundStyle(.primary)
+                    Text(verbatim: detail(route))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                .contentShape(Rectangle())
+                Spacer(minLength: 0)
+                if route.id == selection {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.tint)
+                }
             }
-            .buttonStyle(.plain)
-            Button("地图", systemImage: "map") {
-                mapRouteID = route.id
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .swipeActions {
             Button("删除", role: .destructive) {
                 delete(route)
@@ -121,6 +110,7 @@ struct ChingaoRoutesPage: View {
             defer { deleting = nil }
             do {
                 try await model.deleteRoute(route)
+                if selection == route.id { selection = "" }
             } catch {
                 actionError = error.localizedDescription
             }

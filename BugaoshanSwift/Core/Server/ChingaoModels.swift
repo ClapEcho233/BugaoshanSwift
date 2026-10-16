@@ -76,6 +76,22 @@ struct ChingaoConfig: Codable, Equatable {
     /// 服务端尚无配置时 GET 返回零值配置
     var isConfigured: Bool { !routeID.isEmpty && fieldID > 0 }
 
+    /// 阻止保存的问题（服务端 Validate 同口径；场地相关的速度/里程问题只提示不阻止）
+    var blockingProblem: String? {
+        if routeID.isEmpty { return String(localized: "请选择路线") }
+        if fieldID <= 0 { return String(localized: "请选择运动场地") }
+        if schedule.enabled && schedule.weekdays.isEmpty { return String(localized: "定时至少选择一天") }
+        if let start = schedule.startDate, let end = schedule.endDate, end < start {
+            return String(localized: "结束日期不能早于开始日期")
+        }
+        return nil
+    }
+
+    /// 两份配置上传形态是否不同（编辑表单据此判断有无未保存的修改）
+    func differs(from other: ChingaoConfig) -> Bool {
+        normalizedForUpload() != other.normalizedForUpload()
+    }
+
     /// 上传形态：关闭定时且没选星期时整体清空（服务端对「部分填写」的定时报参数错误）；
     /// 关闭但已选过时间/星期则保留，下次打开沿用。星期升序去重，便于比较是否有改动
     func normalizedForUpload() -> ChingaoConfig {

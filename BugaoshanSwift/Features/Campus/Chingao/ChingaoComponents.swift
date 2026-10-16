@@ -1,7 +1,6 @@
-import MapKit
 import SwiftUI
 
-// MARK: - 校园跑共用展示：任务状态、任务行、路线地图、星期选择
+// MARK: - 校园跑共用展示：任务状态、任务行、路线摘要、星期选择
 
 extension ChingaoRunState {
     var title: LocalizedStringKey {
@@ -157,82 +156,19 @@ struct ChingaoRunRow: View {
     }
 }
 
-/// 路线 + 场地围栏地图（GCJ-02）。interactive = false 时作表单内静态预览
-struct ChingaoRouteMap: View {
-    let route: ChingaoRoute?
-    let field: ChingaoField?
-    var interactive = false
-
-    var body: some View {
-        let polygon = field?.boundaryPolygon ?? []
-        let path = route?.gcjCoordinates ?? []
-        Map(initialPosition: .automatic, interactionModes: interactive ? .all : []) {
-            if polygon.count >= 3 {
-                MapPolygon(coordinates: polygon)
-                    .foregroundStyle(Color.black.opacity(0.06))
-                    .stroke(Color.gray, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            }
-            if path.count >= 2 {
-                MapPolyline(coordinates: path)
-                    .stroke(Self.routeColor, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-            }
-            if let start = path.first {
-                Annotation("起点", coordinate: start, anchor: .center) {
-                    Circle()
-                        .fill(Self.routeColor)
-                        .stroke(.white, lineWidth: 2)
-                        .frame(width: 12, height: 12)
-                }
-                .annotationTitles(.hidden)
-            }
-        }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .mapControlVisibility(interactive ? .automatic : .hidden)
-    }
-
-    /// 地图内容不继承 App 主题色（Color.accentColor 在 Map 里解析成系统蓝），固定用蓝色，图例同色
-    static let routeColor = Color.blue
-}
-
-/// 全屏路线地图
-struct ChingaoMapPage: View {
-    let route: ChingaoRoute
-    let field: ChingaoField?
-
-    var body: some View {
-        ChingaoRouteMap(route: route, field: field, interactive: true)
-            .ignoresSafeArea(edges: .bottom)
-            .navigationTitle(Text(verbatim: route.name))
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaBar(edge: .bottom) {
-                HStack(spacing: 16) {
-                    legend(color: ChingaoRouteMap.routeColor, text: Text(verbatim: ChingaoRouteSummary.text(route)))
-                    if let field, field.boundaryPolygon.count >= 3 {
-                        legend(color: .gray, text: Text("\(field.name) 围栏"))
-                    }
-                }
-                .font(.footnote)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .glassEffect(in: Capsule())
-                .padding(.bottom, 8)
-            }
-    }
-
-    private func legend(color: Color, text: Text) -> some View {
-        HStack(spacing: 6) {
-            Capsule().fill(color).frame(width: 14, height: 4)
-            text
-        }
-    }
-}
-
 enum ChingaoRouteSummary {
     /// 2.03 公里 · 往返
     static func text(_ route: ChingaoRoute) -> String {
         let km = ChingaoFormat.number(route.lengthMeters / 1000, digits: 2...2)
         let kind = route.isClosed ? String(localized: "闭环") : String(localized: "往返")
         return String(localized: "\(km) 公里 · \(kind)")
+    }
+
+    /// 2.03 公里 · 往返 · WGS-84 · 41 个点
+    static func detail(_ route: ChingaoRoute) -> String {
+        let system = route.coordinateSystem == "gcj02" ? "GCJ-02" : "WGS-84"
+        let points = String(localized: "\(route.points.count) 个点")
+        return [text(route), system, points].joined(separator: " · ")
     }
 }
 

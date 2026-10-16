@@ -184,16 +184,16 @@
     },
     "%@ 公里 · %@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ 公里 · %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ km · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 公里 · %2$@"
           }
         }
       }
@@ -210,16 +210,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ 分 · %2$@"
-          }
-        }
-      }
-    },
-    "%@ 围栏" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Fence"
           }
         }
       }
@@ -266,48 +256,48 @@
     },
     "%@：至少 %@ 公里，时速 %@–%@ km/h。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@：至少 %2$@ 公里，时速 %3$@–%4$@ km/h。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: at least %@ km, speed %@–%@ km/h."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@：至少 %2$@ 公里，时速 %3$@–%4$@ km/h。"
           }
         }
       }
     },
     "%@：至少 %@ 公里、%@ 分钟，时速 %@–%@ km/h。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@：至少 %2$@ 公里、%3$@ 分钟，时速 %4$@–%5$@ km/h。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: at least %@ km and %@ min, speed %@–%@ km/h."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@：至少 %2$@ 公里、%3$@ 分钟，时速 %4$@–%5$@ km/h。"
           }
         }
       }
     },
     "%@（原因码 %@）" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@（原因码 %2$@）"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ (reason code %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@（原因码 %2$@）"
           }
         }
       }
@@ -358,6 +348,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld pending"
+          }
+        }
+      }
+    },
+    "%lld 个点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld points"
           }
         }
       }
@@ -1572,6 +1572,16 @@
         }
       }
     },
+    "例如只在本学期内自动跑步；起止日当天都包含在内。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example, run automatically only during this semester. Both the start and end dates are included."
+          }
+        }
+      }
+    },
     "保存" : {
       "localizations" : {
         "en" : {
@@ -1598,22 +1608,22 @@
         }
       }
     },
-    "保存配置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save Setup"
-          }
-        }
-      }
-    },
     "修读模块" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modules"
+          }
+        }
+      }
+    },
+    "先完成跑步配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up runs first"
           }
         }
       }
@@ -2915,16 +2925,6 @@
         }
       }
     },
-    "地图" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Map"
-          }
-        }
-      }
-    },
     "地址" : {
       "localizations" : {
         "en" : {
@@ -2951,6 +2951,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Field"
+          }
+        }
+      }
+    },
+    "场地列表要由服务器登录创高后获取，请先上传创高账号。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The field list is fetched by the server after signing in to Chingao. Upload your Chingao account first."
           }
         }
       }
@@ -3733,6 +3743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SCU Blue"
+          }
+        }
+      }
+    },
+    "工作日" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekdays"
           }
         }
       }
@@ -5215,16 +5235,6 @@
         }
       }
     },
-    "撤销修改" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discard Changes"
-          }
-        }
-      }
-    },
     "操作失败" : {
       "localizations" : {
         "en" : {
@@ -5277,6 +5287,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放假中"
+          }
+        }
+      }
+    },
+    "放弃修改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard Changes"
+          }
+        }
+      }
+    },
+    "放弃未保存的修改？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard unsaved changes?"
           }
         }
       }
@@ -6191,16 +6221,16 @@
     },
     "服务器将按已保存的配置在「%@」沿「%@」跑 %lld 分钟，跑满后自动提交成绩，提交前可以取消。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "服务器将按已保存的配置在「%1$@」沿「%2$@」跑 %3$lld 分钟，跑满后自动提交成绩，提交前可以取消。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Using the saved setup, the server will run at “%@” along “%@” for %lld minutes and then submit automatically. You can cancel before it submits."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "服务器将按已保存的配置在「%1$@」沿「%2$@」跑 %3$lld 分钟，跑满后自动提交成绩，提交前可以取消。"
           }
         }
       }
@@ -6281,16 +6311,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No valid photo uploaded"
-          }
-        }
-      }
-    },
-    "未保存" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Saved"
           }
         }
       }
@@ -6442,6 +6462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't Start Run"
+          }
+        }
+      }
+    },
+    "未设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Set"
           }
         }
       }
@@ -7067,6 +7097,16 @@
         }
       }
     },
+    "每天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every day"
+          }
+        }
+      }
+    },
     "活动介绍" : {
 
     },
@@ -7368,12 +7408,12 @@
         }
       }
     },
-    "点按选择路线；左滑删除。正在使用的路线需先在配置中换掉才能删除。" : {
+    "点按选择路线；左滑删除。已保存配置正在使用的路线不能删除。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap to choose a route; swipe left to delete. To delete the route in use, switch to another one in the setup first."
+            "value" : "Tap to choose a route; swipe left to delete. The route used by the saved setup can't be deleted."
           }
         }
       }
@@ -7626,6 +7666,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录"
+          }
+        }
+      }
+    },
+    "登录凭据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in Credentials"
           }
         }
       }
@@ -8501,6 +8551,16 @@
         }
       }
     },
+    "继续编辑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Editing"
+          }
+        }
+      }
+    },
     "继续跑步" : {
       "localizations" : {
         "en" : {
@@ -9017,6 +9077,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "记住密码"
+          }
+        }
+      }
+    },
+    "记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
           }
         }
       }
@@ -9717,16 +9787,16 @@
     },
     "起步速度需在场地允许的 %@–%@ km/h 之间" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "起步速度需在场地允许的 %1$@–%2$@ km/h 之间"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Starting speed must be within the field's %@–%@ km/h"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "起步速度需在场地允许的 %1$@–%2$@ km/h 之间"
           }
         }
       }
@@ -9831,6 +9901,16 @@
         }
       }
     },
+    "跑步配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Setup"
+          }
+        }
+      }
+    },
     "距离开学还有 %lld 天" : {
       "localizations" : {
         "en" : {
@@ -9893,12 +9973,12 @@
         }
       }
     },
-    "路线与场地" : {
+    "路线关键点都在场地围栏内" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Route & Field"
+            "value" : "All route points are inside the field fence"
           }
         }
       }
@@ -9909,16 +9989,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Route Name"
-          }
-        }
-      }
-    },
-    "路线地图" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Route Map"
           }
         }
       }
