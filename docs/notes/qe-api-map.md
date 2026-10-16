@@ -47,10 +47,10 @@ ScuAuth(L3) ──Bearer + 桌面UA──▶ id.scu.edu.cn/enduser/sp/sso/scdxpl
 | 端点 | 方法/参数 | 说明 |
 |---|---|---|
 | `StudentJudge/GetSignInActivityList?pageIndex=` | GET | 分页信封直接在根上；Item：Id, ActionName, ActionType, ActionTime, ActionField, QDTypeName, FZR, **IsSIgn**(0不在时间/1可签/2已签到/3已签退), QDType |
-| `StudentJudge/GetSignInActivityInfo?Id=&QDType=` | GET | 返回 Info 对象（提交时**原样回传**再补用户输入）：Id, ActionName, QDTypeName, QDMemo, QDTime/QTTime, ServiceUploadUrl, FileList[{Address}], QDParam, Content, Lat/Lng/SignPlcae（注意服务端拼写 SignPlcae） |
-| `StudentJudge/SaveStuActivitySgin` | POST **form**: `model=<Info JSON 字符串>` | `{errcode, errmsg}`（注意端点名 Sgin 是服务端拼写错误） |
+| `StudentJudge/GetSignInActivityInfo?Id=&QDType=` | GET | 响应体本身即 Info 对象（H5 `Info = n.data`；提交时**原样回传**再补用户输入）：Id, ActionName, QDTypeName, QDMemo, QDTime/QTTime, ServiceUploadUrl, FileList[{Address}], QDParam, Content, Lat/Lng/SignPlcae（注意服务端拼写 SignPlcae） |
+| `StudentJudge/SaveStuActivitySgin` | POST **form**: `$qs.stringify({model: Info})` → **qs 方括号嵌套表单** `model[Id]=…&model[FileList][0][Address]=…`（null 记空值、空数组省略，见 `QsFormEncoding`）。**不是** `model=<Info JSON 字符串>`——那样服务端绑定不到 Id，回 errmsg「没有活动信息」（2026-10-16 拍照签到实测踩坑） | `{errcode, errmsg}`（注意端点名 Sgin 是服务端拼写错误） |
 | `StudentJudge/GetActivityLocation` | POST form: Id, lng, lat | 位置签到前服务端反查：`{errcode, data:{lat,lng,addr}}` 规范化签到地址 |
-| 照片/附件上传 | POST `Info.ServiceUploadUrl`（相对路径）form: bytes=data:URL(base64), t=s, cf=ActionSign | `{et:1, data:"路径|..."}` → 路径 append 进 FileList |
+| 照片/附件上传 | POST `Info.ServiceUploadUrl`（App 按绝对 URL 直接请求）form: bytes=data:URL(base64), t=s, cf=ActionSign | `{et:1, data:"路径|..."}` → 路径 append 进 FileList |
 
 **QDType 语义**（来自 H5 goSubmit 校验逻辑）：
 `1` 验证码（QDParam）；`3`/`5` 照片（FileList）；`4` 附件（FileList）；
@@ -91,6 +91,7 @@ ScuAuth(L3) ──Bearer + 桌面UA──▶ id.scu.edu.cn/enduser/sp/sso/scdxpl
 
 - 扫码签到：H5 调原生扫码；iOS 侧暂为手动输入二维码内容（SCU 活动实际签到方式以
   拍照/位置/验证码为主）。
-- 照片上传体：H5 FormData(bytes=dataURL) + 强制 urlencoded 头；iOS 侧按
-  urlencoded 表单（bytes/t/cf 同字段）实现，若服务端拒绝需改 multipart（待真机验证）。
+- 照片上传体：H5 是 FormData(bytes=dataURL)，代码里写了 urlencoded 头，但 axios 遇到 FormData 会删掉
+  Content-Type，实际发的是 multipart。iOS 侧按 urlencoded 表单（bytes/t/cf 同字段）发送，2026-10-16 实测
+  上传返回 et=1 与文件地址（之后提交失败是签到提交的编码问题，与上传无关）。
 - refresh_token 不使用（与 H5 行为一致）。

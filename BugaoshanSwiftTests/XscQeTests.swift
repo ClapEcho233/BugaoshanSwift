@@ -339,22 +339,70 @@ final class XscQeTests: XCTestCase {
         XCTAssertEqual(detail.actionRole.map(\.text), ["队员", "负责人"])
     }
 
-    func testParseSignInfoRoundTrip() throws {
+    func testSignInfoQsEncoding() throws {
         let fixture = """
-        {"Id":"sign-1","ActionName":"音乐会","QDType":"3","QDTypeName":"拍照签到",
-         "ServiceUploadUrl":"/QEPhone/PhoneAPI/Upload/File","FileList":[],"QDParam":"","Content":""}
+        {"Id":"sign-1","QDType":"3","ServiceUploadUrl":"/QEPhone/PhoneAPI/Upload/File",
+         "FileList":[],"QDParam":"","Lat":30.63,"Lng":104,"Memo":null,"IsEdit":true,"Extra":{}}
         """
-        let json = try SafeJSON.parseObject(fixture, api: "fixture")
-        var info = QeSignInfo(raw: json)
+        var info = QeSignInfo(raw: try SafeJSON.parseObject(fixture, api: "fixture"))
         XCTAssertEqual(info.serviceUploadUrl, "/QEPhone/PhoneAPI/Upload/File")
+        info.appendFile(address: "/files/a b.jpg")
+        info.appendFile(address: "/files/c.jpg")
+
+        // 期望值即 H5 `$qs.stringify({model: Info})` 的输出（键排序后）：
+        // 方括号键、null → 空值、空对象省略、RFC 3986 编码
+        let body = String(data: QsFormEncoding.body(["model": info.raw]), encoding: .utf8)
+        XCTAssertEqual(body, [
+            "model%5BFileList%5D%5B0%5D%5BAddress%5D=%2Ffiles%2Fa%20b.jpg",
+            "model%5BFileList%5D%5B1%5D%5BAddress%5D=%2Ffiles%2Fc.jpg",
+            "model%5BId%5D=sign-1",
+            "model%5BIsEdit%5D=true",
+            "model%5BLat%5D=30.63",
+            "model%5BLng%5D=104",
+            "model%5BMemo%5D=",
+            "model%5BQDParam%5D=",
+            "model%5BQDType%5D=3",
+            "model%5BServiceUploadUrl%5D=%2FQEPhone%2FPhoneAPI%2FUpload%2FFile",
+        ].joined(separator: "&"))
+
+        // 定位后写入的 Swift Double 按 JS 数字格式输出（整值不带 .0），中文按 UTF-8 编码
+        info.setLocation(lat: 30.5, lng: 104.0, place: "望江")
+        let pairs = Dictionary(uniqueKeysWithValues: QsFormEncoding.pairs(info.raw, prefix: "model").map { ($0.key, $0.value) })
+        XCTAssertEqual(pairs["model[Lat]"], "30.5")
+        XCTAssertEqual(pairs["model[Lng]"], "104")
+        XCTAssertEqual(pairs["model[SignPlcae]"], "望江")
+        XCTAssertNil(pairs["model[FileList]"], "数组只按下标展开，不出现整体键")
+    }
+
+    func testSaveStuActivitySignPostsQsForm() async throws {
+        let scuAuth = await makeScuAuthReady()
+        let qe = XscQeAuth(scuAuth: scuAuth, secure: InMemorySecureStore())
+        stubSsoSuccess()
+        _ = try await qe.getToken()
+
+        let stub = StubTransport()
+        QeService.transportOverride = stub
+        stub.add(match: { $0.url.path.contains("SaveStuActivitySgin") }) {
+            HTTPResponse(
+                statusCode: 200, headers: [:],
+                body: Data(#"{"errcode":0,"errmsg":"签到成功"}"#.utf8),
+                finalURL: URL(string: "https://xsc.scu.edu.cn/QEPhone/PhoneAPI/api/StudentJudge/SaveStuActivitySgin")!
+            )
+        }
+
+        var info = QeSignInfo(raw: try SafeJSON.parseObject(
+            #"{"Id":"sign-1","QDType":"3","FileList":[]}"#, api: "fixture"))
         info.appendFile(address: "/files/a.jpg")
-        info.qdParam = "8888"
-        let serialized = try info.serialized()
-        let back = try SafeJSON.parseObject(serialized, api: "roundtrip")
-        let files = SafeJSON.objectList(back["FileList"] as? [Any] ?? [])
-        XCTAssertEqual(SafeJSON.string(files.first?["Address"]), "/files/a.jpg")
-        XCTAssertEqual(SafeJSON.string(back["QDParam"]), "8888")
-        XCTAssertEqual(SafeJSON.string(back["Id"]), "sign-1", "原始字段必须原样保留")
+        let result = try await QeApiService(auth: qe).saveStuActivitySign(info: info)
+        XCTAssertTrue(result.isSuccess)
+
+        let req = stub.recordedRequests[0]
+        XCTAssertEqual(req.method, "POST")
+        XCTAssertEqual(req.headers["Content-Type"], "application/x-www-form-urlencoded;charset=UTF-8")
+        let body = String(data: req.body ?? Data(), encoding: .utf8) ?? ""
+        XCTAssertTrue(body.contains("model%5BId%5D=sign-1"), "Id 必须以 model[Id] 提交，实际: \(body)")
+        XCTAssertTrue(body.contains("model%5BFileList%5D%5B0%5D%5BAddress%5D=%2Ffiles%2Fa.jpg"))
+        XCTAssertFalse(body.contains("model=%7B"), "不能把 Info 序列化成 JSON 字符串提交")
     }
 
     func testParseReportFixtures() throws {

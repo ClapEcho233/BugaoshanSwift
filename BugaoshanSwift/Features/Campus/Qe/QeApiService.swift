@@ -74,9 +74,16 @@ struct QeService {
         _ api: String, path: String, token: String,
         form: [String: String]
     ) async throws -> [String: Any] {
+        try await post(api, path: path, token: token, body: formBody(form))
+    }
+
+    private static func post(
+        _ api: String, path: String, token: String,
+        body: Data
+    ) async throws -> [String: Any] {
         let request = HTTPRequest(
             method: "POST", url: URL(string: "\(base)\(path)")!,
-            headers: formHeaders(token), body: formBody(form)
+            headers: formHeaders(token), body: body
         )
         return try await execute(api, request)
     }
@@ -176,11 +183,13 @@ struct QeService {
         return QeSignInfo(raw: json)
     }
 
-    /// 提交签到/签退（model = Info JSON 字符串）
-    static func saveStuActivitySign(token: String, model: String) async throws -> QeActionResult {
+    /// 提交签到/签退：H5 为 `$qs.stringify({model: Info})`，Info 展开成
+    /// `model[Id]=…&model[FileList][0][Address]=…` 方括号表单。
+    /// 不能把 Info 序列化成 JSON 塞进单个 model 字段：服务端绑定不到 Id，回「没有活动信息」
+    static func saveStuActivitySign(token: String, info: QeSignInfo) async throws -> QeActionResult {
         let json = try await post(
             "SaveStuActivitySgin", path: "/StudentJudge/SaveStuActivitySgin",
-            token: token, form: ["model": model]
+            token: token, body: QsFormEncoding.body(["model": info.raw])
         )
         return QeActionResult.fromJson(json)
     }
@@ -254,6 +263,59 @@ struct QeService {
             token: token, query: ["Id": id, "typeId": typeId]
         )
         return QeReportDetail.fromJson(json)
+    }
+}
+
+// MARK: - qs 表单编码
+
+/// 复刻 H5 `this.$qs.stringify(obj)`（vendor 内置 qs，默认选项）：
+/// 嵌套对象/数组展开为方括号键（arrayFormat=indices，不用点号）；null → 空值；
+/// 空数组/空对象不产生任何键；键与值都按 RFC 3986 编码（空格 %20、方括号 %5B%5D）。
+/// 综测服务端（ASP.NET）按这种形态绑定复杂参数。
+enum QsFormEncoding {
+
+    static func body(_ fields: [String: Any]) -> Data {
+        let encoded = fields.keys.sorted()
+            .flatMap { pairs(fields[$0], prefix: $0) }
+            .map { "\(FormEncoding.encodeComponent($0.key))=\(FormEncoding.encodeComponent($0.value))" }
+        return Data(encoded.joined(separator: "&").utf8)
+    }
+
+    /// 展开为未编码的键值对（qs 按 Object.keys 顺序，这里按键排序保证确定性，服务端不依赖顺序）
+    static func pairs(_ value: Any?, prefix: String) -> [(key: String, value: String)] {
+        switch value {
+        case nil:
+            return []  // JS undefined：qs 跳过
+        case is NSNull:
+            return [(prefix, "")]
+        case let string as String:
+            return [(prefix, string)]
+        case let dict as [String: Any]:
+            return dict.keys.sorted().flatMap { pairs(dict[$0], prefix: "\(prefix)[\($0)]") }
+        case let array as [Any]:
+            return array.enumerated().flatMap { pairs($1, prefix: "\(prefix)[\($0)]") }
+        case let number as NSNumber:
+            return [(prefix, jsString(number))]
+        case let other?:
+            return [(prefix, String(describing: other))]
+        }
+    }
+
+    /// JS `String(value)`：布尔为 true/false；整数原样；浮点整值不带 .0（104.0 → "104"）
+    private static func jsString(_ number: NSNumber) -> String {
+        if CFGetTypeID(number) == CFBooleanGetTypeID() {
+            return number.boolValue ? "true" : "false"
+        }
+        switch UInt8(bitPattern: number.objCType.pointee) {
+        case UInt8(ascii: "d"), UInt8(ascii: "f"):
+            let double = number.doubleValue
+            if double == double.rounded(), abs(double) < 1e15 {
+                return String(Int64(double))
+            }
+            return "\(double)"
+        default:
+            return number.stringValue
+        }
     }
 }
 
@@ -343,8 +405,8 @@ struct QeApiService {
         try await run { try await QeService.getSignInActivityInfo(token: $0, id: id, qdType: qdType) }
     }
 
-    func saveStuActivitySign(model: String) async throws -> QeActionResult {
-        try await run { try await QeService.saveStuActivitySign(token: $0, model: model) }
+    func saveStuActivitySign(info: QeSignInfo) async throws -> QeActionResult {
+        try await run { try await QeService.saveStuActivitySign(token: $0, info: info) }
     }
 
     func getActivityLocation(id: String, lng: Double, lat: Double) async throws -> QeLocationResult {

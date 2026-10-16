@@ -508,12 +508,6 @@ struct QeSignInfo: @unchecked Sendable {
         files.append(["Address": address])
         raw["FileList"] = files
     }
-
-    /// 提交用 JSON 序列化（SaveStuActivitySgin 的 model 字段）
-    func serialized() throws -> String {
-        let data = try JSONSerialization.data(withJSONObject: raw)
-        return String(data: data, encoding: .utf8) ?? "{}"
-    }
 }
 
 /// 报告确认页的单项五育明细（ActionTypeList[]）

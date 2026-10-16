@@ -1223,8 +1223,7 @@ struct QeSignPage: View {
         if needsCaptcha { info.qdParam = captchaText }
         if needsScan { info.content = qrContent }
         do {
-            let model = try info.serialized()
-            let result = try await api.saveStuActivitySign(model: model)
+            let result = try await api.saveStuActivitySign(info: info)
             resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? "提交成功" : "提交失败") : result.errmsg
         } catch {
             resultMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
