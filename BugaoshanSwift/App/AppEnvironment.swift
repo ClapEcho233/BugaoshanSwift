@@ -205,4 +205,12 @@ final class AppEnvironment: ObservableObject {
         }
         await labelsRefresh
     }
+
+    /// 点击单个标签数字（我的页标签行、主页余额卡）：只重拉标签，且只有这一项显示占位
+    func refreshProfileLabel(_ name: String) async {
+        guard await scuAuth.isReady else { return }
+        let service = WfwApiService(auth: wfwAuth, log: authLogger)
+        let owner = await scuAuth.principal
+        await profileLabels.refresh(name, using: service, owner: owner)
+    }
 }

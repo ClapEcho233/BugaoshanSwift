@@ -63,15 +63,6 @@ struct HomeRowButtonStyle: ButtonStyle {
     }
 }
 
-/// 独立小卡片可点：按下轻微缩小
-struct HomeTileButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
-    }
-}
-
 /// 日历样式的日期块：上「10月」下「20」，按事件类型着色
 struct HomeDateBadge: View {
     let date: Date
@@ -597,9 +588,11 @@ private struct HomeExamRow: View {
 // MARK: - 余额
 
 /// 校园卡/网费（「我的」页标签，登录后拉取）+ 照明/空调电费（本地最新采样）排成 2×2 小卡片：
-/// 图标 + 金额 + 名称，低于提醒线金额标红并挂「余额不足/已用完」角标；电费卡点进电费页。
+/// 图标 + 金额 + 名称，低于提醒线金额标红并挂「余额不足/已用完」角标。点卡片只刷新这一项
+/// （刷新中金额显示占位条，同「我的」页标签行）；电费卡只有右上角箭头进电费页。
 /// 电费读数较旧时在下方注明更新时间。都没有数据时整节不显示
 struct HomeBalanceSection: View {
+    @EnvironmentObject private var environment: AppEnvironment
     @ObservedObject var labels: ProfileLabelsStore
     @ObservedObject var model: HomeModel
     let now: Date
@@ -626,14 +619,15 @@ struct HomeBalanceSection: View {
     private func tile(_ item: HomeBalanceItem) -> some View {
         switch item.kind {
         case .campusCard, .network:
-            HomeBalanceTile(item: item, isRefreshing: labels.isLoading, isLink: false)
-        case .electric, .ac:
-            NavigationLink {
-                BalanceQueryPage()
-            } label: {
-                HomeBalanceTile(item: item, isRefreshing: model.isRefreshingElectricity, isLink: true)
+            let name = item.kind == .campusCard ? "校园卡余额" : "网费余额"
+            HomeBalanceTile(item: item, isRefreshing: labels.isRefreshing(name), isLink: false) {
+                Task { await environment.refreshProfileLabel(name) }
             }
-            .buttonStyle(HomeTileButtonStyle())
+        case .electric, .ac:
+            let type = item.kind == .electric ? BalanceType.electric : BalanceType.ac
+            HomeBalanceTile(item: item, isRefreshing: model.refreshingElectricity.contains(type), isLink: true) {
+                Task { await model.refreshElectricity(environment: environment, force: true, types: [type]) }
+            }
         }
     }
 
@@ -656,48 +650,81 @@ struct HomeBalanceSection: View {
     }
 }
 
+/// 整张卡是刷新按钮；电费卡右上角箭头是单独的跳转（叠在按钮之上，点箭头不触发刷新）
 private struct HomeBalanceTile: View {
     let item: HomeBalanceItem
     let isRefreshing: Bool
     let isLink: Bool
+    let onRefresh: () -> Void
+
+    private static let padding: CGFloat = 14
+    /// 首行高度（图标圆底），箭头与之垂直居中
+    private static let iconSize: CGFloat = 30
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center) {
-                Image(systemName: symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 30, height: 30)
-                    .background(tint.opacity(0.14), in: .circle)
-                Spacer(minLength: 4)
-                badge
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(verbatim: "¥")
+        Button {
+            if !isRefreshing { onRefresh() }
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center) {
+                    Image(systemName: symbol)
                         .font(.subheadline.weight(.semibold))
-                    Text(verbatim: String(format: "%.2f", item.amount))
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                        .monospacedDigit()
+                        .foregroundStyle(tint)
+                        .frame(width: Self.iconSize, height: Self.iconSize)
+                        .background(tint.opacity(0.14), in: .circle)
+                    Spacer(minLength: 4)
+                    badge
+                    // 给叠在上面的箭头留位
+                    if isLink { chevron.hidden() }
                 }
-                .foregroundStyle(item.level == .normal ? Color.primary : Color.red)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .redacted(reason: isRefreshing ? .placeholder : [])
-                title
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(verbatim: "¥")
+                            .font(.subheadline.weight(.semibold))
+                        Text(verbatim: String(format: "%.2f", item.amount))
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(item.level == .normal ? Color.primary : Color.red)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .redacted(reason: isRefreshing ? .placeholder : [])
+                    title
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(Self.padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect(cornerRadius: 20, style: .continuous))
+            .animation(.default, value: isRefreshing)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            if isLink {
+                NavigationLink {
+                    BalanceQueryPage()
+                } label: {
+                    // 热区延伸到卡片右上角的内边距，并向左多留一些，便于点中
+                    chevron
+                        .frame(height: Self.iconSize)
+                        .padding(Self.padding)
+                        .padding(.leading, 6)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("电费查询"))
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20, style: .continuous))
-        .contentShape(.rect(cornerRadius: 20, style: .continuous))
-        .animation(.default, value: isRefreshing)
-        .accessibilityElement(children: .combine)
     }
 
-    /// 告警角标优先；可点进时给 chevron
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+    }
+
     @ViewBuilder
     private var badge: some View {
         switch item.level {
@@ -706,11 +733,7 @@ private struct HomeBalanceTile: View {
         case .depleted:
             warning(Text("已用完"))
         case .normal:
-            if isLink {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
+            EmptyView()
         }
     }
 

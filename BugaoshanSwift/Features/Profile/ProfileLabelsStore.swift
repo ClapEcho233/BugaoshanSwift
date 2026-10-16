@@ -17,12 +17,33 @@ final class ProfileLabelsStore: ObservableObject {
     @Published private(set) var labels: [ProfileLabel]?
     @Published private(set) var isLoading = false
     @Published private(set) var hasError = false
+    /// 点单个数字发起的刷新只让这几项显示占位；空 = 整体刷新（全部占位）。
+    /// 接口一次返回全部标签，其余项随同一请求静默更新
+    @Published private(set) var focusedNames: Set<String> = []
 
     /// 当前 labels 所属账号（ScuAuth principal）
     private var owner: String?
     private var generation = 0
 
+    /// 该标签是否正在刷新（数字显示占位）
+    func isRefreshing(_ name: String) -> Bool {
+        isLoading && (focusedNames.isEmpty || focusedNames.contains(name))
+    }
+
+    /// 只刷新某一项（点击数字）：已有请求在途时并入它、不重复发起
+    func refresh(_ name: String, using api: WfwApiService, owner: String?) async {
+        if isLoading {
+            if !focusedNames.isEmpty { focusedNames.insert(name) }
+            return
+        }
+        await refresh(using: api, owner: owner, focusing: [name])
+    }
+
     func refresh(using api: WfwApiService, owner: String?) async {
+        await refresh(using: api, owner: owner, focusing: [])
+    }
+
+    private func refresh(using api: WfwApiService, owner: String?, focusing names: Set<String>) async {
         generation += 1
         let current = generation
         if owner != self.owner {
@@ -31,10 +52,12 @@ final class ProfileLabelsStore: ObservableObject {
         }
         isLoading = true
         hasError = false
+        focusedNames = names
 
         let result = await fetchWithRetry(api, generation: current)
         guard current == generation else { return }
         isLoading = false
+        focusedNames = []
         if let result {
             labels = result
         } else {
@@ -48,6 +71,7 @@ final class ProfileLabelsStore: ObservableObject {
         owner = nil
         isLoading = false
         hasError = false
+        focusedNames = []
     }
 
     /// 认证错误直接失败（withAuthRetry 内已重放过一次）；其余错误（限流、

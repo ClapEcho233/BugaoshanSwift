@@ -138,13 +138,14 @@ final class HomeModel: ObservableObject {
     @Published private(set) var calendar: AcademicCalendarData?
     /// 电费各类型最新读数（BalanceType → 采样）；房间未绑定时为空
     @Published private(set) var electricity: [Int: BalanceRecord] = [:]
-    @Published private(set) var isRefreshingElectricity = false
+    /// 正在实时查询的电费类型（余额卡按类型显示占位，点哪张刷新哪张）
+    @Published private(set) var refreshingElectricity: Set<Int> = []
 
     /// 电费自动实时查询的最小间隔：最新采样比这更旧才查（下拉刷新不受限）。
     /// 开启守护时云端每小时一条样本，前台同步即可保鲜，基本不会触发
     static let electricityRefreshInterval: TimeInterval = 60 * 60
 
-    private static let electricityTypes = [BalanceType.electric, BalanceType.ac]
+    nonisolated static let electricityTypes = [BalanceType.electric, BalanceType.ac]
 
     func reloadSchedule(from database: DatabaseService) async {
         #if DEBUG
@@ -185,20 +186,25 @@ final class HomeModel: ObservableObject {
         if latest != electricity { electricity = latest }
     }
 
-    /// 已绑定房间且已登录时，最新读数超过刷新间隔（或下拉刷新）则实时查询照明/空调；
-    /// 采样按电费页同一策略落库。失败静默保留旧读数（余额页脚注明「电费读数更新于 N 小时前」）
-    func refreshElectricity(environment: AppEnvironment, force: Bool) async {
+    /// 已绑定房间且已登录时，最新读数超过刷新间隔（或下拉刷新、点击余额卡）则实时查询所给类型
+    /// （默认照明 + 空调）；同类型已在查询时不重复发起（同电费页）。采样按电费页同一策略落库。
+    /// 失败静默保留旧读数（余额页脚注明「电费读数更新于 N 小时前」）
+    func refreshElectricity(
+        environment: AppEnvironment, force: Bool, types: [Int] = HomeModel.electricityTypes
+    ) async {
         await reloadElectricity(from: environment.database)
-        guard let room = RoomBinding.stored(), !isRefreshingElectricity else { return }
-        let oldest = Self.electricityTypes.map { electricity[$0]?.date ?? .distantPast }.min() ?? .distantPast
+        guard let room = RoomBinding.stored() else { return }
+        let oldest = types.map { electricity[$0]?.date ?? .distantPast }.min() ?? .distantPast
         guard force || Date().timeIntervalSince(oldest) > Self.electricityRefreshInterval else { return }
         guard await environment.scuAuth.isReady else { return }
 
-        isRefreshingElectricity = true
-        defer { isRefreshingElectricity = false }
+        let types = types.filter { !refreshingElectricity.contains($0) }
+        guard !types.isEmpty else { return }
+        refreshingElectricity.formUnion(types)
+        defer { refreshingElectricity.subtract(types) }
         let api = PayAppApiService(auth: environment.payappAuth)
         var results: [Int: PayAppApiService.RoomInfo] = [:]
-        for type in Self.electricityTypes {
+        for type in types {
             results[type] = try? await api.queryRoomInfo(cusNo: room.cusNo, type: type, cusName: room.cusName)
         }
         // 查询期间换绑/解绑了房间时丢弃结果

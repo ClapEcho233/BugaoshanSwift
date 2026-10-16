@@ -141,8 +141,14 @@ struct ProfilePage: View {
                     .padding(.vertical, 4)
                     // 下方标签行为居中等分排布，分隔线从头像左缘起而非姓名处
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                    ProfileLabelsRow(store: environment.profileLabels) {
-                        Task { await environment.fetchUserInfo() }
+                    ProfileLabelsRow(store: environment.profileLabels) { name in
+                        Task {
+                            if let name {
+                                await environment.refreshProfileLabel(name)
+                            } else {
+                                await environment.fetchUserInfo()
+                            }
+                        }
                     }
                 } else {
                     Button {
@@ -225,21 +231,23 @@ struct ProfilePage: View {
 }
 
 /// 个人信息标签行（对应 user_info_card.dart）：图书借阅量 / 校园卡余额 / 网费余额
-/// 等值等分排布，点击刷新（对应 Dart onTap: provider.retry）。无数据且未在
-/// 加载/失败时不占行；有数据时刷新中数值显示为占位条，刷新失败保留旧值并提示。
+/// 等值等分排布，点哪个数字刷新哪个（对应 Dart onTap: provider.retry；接口一次返回全部标签，
+/// 只有被点的那项显示占位条）。无数据且未在加载/失败时不占行；刷新失败保留旧值并提示。
 private struct ProfileLabelsRow: View {
     @ObservedObject var store: ProfileLabelsStore
-    let onRefresh: () -> Void
+    /// 点击某项（标签名）；整体重试传 nil
+    let onRefresh: (String?) -> Void
 
     var body: some View {
         if let labels = store.labels {
             if !labels.isEmpty {
-                Button {
-                    if !store.isLoading { onRefresh() }
-                } label: {
-                    VStack(spacing: 8) {
-                        HStack(alignment: .top, spacing: 12) {
-                            ForEach(labels, id: \.name) { label in
+                VStack(spacing: 2) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(labels, id: \.name) { label in
+                            // .plain：同一行多个按钮各自响应（List 行内默认整行只认一个）
+                            Button {
+                                onRefresh(label.name)
+                            } label: {
                                 VStack(spacing: 4) {
                                     Text(verbatim: label.value)
                                         .font(.title3.bold())
@@ -247,27 +255,29 @@ private struct ProfileLabelsRow: View {
                                         .foregroundStyle(Color.accentColor)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.6)
-                                        .redacted(reason: store.isLoading ? .placeholder : [])
+                                        .redacted(reason: store.isRefreshing(label.name) ? .placeholder : [])
                                     Text(verbatim: label.displayName)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .multilineTextAlignment(.center)
                                 }
                                 .frame(maxWidth: .infinity)
-                                .accessibilityElement(children: .combine)
+                                .padding(.vertical, 6)
+                                .contentShape(Rectangle())
                             }
-                        }
-                        if store.hasError && !store.isLoading {
-                            Label("刷新失败，展示的是缓存数据", systemImage: "exclamationmark.circle")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
                         }
                     }
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
+                    if store.hasError && !store.isLoading {
+                        Label("刷新失败，展示的是缓存数据", systemImage: "exclamationmark.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 6)
+                    }
                 }
-                .buttonStyle(.plain)
                 .animation(.default, value: store.isLoading)
+                .animation(.default, value: store.focusedNames)
             }
         } else if store.isLoading {
             HStack(spacing: 12) {
@@ -278,7 +288,9 @@ private struct ProfileLabelsRow: View {
                     .foregroundStyle(.secondary)
             }
         } else if store.hasError {
-            Button(action: onRefresh) {
+            Button {
+                onRefresh(nil)
+            } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "exclamationmark.circle")
                         .foregroundStyle(.red)
