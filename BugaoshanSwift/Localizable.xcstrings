@@ -444,6 +444,16 @@
         }
       }
     },
+    "%lld 门课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld courses"
+          }
+        }
+      }
+    },
     "%lld 间教室" : {
       "localizations" : {
         "en" : {
@@ -1604,16 +1614,6 @@
         }
       }
     },
-    "修读模块" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modules"
-          }
-        }
-      }
-    },
     "先完成跑步配置" : {
       "localizations" : {
         "en" : {
@@ -1672,6 +1672,26 @@
     "全部学期" : {
 
     },
+    "全部展开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expand All"
+          }
+        }
+      }
+    },
+    "全部收起" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapse All"
+          }
+        }
+      }
+    },
     "公里" : {
       "localizations" : {
         "en" : {
@@ -1715,6 +1735,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "共 %1$lld 周 · %2$@ 开学"
+          }
+        }
+      }
+    },
+    "共 %lld 门" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld courses"
           }
         }
       }
@@ -3096,16 +3126,6 @@
         }
       }
     },
-    "子模块" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Submodules"
-          }
-        }
-      }
-    },
     "字体大小" : {
       "localizations" : {
         "en" : {
@@ -3344,6 +3364,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成度"
+          }
+        }
+      }
+    },
+    "完成模块" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modules Done"
           }
         }
       }
@@ -3876,16 +3906,6 @@
     "已参与" : {
 
     },
-    "已及格课程" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passed Courses"
-          }
-        }
-      }
-    },
     "已取消" : {
       "localizations" : {
         "en" : {
@@ -3922,28 +3942,12 @@
         }
       }
     },
-    "已完成 %lld/%lld 个模块" : {
+    "已完成 · %lld" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld/%2$lld modules completed"
-          }
-        }
-      }
-    },
-    "已完成模块" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completed"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已完成模块"
+            "value" : "Completed · %lld"
           }
         }
       }
@@ -3954,6 +3958,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signed in with SCU unified authentication"
+          }
+        }
+      }
+    },
+    "已展开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
           }
         }
       }
@@ -3983,6 +3997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Submitted, confirming in the run list"
+          }
+        }
+      }
+    },
+    "已收起" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
           }
         }
       }
@@ -4072,22 +4096,6 @@
         }
       }
     },
-    "已获学分" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Earned Credits"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已获学分"
-          }
-        }
-      }
-    },
     "已跳过" : {
       "localizations" : {
         "en" : {
@@ -4098,22 +4106,22 @@
         }
       }
     },
+    "已过 %lld 门" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld passed"
+          }
+        }
+      }
+    },
     "已连接守护服务器" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected to Guard Server"
-          }
-        }
-      }
-    },
-    "已通过 %lld/%lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passed %1$lld/%2$lld"
           }
         }
       }
@@ -4436,16 +4444,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "必修 GPA"
-          }
-        }
-      }
-    },
-    "必修课未修读" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Required Not Taken"
           }
         }
       }
@@ -6503,12 +6501,32 @@
         }
       }
     },
+    "未及格 %lld 门" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld failed"
+          }
+        }
+      }
+    },
     "未完成" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Incomplete"
+          }
+        }
+      }
+    },
+    "未完成 · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incomplete · %lld"
           }
         }
       }
@@ -9802,22 +9820,6 @@
         }
       }
     },
-    "课程" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Course"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "课程"
-          }
-        }
-      }
-    },
     "课程信息" : {
       "localizations" : {
         "en" : {
@@ -10472,6 +10474,16 @@
         }
       }
     },
+    "还差学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits to Go"
+          }
+        }
+      }
+    },
     "还没有课表" : {
       "localizations" : {
         "en" : {
@@ -10732,6 +10744,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notifications are off. Allow Bugaoshan to send notifications in Settings."
+          }
+        }
+      }
+    },
+    "通过课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passed Courses"
           }
         }
       }

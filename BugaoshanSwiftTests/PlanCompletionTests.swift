@@ -113,12 +113,113 @@ final class PlanCompletionTests: XCTestCase {
         XCTAssertEqual(stats.moduleCount, 2)
     }
 
+    func testSummaryStatsCapsSurplusAndSkipsEmptyRoots() {
+        let nodes = [
+            // 超出最低要求的 4 学分不抵其他模块的缺口
+            node(id: "1", pId: "-1", flagType: "002", sfwc: "是", yxxf: "6", zsxf: "2"),
+            node(id: "2", pId: "-1", flagType: "001", sfwc: "否", yxxf: "24.0", zsxf: "36.5"),
+            // 0 学分且无子节点的空组不算模块
+            node(id: "3", pId: "-1", flagType: "002", sfwc: "是", yxxf: "0.0", zsxf: "0"),
+            course(id: "c1", pId: "2", passed: true),
+            course(id: "c2", pId: "2", passed: false),
+        ]
+        let stats = PlanCompletionSummaryStats.compute(nodes)
+        XCTAssertEqual(stats.totalEarned, 30, accuracy: 0.001)
+        XCTAssertEqual(stats.countedEarned, 26, accuracy: 0.001)
+        XCTAssertEqual(stats.totalRequired, 38.5, accuracy: 0.001)
+        XCTAssertEqual(stats.remaining, 12.5, accuracy: 0.001)
+        XCTAssertEqual(stats.moduleCount, 2)
+        XCTAssertEqual(stats.completedCount, 1)
+        XCTAssertEqual(stats.passedCourseCount, 1)
+    }
+
+    // MARK: - 大纲
+
+    /// 真实形态：大类 → 唯一的「必修」组（数字与父级相同）→ 课程，另挂一个 0 学分空「选修」组
+    func testOutlineSkipsSingleIntermediateGroup() throws {
+        let nodes = [
+            node(id: "A", pId: "-1", flagType: "001", sfwc: "否", yxxf: "4.0", zsxf: "23"),
+            node(id: "A1", pId: "A", flagType: "002", sfwc: "否", yxxf: "4.0", zsxf: "23"),
+            course(id: "a1", pId: "A1", passed: true),
+            course(id: "a2", pId: "A1", passed: false),
+            node(id: "A2", pId: "A", flagType: "002", sfwc: "是", yxxf: "0.0", zsxf: "0"),
+        ]
+        let outline = PlanOutline(nodes: nodes)
+        let module = try XCTUnwrap(outline.modules.first)
+        XCTAssertEqual(outline.modules.count, 1)
+        XCTAssertEqual(module.groups.count, 1)
+        XCTAssertNil(module.groups[0].header)
+        XCTAssertEqual(module.courses.map(\.id), ["a1", "a2"])
+        XCTAssertEqual(module.passedCount, 1)
+    }
+
+    func testOutlineGroupsMultipleSubgroups() throws {
+        let nodes = [
+            node(id: "A", pId: "-1", flagType: "001", sfwc: "否", yxxf: "6", zsxf: "20"),
+            node(id: "R", pId: "A", flagType: "002", sfwc: "否", yxxf: "4", zsxf: "12"),
+            course(id: "r1", pId: "R", passed: true),
+            node(id: "E", pId: "A", flagType: "002", sfwc: "否", yxxf: "2", zsxf: "8"),
+            node(id: "E1", pId: "E", flagType: "002", sfwc: "否", yxxf: "2", zsxf: "8"),
+            course(id: "e1", pId: "E1", passed: false, grade: "(选修,55.0(20260625))", failed: true),
+        ]
+        let module = try XCTUnwrap(PlanOutline(nodes: nodes).modules.first)
+        XCTAssertEqual(module.groups.map(\.header?.id), ["R", "E"])
+        // 子组内更深层级平铺
+        XCTAssertEqual(module.groups[1].courses.map(\.id), ["e1"])
+        XCTAssertEqual(module.failedCount, 1)
+    }
+
+    func testOutlineLeafModuleAndStatusSplit() {
+        let nodes = [
+            node(id: "M", pId: "-1", flagType: "002", sfwc: "否", yxxf: "0.0", zsxf: "2"),  // 美育：无课程
+            node(id: "P", pId: "-1", flagType: "002", sfwc: "是", yxxf: "1.0", zsxf: "1"),
+            course(id: "p1", pId: "P", passed: true),
+        ]
+        let outline = PlanOutline(nodes: nodes)
+        XCTAssertEqual(outline.pending.map(\.id), ["M"])
+        XCTAssertEqual(outline.completed.map(\.id), ["P"])
+        XCTAssertTrue(outline.pending[0].groups.isEmpty)
+    }
+
+    func testOutlineSearchByNameAndCode() {
+        let nodes = [
+            node(id: "A", pId: "-1", flagType: "002", sfwc: "否", yxxf: "0", zsxf: "4"),
+            course(id: "c1", pId: "A", passed: false, code: "314003030", name: "应用密码学"),
+            course(id: "c2", pId: "A", passed: false, code: "314095025", name: "网络安全数学基础"),
+        ]
+        let outline = PlanOutline(nodes: nodes)
+        XCTAssertEqual(outline.search("密码").map(\.course.id), ["c1"])
+        XCTAssertEqual(outline.search("314095").map(\.course.id), ["c2"])
+        XCTAssertEqual(outline.search("  ").count, 0)
+        XCTAssertEqual(outline.search("密码").first?.module.id, "A")
+    }
+
+    func testFormatCredits() {
+        XCTAssertEqual(PlanCompletionNode.formatCredits(24.0), "24")
+        XCTAssertEqual(PlanCompletionNode.formatCredits(36.5), "36.5")
+    }
+
     private func node(id: String, pId: String, flagType: String, sfwc: String, yxxf: String, zsxf: String) -> PlanCompletionNode {
         PlanCompletionNode(
             id: id, pId: pId, flagId: "", flagType: flagType,
             name: "n\(id)", rawName: "n\(id)", completed: sfwc == "是",
             earnedCredits: yxxf, requiredCredits: zsxf,
             courseCode: "", courseName: "", courseCredits: "", academicTerm: "", gradeInfo: ""
+        )
+    }
+
+    /// 课程节点：通过与否看 rawName 里的图标（真实形态 fa-smile-o green / fa-meh-o light-grey）
+    private func course(
+        id: String, pId: String, passed: Bool, grade: String? = nil, failed: Bool = false,
+        code: String = "", name: String = ""
+    ) -> PlanCompletionNode {
+        let icon = failed ? "fa-frown-o red" : (passed ? "fa-smile-o fa-1x green" : "fa-meh-o fa-1x light-grey")
+        return PlanCompletionNode(
+            id: id, pId: pId, flagId: "", flagType: "kch",
+            name: name, rawName: "<i class='ace-icon fa \(icon)'></i> &nbsp;\(name)", completed: false,
+            earnedCredits: "", requiredCredits: "",
+            courseCode: code, courseName: name, courseCredits: "2", academicTerm: "",
+            gradeInfo: grade ?? (passed && !failed ? "(必修,90.0(20260625))" : "")
         )
     }
 }
