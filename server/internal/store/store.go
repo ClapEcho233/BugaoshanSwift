@@ -1,5 +1,5 @@
 // Package store SQLite 存储（单用户模式：凭据/守护/设备/样本各为单行，
-// 无用户与注册体系——认证由部署时生成的配对令牌完成，见 api 包）。
+// 无用户与注册体系——认证由首次连接协商出的设备密钥完成，见 api 包）。
 // 样本表与客户端 GRDB 侧 balance_records 同构。驱动 modernc.org/sqlite（纯 Go，免 CGO）。
 package store
 
@@ -39,6 +39,14 @@ func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) migrate() error {
 	_, err := s.db.Exec(`
+CREATE TABLE IF NOT EXISTS guardian_sessions (
+	key_hash TEXT PRIMARY KEY,
+	scu_username TEXT NOT NULL,
+	device_id TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	expires_at INTEGER NOT NULL,
+	UNIQUE(scu_username, device_id)
+);
 CREATE TABLE IF NOT EXISTS credentials (
 	user_id INTEGER PRIMARY KEY,
 	scu_username TEXT NOT NULL,
@@ -294,14 +302,14 @@ func (s *Store) PruneSamplesBefore(thresholdMs int64) (int64, error) {
 
 // MARK: - 注销（App 端「删除服务器全部数据」）
 
-// ClearAccount 清空凭据/守护配置/设备/样本（配对令牌在 .env，不在此列）
+// ClearAccount 清空凭据、守护数据与全部连接会话。
 func (s *Store) ClearAccount() error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	for _, table := range []string{"credentials", "watches", "devices", "samples", "chingao_credentials", "chingao_config", "chingao_routes", "chingao_runs"} {
+	for _, table := range []string{"guardian_sessions", "credentials", "watches", "devices", "samples", "chingao_credentials", "chingao_config", "chingao_routes", "chingao_runs"} {
 		if _, err := tx.Exec("DELETE FROM " + table); err != nil {
 			return err
 		}

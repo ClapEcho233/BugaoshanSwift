@@ -1,6 +1,6 @@
 # 创高守护后端
 
-创高守护与电费守护运行在同一个 Guardian 进程中，共用服务器地址、配对令牌、SQLite、备份和可选 APNs。使用创高独立账号密码，不走统一身份认证或现有体测 SSO。
+创高守护与电费守护运行在同一个 Guardian 进程中，共用服务器地址、设备协商凭证、SQLite、备份和可选 APNs。使用创高独立账号密码，不走统一身份认证或现有体测 SSO。
 
 iOS 端入口为「校园 → 学业 → 校园跑」（`BugaoshanSwift/Features/Campus/Chingao/`），覆盖账号、路线导入、配置、定时、手动开始/取消、任务详情与入库核对、创高成绩查看。手动与定时均支持，**定时默认关闭**。无需新增环境变量或容器，升级现有 Guardian 镜像即可提供这些 API。服务按现有单用户模式运行，只启动一个 Guardian 实例，不要多副本共用数据库。
 
@@ -35,7 +35,7 @@ iOS 端入口为「校园 → 学业 → 校园跑」（`BugaoshanSwift/Features
 
 ## API
 
-下表端点均需 `Authorization: Bearer <GUARDIAN_TOKEN>`。JSON 时间戳统一为 Unix 毫秒；学校钟面时间和调度固定为北京时间（UTC+8），与服务器系统时区无关。
+下表端点均需 `Authorization: Bearer <GUARDIAN_SESSION_KEY>`。JSON 时间戳统一为 Unix 毫秒；学校钟面时间和调度固定为北京时间（UTC+8），与服务器系统时区无关。
 
 | 方法 | 路径 | 请求 / 返回 |
 |---|---|---|
@@ -55,7 +55,7 @@ iOS 端入口为「校园 → 学业 → 校园跑」（`BugaoshanSwift/Features
 | GET | `/v1/chingao/records` | `{data:上游运动列表}` |
 | GET | `/v1/chingao/total` | `{data:上游学期统计}` |
 | GET | `/v1/chingao/detail?sport_id=…&term=…` | `{data:上游运动详情}` |
-| DELETE | `/v1/chingao/account` | 清空创高凭据、配置、路线和任务；保留电费配置、样本、配对令牌及公共推送设备 |
+| DELETE | `/v1/chingao/account` | 清空创高凭据、配置、路线和任务；保留电费配置、样本、设备连接及公共推送设备 |
 
 原有 `DELETE /v1/account` 现在同时清空电费与创高数据。操作会串行等待正在执行的创高网络步骤结束，清空后不会有迟到的任务回写或继续提交；已经发送的远端请求无法撤回。
 
@@ -63,16 +63,16 @@ iOS 端入口为「校园 → 学业 → 校园跑」（`BugaoshanSwift/Features
 
 ### 调用示例
 
-以下通过环境变量提供服务器与令牌。账号密码从终端读入，避免直接写入命令历史；不要将实际凭据保存进仓库。
+以下通过环境变量提供服务器与已协商的设备凭证（握手见 [设备认证协议](guardian-auth.md)，旧静态令牌不再可用，Swift 客户端待适配）。账号密码从终端读入，避免直接写入命令历史；不要将实际凭据保存进仓库。
 
 ```bash
 export GUARDIAN_URL='https://你的守护域名'
-read -r GUARDIAN_TOKEN
-export GUARDIAN_TOKEN
+read -r GUARDIAN_SESSION_KEY
+export GUARDIAN_SESSION_KEY
 
 # 上传并验证创高凭据（Python 仅用于安全构造 JSON，后端运行不依赖 Python）
 python3 - <<'PY' | curl --fail-with-body "$GUARDIAN_URL/v1/chingao/credentials" \
-  -X PUT -H "Authorization: Bearer $GUARDIAN_TOKEN" \
+  -X PUT -H "Authorization: Bearer $GUARDIAN_SESSION_KEY" \
   -H 'Content-Type: application/json' --data-binary @-
 import getpass, json, sys
 print('创高学号: ', end='', file=sys.stderr, flush=True)
@@ -83,15 +83,15 @@ json.dump({'username': username, 'password': password}, sys.stdout)
 PY
 
 curl --fail-with-body "$GUARDIAN_URL/v1/chingao/fields" \
-  -H "Authorization: Bearer $GUARDIAN_TOKEN"
+  -H "Authorization: Bearer $GUARDIAN_SESSION_KEY"
 
 curl --fail-with-body "$GUARDIAN_URL/v1/chingao/routes" \
-  -H "Authorization: Bearer $GUARDIAN_TOKEN" \
+  -H "Authorization: Bearer $GUARDIAN_SESSION_KEY" \
   -F 'name=操场路线' -F 'coordinate_system=wgs84' -F 'file=@track.kml'
 
 # 将实际返回的路线 id 和场地 id 填入配置
 curl --fail-with-body "$GUARDIAN_URL/v1/chingao/config" -X PUT \
-  -H "Authorization: Bearer $GUARDIAN_TOKEN" -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $GUARDIAN_SESSION_KEY" -H 'Content-Type: application/json' \
   --data-binary '{
     "route_id":"填入路线 UUID",
     "field_id":27,
@@ -101,10 +101,10 @@ curl --fail-with-body "$GUARDIAN_URL/v1/chingao/config" -X PUT \
 
 # 同一次启动的超时重试必须沿用同一键；下一次新运动使用新键
 curl --fail-with-body "$GUARDIAN_URL/v1/chingao/runs" -X POST \
-  -H "Authorization: Bearer $GUARDIAN_TOKEN" -H 'Idempotency-Key: run-20261016-1'
+  -H "Authorization: Bearer $GUARDIAN_SESSION_KEY" -H 'Idempotency-Key: run-20261016-1'
 
 curl --fail-with-body "$GUARDIAN_URL/v1/chingao/status" \
-  -H "Authorization: Bearer $GUARDIAN_TOKEN"
+  -H "Authorization: Bearer $GUARDIAN_SESSION_KEY"
 ```
 
 `POST /runs` 的 202 只表示返回了本次任务对象，**仍需检查 `state`**；准备阶段失败也会返回已经持久化的 `failed` 任务。相同幂等键始终返回原任务，包括失败和取消的结果；重试不会再申请运动 ID。
@@ -157,7 +157,7 @@ curl --fail-with-body "$GUARDIAN_URL/v1/chingao/status" \
 - `server/internal/chingao`：登录、签名、轨迹解析与生成、传感器及上游接口客户端。基于本次提供的 `cg-api/API.md`、Python 示例与 `chingao.zip` Go 参考程序整理，保留离线测试；修正参考测试中不存在的 `url.Values.Clone()` 调用，删除大段注释掉的旧位运算移植。
 - `server/internal/chingaoguard`：加密凭据、身份绑定、任务、定时、恢复、入库核对。
 - `server/internal/store/chingao.go`：独立表及单活动任务、请求幂等键约束，不修改 iOS 数据库或现有电费表结构。
-- `server/internal/api/chingao.go`：受配对令牌保护的 HTTP API。
+- `server/internal/api/chingao.go`：受设备协商凭证保护的 HTTP API。
 
 开发验证使用 `cd server && go test ./...`；并发检查使用 `go test -race ./internal/chingao ./internal/chingaoguard ./internal/api ./internal/store`。所有测试使用合成轨迹、临时数据库和离线 HTTP 桩，不登录真实账号或提交真实运动。上游兼容性仍需部署后使用实际账号和路线验证，单测通过不代表上游会接受或审核通过。
 

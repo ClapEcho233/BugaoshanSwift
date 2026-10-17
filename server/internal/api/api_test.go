@@ -1,7 +1,7 @@
 package api
 
 // API 端到端测试（单用户模式）：httptest + 内存 SQLite + fake 引擎工厂。
-// 覆盖：令牌认证（对/错/缺失）、凭据信封存储、守护配置、状态、样本、APNs 绑定、注销清空。
+// 覆盖：协商凭证认证（对/错/缺失）、凭据信封存储、守护配置、状态、样本、APNs 绑定、注销清空。
 
 import (
 	"bytes"
@@ -28,7 +28,8 @@ func (quietLogger) Info(string, ...any)  {}
 func (quietLogger) Warn(string, ...any)  {}
 func (quietLogger) Error(string, ...any) {}
 
-const testToken = "test-pairing-token-0123456789abcdef"
+const testSessionKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+const testStudentID = "2025141530009"
 
 func newTestServer(t *testing.T, clients ...chingaoguard.Client) (*httptest.Server, *store.Store, []byte) {
 	t.Helper()
@@ -40,7 +41,7 @@ func newTestServer(t *testing.T, clients ...chingaoguard.Client) (*httptest.Serv
 
 	kek := make([]byte, 32)
 	cfg := &config.Config{
-		Token: testToken, KEK: kek, PollInterval: time.Hour, AlertRearmMargin: 5,
+		StudentID: testStudentID, KEK: kek, PollInterval: time.Hour, AlertRearmMargin: 5,
 	}
 	// 引擎工厂指向不存在的地址：真实登录必然失败但只走退避路径，不影响 API 断言
 	engine := guardian.NewEngine(st, &guardian.LogPusher{Log: quietLogger{}},
@@ -57,6 +58,13 @@ func newTestServer(t *testing.T, clients ...chingaoguard.Client) (*httptest.Serv
 	var cg []*chingaoguard.Engine
 	if len(clients) > 0 {
 		cg = append(cg, chingaoguard.New(st, clients[0], kek, quietLogger{}, nil))
+	}
+	envelope, err := cryptoutil.SealEnvelope([]byte("SCU-pass"), kek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ConnectGuardian(&store.Credentials{SCUUsername: testStudentID, EncDEK: envelope.EncDEK, EncPassword: envelope.Body}, "seed-device", cryptoutil.HashCredential(testSessionKey), time.Now().Add(time.Hour).UnixMilli(), true); err != nil {
+		t.Fatal(err)
 	}
 	srv := httptest.NewServer(New(st, engine, cfg, cg...).Handler())
 	t.Cleanup(srv.Close)
@@ -84,7 +92,7 @@ func doJSON(t *testing.T, method, url string, token string, body any) (int, map[
 	return resp.StatusCode, out
 }
 
-func TestTokenAuth(t *testing.T) {
+func TestSessionAuth(t *testing.T) {
 	srv, st, _ := newTestServer(t)
 
 	// 无令牌 / 错令牌 → 401，且审计留痕
@@ -113,13 +121,7 @@ func TestTokenAuth(t *testing.T) {
 func TestFullFlow(t *testing.T) {
 	srv, st, kek := newTestServer(t)
 
-	// 1. 凭据上传 → 信封落库且可解回
-	code, _ := doJSON(t, "PUT", srv.URL+"/v1/watch/credentials", testToken, map[string]string{
-		"scu_username": "2025141530009", "scu_password": "SCU-pass",
-	})
-	if code != 200 {
-		t.Fatalf("凭据上传失败: %d", code)
-	}
+	// 1. 握手保存的凭据信封可解回
 	creds, err := st.GetCredentials()
 	if err != nil {
 		t.Fatalf("凭据未落库: %v", err)
@@ -133,7 +135,7 @@ func TestFullFlow(t *testing.T) {
 	}
 
 	// 2. 守护配置（room_key 由服务端拼接）
-	code, _ = doJSON(t, "PUT", srv.URL+"/v1/watch", testToken, map[string]any{
+	code, _ := doJSON(t, "PUT", srv.URL+"/v1/watch", testSessionKey, map[string]any{
 		"cus_no": "2025141530009", "cus_name": "测试",
 		"school_code": "01", "reg_code": "02", "unit_code": "03", "room_no": "601B",
 		"types": []int{1, 2}, "threshold_yuan": 20,
@@ -147,7 +149,7 @@ func TestFullFlow(t *testing.T) {
 	}
 
 	// 3. 状态
-	code, body := doJSON(t, "GET", srv.URL+"/v1/status", testToken, nil)
+	code, body := doJSON(t, "GET", srv.URL+"/v1/status", testSessionKey, nil)
 	if code != 200 || body["active"] != true || body["watch_configured"] != true {
 		t.Fatalf("状态错误: %d %v", code, body)
 	}
@@ -155,7 +157,7 @@ func TestFullFlow(t *testing.T) {
 	// 4. 样本拉取（engine 未真实轮询，写入一条手工样本验证端点）
 	st.InsertSample(&store.Sample{UserID: store.SingleUserID, RoomKey: "01_02_03_601B",
 		Type: 1, Ts: 1000, Balance: 221.39, Price: 0.5464, Source: "cloud"})
-	code, body = doJSON(t, "GET", srv.URL+"/v1/samples?type=1&since=0", testToken, nil)
+	code, body = doJSON(t, "GET", srv.URL+"/v1/samples?type=1&since=0", testSessionKey, nil)
 	if code != 200 {
 		t.Fatalf("样本拉取失败: %d", code)
 	}
@@ -169,7 +171,7 @@ func TestFullFlow(t *testing.T) {
 	}
 
 	// 5. APNs 绑定
-	code, _ = doJSON(t, "POST", srv.URL+"/v1/devices/apns", testToken, map[string]string{"token": "apns-device-token"})
+	code, _ = doJSON(t, "POST", srv.URL+"/v1/devices/apns", testSessionKey, map[string]string{"token": "apns-device-token"})
 	if code != 200 {
 		t.Fatalf("APNs 绑定失败: %d", code)
 	}
@@ -178,7 +180,7 @@ func TestFullFlow(t *testing.T) {
 	}
 
 	// 6. 注销 → 全部清空
-	code, _ = doJSON(t, "DELETE", srv.URL+"/v1/account", testToken, nil)
+	code, _ = doJSON(t, "DELETE", srv.URL+"/v1/account", testSessionKey, nil)
 	if code != 200 {
 		t.Fatalf("注销失败: %d", code)
 	}
@@ -196,19 +198,19 @@ func TestFullFlow(t *testing.T) {
 func TestWatchValidation(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 	// 缺 cus_no
-	if code, _ := doJSON(t, "PUT", srv.URL+"/v1/watch", testToken, map[string]any{
+	if code, _ := doJSON(t, "PUT", srv.URL+"/v1/watch", testSessionKey, map[string]any{
 		"cus_name": "x",
 	}); code != 400 {
 		t.Errorf("缺 cus_no 应 400, got %d", code)
 	}
 	// 凭据缺密码
-	if code, _ := doJSON(t, "PUT", srv.URL+"/v1/watch/credentials", testToken, map[string]string{
-		"scu_username": "u",
+	if code, _ := doJSON(t, "POST", srv.URL+"/v1/auth/connect", "", map[string]string{
+		"scu_username": testStudentID, "device_id": "phone",
 	}); code != 400 {
 		t.Errorf("缺密码应 400, got %d", code)
 	}
 	// 样本缺 type
-	if code, _ := doJSON(t, "GET", srv.URL+"/v1/samples", testToken, nil); code != 400 {
+	if code, _ := doJSON(t, "GET", srv.URL+"/v1/samples", testSessionKey, nil); code != 400 {
 		t.Errorf("缺 type 应 400, got %d", code)
 	}
 }

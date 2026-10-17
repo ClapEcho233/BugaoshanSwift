@@ -66,7 +66,7 @@ func uploadRoute(t *testing.T, base, token, filename, content string) (int, map[
 func startRun(t *testing.T, base, key string) (int, map[string]any) {
 	t.Helper()
 	r, _ := http.NewRequest(http.MethodPost, base+"/v1/chingao/runs", nil)
-	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Authorization", "Bearer "+testSessionKey)
 	r.Header.Set("Idempotency-Key", key)
 	resp, err := http.DefaultClient.Do(r)
 	if err != nil {
@@ -80,11 +80,11 @@ func startRun(t *testing.T, base, key string) (int, map[string]any) {
 
 func TestChingaoAPIFlow(t *testing.T) {
 	srv, st, kek := newTestServer(t, &fakeChingao{})
-	code, status := doJSON(t, "GET", srv.URL+"/v1/chingao/status", testToken, nil)
+	code, status := doJSON(t, "GET", srv.URL+"/v1/chingao/status", testSessionKey, nil)
 	if code != 200 || status["credentials_set"] != false || status["time_zone"] != "Asia/Shanghai" || status["config"].(map[string]any)["schedule"].(map[string]any)["enabled"] != false {
 		t.Fatalf("初始状态错误: %d %v", code, status)
 	}
-	code, result := doJSON(t, "PUT", srv.URL+"/v1/chingao/credentials", testToken, map[string]string{"username": "student", "password": "private-password"})
+	code, result := doJSON(t, "PUT", srv.URL+"/v1/chingao/credentials", testSessionKey, map[string]string{"username": "student", "password": "private-password"})
 	if code != 200 || result["info"].(map[string]any)["xh"] != "student" {
 		t.Fatalf("绑定失败: %d %v", code, result)
 	}
@@ -96,15 +96,15 @@ func TestChingaoAPIFlow(t *testing.T) {
 	if err != nil || string(plain) != "private-password" {
 		t.Fatal("创高密码应加密落库")
 	}
-	code, route := uploadRoute(t, srv.URL, testToken, "track.gpx", `<gpx><rte><rtept lat="30.55" lon="104"/><rtept lat="30.55" lon="104.002"/><rtept lat="30.552" lon="104.002"/></rte></gpx>`)
+	code, route := uploadRoute(t, srv.URL, testSessionKey, "track.gpx", `<gpx><rte><rtept lat="30.55" lon="104"/><rtept lat="30.55" lon="104.002"/><rtept lat="30.552" lon="104.002"/></rte></gpx>`)
 	if code != 201 {
 		t.Fatalf("上传失败: %d %v", code, route)
 	}
 	config := map[string]any{"route_id": route["id"], "field_id": 27, "options": map[string]any{"speed_kmh": 10, "cadence": 170, "duration_seconds": 120}, "schedule": map[string]any{"enabled": false}}
-	if code, result := doJSON(t, "PUT", srv.URL+"/v1/chingao/config", testToken, config); code != 200 {
+	if code, result := doJSON(t, "PUT", srv.URL+"/v1/chingao/config", testSessionKey, config); code != 200 {
 		t.Fatalf("配置失败: %d %v", code, result)
 	}
-	if code, _ := doJSON(t, "DELETE", srv.URL+"/v1/chingao/routes/"+route["id"].(string), testToken, nil); code != 400 {
+	if code, _ := doJSON(t, "DELETE", srv.URL+"/v1/chingao/routes/"+route["id"].(string), testSessionKey, nil); code != 400 {
 		t.Fatal("配置引用的路线不能删除")
 	}
 	if code, _ := startRun(t, srv.URL, ""); code != 400 {
@@ -121,23 +121,20 @@ func TestChingaoAPIFlow(t *testing.T) {
 	if code, _ := startRun(t, srv.URL, "client-request-2"); code != 409 {
 		t.Fatal("应拒绝第二个并发任务")
 	}
-	if code, listed := doJSON(t, "GET", srv.URL+"/v1/chingao/runs", testToken, nil); code != 200 || listed["runs"].([]any)[0].(map[string]any)["payload"] != nil {
+	if code, listed := doJSON(t, "GET", srv.URL+"/v1/chingao/runs", testSessionKey, nil); code != 200 || listed["runs"].([]any)[0].(map[string]any)["payload"] != nil {
 		t.Fatal("任务列表应隐藏载荷")
 	}
-	if code, result := doJSON(t, "POST", srv.URL+"/v1/chingao/runs/"+id+"/cancel", testToken, nil); code != 200 || result["state"] != "cancelled" {
+	if code, result := doJSON(t, "POST", srv.URL+"/v1/chingao/runs/"+id+"/cancel", testSessionKey, nil); code != 200 || result["state"] != "cancelled" {
 		t.Fatal("应允许取消等待提交中的任务")
 	}
 	for _, endpoint := range []string{"status", "config", "routes", "runs", "runs/" + id} {
-		code, result := doJSON(t, "GET", srv.URL+"/v1/chingao/"+endpoint, testToken, nil)
+		code, result := doJSON(t, "GET", srv.URL+"/v1/chingao/"+endpoint, testSessionKey, nil)
 		raw, _ := json.Marshal(result)
 		if code != 200 || strings.Contains(string(raw), "private-password") || strings.Contains(string(raw), apiSampleSecret) {
 			t.Fatalf("响应不应暴露凭据: %s", endpoint)
 		}
 	}
-	if err := st.PutCredentials(&store.Credentials{SCUUsername: "scu", EncDEK: []byte{1}, EncPassword: []byte{2}}); err != nil {
-		t.Fatal(err)
-	}
-	if code, _ := doJSON(t, "DELETE", srv.URL+"/v1/chingao/account", testToken, nil); code != 200 {
+	if code, _ := doJSON(t, "DELETE", srv.URL+"/v1/chingao/account", testSessionKey, nil); code != 200 {
 		t.Fatal("创高删除失败")
 	}
 	if _, err := st.GetChingaoCredentials(); err != store.ErrNotFound {
@@ -146,10 +143,10 @@ func TestChingaoAPIFlow(t *testing.T) {
 	if _, err := st.GetCredentials(); err != nil {
 		t.Fatal("删除创高数据不能影响电费守护")
 	}
-	if code, _ := doJSON(t, "PUT", srv.URL+"/v1/chingao/credentials", testToken, map[string]string{"username": "student", "password": "private-password"}); code != 200 {
+	if code, _ := doJSON(t, "PUT", srv.URL+"/v1/chingao/credentials", testSessionKey, map[string]string{"username": "student", "password": "private-password"}); code != 200 {
 		t.Fatal("重新绑定失败")
 	}
-	if code, _ := doJSON(t, "DELETE", srv.URL+"/v1/account", testToken, nil); code != 200 {
+	if code, _ := doJSON(t, "DELETE", srv.URL+"/v1/account", testSessionKey, nil); code != 200 {
 		t.Fatal("全部账号删除失败")
 	}
 	if _, err := st.GetChingaoCredentials(); err != store.ErrNotFound {
@@ -167,7 +164,7 @@ func TestRunResponsesHideSensorPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, endpoint := range []string{"status", "runs", "runs/private-payload"} {
-		code, response := doJSON(t, "GET", srv.URL+"/v1/chingao/"+endpoint, testToken, nil)
+		code, response := doJSON(t, "GET", srv.URL+"/v1/chingao/"+endpoint, testSessionKey, nil)
 		raw, _ := json.Marshal(response)
 		if code != 200 || bytes.Contains(raw, []byte(`"payload"`)) || bytes.Contains(raw, []byte(`"sensor_payload"`)) {
 			t.Fatalf("%s 暴露了完整原始数据: %s", endpoint, raw)
@@ -184,7 +181,7 @@ func TestChingaoAuthAndInputValidation(t *testing.T) {
 	}
 	for _, input := range []string{`{"username":"student","password":"test","extra":true}`, `{"username":"student","password":"test"}{}`, `null`} {
 		r, _ := http.NewRequest("PUT", srv.URL+"/v1/chingao/credentials", strings.NewReader(input))
-		r.Header.Set("Authorization", "Bearer "+testToken)
+		r.Header.Set("Authorization", "Bearer "+testSessionKey)
 		resp, err := http.DefaultClient.Do(r)
 		if err != nil {
 			t.Fatal(err)
@@ -194,13 +191,13 @@ func TestChingaoAuthAndInputValidation(t *testing.T) {
 			t.Fatalf("无效请求应 400: %s / %d", input, resp.StatusCode)
 		}
 	}
-	if code, _ := uploadRoute(t, srv.URL, testToken, "track.txt", "hello"); code != 400 {
+	if code, _ := uploadRoute(t, srv.URL, testSessionKey, "track.txt", "hello"); code != 400 {
 		t.Fatal("应拒绝非路线格式")
 	}
-	if code, _ := uploadRoute(t, srv.URL, testToken, "track.gpx", "<gpx/>"); code != 400 {
+	if code, _ := uploadRoute(t, srv.URL, testSessionKey, "track.gpx", "<gpx/>"); code != 400 {
 		t.Fatal("应拒绝空路线")
 	}
-	if code, _ := doJSON(t, "GET", srv.URL+"/v1/chingao/runs?limit=999", testToken, nil); code != 400 {
+	if code, _ := doJSON(t, "GET", srv.URL+"/v1/chingao/runs?limit=999", testSessionKey, nil); code != 400 {
 		t.Fatal("应限制任务列表数量")
 	}
 }

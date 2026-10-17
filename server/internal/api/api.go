@@ -1,10 +1,11 @@
 // Package api HTTP API（v1，单用户模式）：
-// 认证 = 部署时生成的配对令牌（GUARDIAN_TOKEN，App 端配置时填写），Bearer 恒值比对。
+// 初次验证配置学号与统一认证密码，ECDH 协商设备密钥；业务接口使用协商凭证。
 // 无注册/登录/多用户体系；端点：凭据、守护配置、样本、状态、设备、注销、健康。
 package api
 
 import (
-	"crypto/subtle"
+	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -19,11 +20,14 @@ import (
 )
 
 type Server struct {
-	store   *store.Store
-	engine  *guardian.Engine
-	cfg     *config.Config
-	mux     *http.ServeMux
-	chingao *chingaoguard.Engine
+	store             *store.Store
+	engine            *guardian.Engine
+	cfg               *config.Config
+	mux               *http.ServeMux
+	chingao           *chingaoguard.Engine
+	authGate          chan struct{}
+	lastAuthAttempt   time.Time
+	verifyCredentials func(context.Context, string, string) error
 }
 
 func New(st *store.Store, engine *guardian.Engine, cfg *config.Config, chingao ...*chingaoguard.Engine) *Server {
@@ -31,6 +35,8 @@ func New(st *store.Store, engine *guardian.Engine, cfg *config.Config, chingao .
 	if len(chingao) > 0 {
 		s.chingao = chingao[0]
 	}
+	s.authGate = make(chan struct{}, 1)
+	s.verifyCredentials = productionVerifier(cfg.OCRURL)
 	s.routes()
 	return s
 }
@@ -39,10 +45,13 @@ func (s *Server) Handler() http.Handler { return s.mux }
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/health", s.handleHealth)
+	s.mux.HandleFunc("POST /v1/auth/check", s.handleCheckStudent)
+	s.mux.HandleFunc("POST /v1/auth/connect", s.handleConnect)
 
 	authed := func(h http.HandlerFunc) http.HandlerFunc { return s.authMiddleware(h) }
+	s.mux.HandleFunc("GET /v1/auth/sessions", authed(s.handleListSessions))
+	s.mux.HandleFunc("DELETE /v1/auth/sessions/{deviceID}", authed(s.handleDeleteSession))
 	s.mux.HandleFunc("PUT /v1/watch", authed(s.handlePutWatch))
-	s.mux.HandleFunc("PUT /v1/watch/credentials", authed(s.handlePutCredentials))
 	s.mux.HandleFunc("GET /v1/samples", authed(s.handleGetSamples))
 	s.mux.HandleFunc("GET /v1/status", authed(s.handleStatus))
 	s.mux.HandleFunc("POST /v1/devices/apns", authed(s.handlePutAPNs))
@@ -52,21 +61,26 @@ func (s *Server) routes() {
 
 // MARK: - 中间件
 
-// authMiddleware 配对令牌恒值比对（常量时间，防时序侧信道）
+// authMiddleware 仅接受已验证并协商的设备密钥；按配置学号绑定，过期/吊销即拒绝。
 func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-		if token == "" || token == r.Header.Get("Authorization") {
-			writeError(w, http.StatusUnauthorized, "缺少 Bearer 令牌")
-			return
-		}
-		if subtle.ConstantTimeCompare([]byte(token), []byte(s.cfg.Token)) != 1 {
+		if !s.authorized(r) {
 			s.store.Audit(store.SingleUserID, "auth_rejected", clientIP(r))
-			writeError(w, http.StatusUnauthorized, "令牌无效")
+			writeError(w, http.StatusUnauthorized, "连接凭证无效或已过期")
 			return
 		}
 		next(w, r)
 	}
+}
+
+func (s *Server) authorized(r *http.Request) bool {
+	credential, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return false
+	}
+	key, err := base64.RawURLEncoding.Strict().DecodeString(credential)
+	return err == nil && len(key) == 32 && s.cfg.StudentID != "" &&
+		s.store.HasGuardianSession(cryptoutil.HashCredential(credential), s.cfg.StudentID)
 }
 
 func clientIP(r *http.Request) string {
@@ -83,7 +97,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"time":    time.Now().UnixMilli(),
-		"version": "1.2.0-single-user",
+		"version": "1.3.0-negotiated-auth",
 	})
 }
 
@@ -146,32 +160,6 @@ type credentialsRequest struct {
 	SCUPassword string `json:"scu_password"`
 }
 
-func (s *Server) handlePutCredentials(w http.ResponseWriter, r *http.Request) {
-	var req credentialsRequest
-	if !decodeBody(w, r, &req) {
-		return
-	}
-	if req.SCUUsername == "" || req.SCUPassword == "" {
-		writeError(w, http.StatusBadRequest, "缺少统一认证账号/密码")
-		return
-	}
-	env, err := cryptoutil.SealEnvelope([]byte(req.SCUPassword), s.cfg.KEK)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "加密失败")
-		return
-	}
-	if err := s.store.PutCredentials(&store.Credentials{
-		UserID: store.SingleUserID, SCUUsername: req.SCUUsername,
-		EncDEK: env.EncDEK, EncPassword: env.Body,
-	}); err != nil {
-		writeError(w, http.StatusInternalServerError, "保存凭据失败")
-		return
-	}
-	s.store.Audit(store.SingleUserID, "credentials_updated", req.SCUUsername)
-	s.engine.Reload()
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
-}
-
 // MARK: - 样本与状态
 
 func (s *Server) handleGetSamples(w http.ResponseWriter, r *http.Request) {
@@ -228,6 +216,16 @@ func (s *Server) handlePutAPNs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
+	select {
+	case s.authGate <- struct{}{}:
+		defer func() { <-s.authGate }()
+	case <-r.Context().Done():
+		return
+	}
+	if !s.authorized(r) {
+		writeError(w, 401, "连接凭证无效或已过期")
+		return
+	}
 	clear := s.store.ClearAccount
 	if s.chingao != nil {
 		clear = func() error { return s.chingao.Clear(true) }

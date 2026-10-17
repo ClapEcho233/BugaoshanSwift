@@ -74,17 +74,11 @@ func TestPasswordHashVerify(t *testing.T) {
 	}
 }
 
-func TestTokenHash(t *testing.T) {
-	tok := NewToken()
-	if len(tok) < 40 {
-		t.Errorf("令牌过短: %s", tok)
-	}
-	if NewToken() == tok {
-		t.Error("令牌不应重复")
-	}
-	h1, h2 := HashToken(tok), HashToken(tok)
-	if h1 != h2 || len(h1) != 64 {
-		t.Errorf("哈希不稳定: %s %s", h1, h2)
+func TestCredentialHash(t *testing.T) {
+	credential := "test-negotiated-credential"
+	h1, h2 := HashCredential(credential), HashCredential(credential)
+	if h1 != h2 || len(h1) != 64 || h1 == HashCredential("other-credential") {
+		t.Fatal("凭证摘要应稳定、区分不同凭证")
 	}
 }
 

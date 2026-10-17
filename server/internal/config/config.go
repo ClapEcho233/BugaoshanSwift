@@ -1,4 +1,4 @@
-// Package config 服务端配置：环境变量 + 零配置密钥自举（新用户只需一个域名即可起服）。
+// Package config 服务端配置：环境变量指定学号，凭据加密主密钥可自动生成。
 package config
 
 import (
@@ -19,9 +19,8 @@ type Config struct {
 	// KEK 主密钥（32 字节）：加密凭据 DEK。
 	// 为空时由 BootstrapState 自动生成并持久化（状态文件随数据卷保存）
 	KEK []byte
-	// Token 客户端配对令牌：单用户模式唯一的认证凭据（App「连接并验证」填写）。
-	// 为空时由 BootstrapState 自动生成并持久化
-	Token string
+	// StudentID 唯一允许连接的统一认证学号，必须显式配置。
+	StudentID string
 	// OCRURL 验证码识别 sidecar 地址
 	OCRURL string
 	// APNs 推送（可选：缺失时降级为日志推送，守护与告警逻辑照常）
@@ -37,9 +36,10 @@ type Config struct {
 	SampleRetention time.Duration
 }
 
-// FromEnv 从环境变量装配（KEK/Token 缺省留给 BootstrapState 自举）
+// FromEnv 从环境变量装配（KEK 缺省留给 BootstrapState 自举）
 func FromEnv(strict bool) (*Config, error) {
 	c := &Config{
+		StudentID:        strings.TrimSpace(os.Getenv("GUARDIAN_STUDENT_ID")),
 		Addr:             envOr("GUARDIAN_ADDR", ":8080"),
 		DBPath:           envOr("GUARDIAN_DB", "guardian.db"),
 		OCRURL:           envOr("GUARDIAN_OCR_URL", "http://127.0.0.1:8000"),
@@ -50,6 +50,9 @@ func FromEnv(strict bool) (*Config, error) {
 		PollInterval:     time.Hour,
 		AlertRearmMargin: 5,
 		SampleRetention:  366 * 24 * time.Hour,
+	}
+	if strict && c.StudentID == "" {
+		return nil, fmt.Errorf("必须设置 GUARDIAN_STUDENT_ID（统一身份认证学号）")
 	}
 	if v := os.Getenv("GUARDIAN_POLL_INTERVAL"); v != "" {
 		d, err := time.ParseDuration(v)
@@ -63,32 +66,22 @@ func FromEnv(strict bool) (*Config, error) {
 
 // MARK: - 密钥自举
 
-// BootstrapState 解析/生成 KEK 与配对令牌（零配置起服）：
+// BootstrapState 解析/生成 KEK：
 // 优先级：进程环境变量 > 状态文件（GUARDIAN_DB 同目录 guardian.env，随数据卷持久化）> 现场生成并写回。
-// didGenerate=true 表示首次部署新生成（调用方应提示用户查看令牌）。
 // 安全取舍：状态文件与数据库同盘保存——自建单用户场景的便捷优先；
-// 需要密钥不落盘的部署可显式设置 GUARDIAN_KEK/GUARDIAN_TOKEN 环境变量（优先级更高）。
+// 需要密钥不落盘的部署可显式设置 GUARDIAN_KEK 环境变量（优先级更高）。
 func BootstrapState(c *Config) (didGenerate bool, err error) {
 	if kek := os.Getenv("GUARDIAN_KEK"); kek != "" {
 		if c.KEK, err = base64.StdEncoding.DecodeString(kek); err != nil || len(c.KEK) != 32 {
 			return false, fmt.Errorf("GUARDIAN_KEK 必须是 32 字节 base64")
 		}
 	}
-	if tok := os.Getenv("GUARDIAN_TOKEN"); len(tok) >= 16 {
-		c.Token = tok
-	}
-
 	stateFile := StateFilePath(c.DBPath)
-	if len(c.KEK) != 32 || len(c.Token) < 16 {
+	if len(c.KEK) != 32 {
 		_ = loadStateFile(stateFile, c)
 	}
-	if len(c.KEK) != 32 || len(c.Token) < 16 {
-		if len(c.KEK) != 32 {
-			c.KEK = randBytes(32)
-		}
-		if len(c.Token) < 16 {
-			c.Token = base64.RawURLEncoding.EncodeToString(randBytes(24))
-		}
+	if len(c.KEK) != 32 {
+		c.KEK = randBytes(32)
 		if err := saveStateFile(stateFile, c); err != nil {
 			return false, fmt.Errorf("写入密钥状态文件失败: %w", err)
 		}
@@ -123,10 +116,6 @@ func loadStateFile(path string, c *Config) error {
 					c.KEK = kek
 				}
 			}
-		case "GUARDIAN_TOKEN":
-			if len(c.Token) < 16 {
-				c.Token = strings.TrimSpace(v)
-			}
 		}
 	}
 	return nil
@@ -134,22 +123,11 @@ func loadStateFile(path string, c *Config) error {
 
 func saveStateFile(path string, c *Config) error {
 	kekB64 := base64.StdEncoding.EncodeToString(c.KEK)
-	content := fmt.Sprintf("# guardian 自动生成的密钥（首启时创建）。删除此文件 = 全部凭据不可恢复\nGUARDIAN_KEK=%s\nGUARDIAN_TOKEN=%s\n", kekB64, c.Token)
+	content := fmt.Sprintf("# guardian 自动生成的主密钥。删除此文件 = 全部凭据不可恢复\nGUARDIAN_KEK=%s\n", kekB64)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	return os.WriteFile(path, []byte(content), 0o600)
-}
-
-// ReadToken 读取当前生效的配对令牌（admin token 命令用）：
-// 环境变量 > 状态文件
-func ReadToken(dbPath string) string {
-	if tok := os.Getenv("GUARDIAN_TOKEN"); len(tok) >= 16 {
-		return tok
-	}
-	var c Config
-	_ = loadStateFile(StateFilePath(dbPath), &c)
-	return c.Token
 }
 
 func randBytes(n int) []byte {

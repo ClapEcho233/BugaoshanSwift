@@ -2,7 +2,7 @@
 //   - 信封加密：每用户随机 DEK 加密 SCU 密码，DEK 由主密钥 KEK 加密落库
 //     （KEK 启动注入不落盘；密码明文只在解密瞬间存在于内存）
 //   - 口令哈希 argon2id（服务账号密码）
-//   - API 令牌生成与哈希（只存哈希，令牌本身只在签发时可见）
+//   - 协商凭证摘要（数据库不保存设备密钥明文）
 package cryptoutil
 
 import (
@@ -161,20 +161,11 @@ func constantTimeEqual(a, b []byte) bool {
 	return v == 0
 }
 
-// MARK: - API 令牌
+// MARK: - 协商凭证摘要
 
-// NewToken 生成 256 位随机令牌（base64url，无填充）
-func NewToken() string {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		panic(err)
-	}
-	return base64.RawURLEncoding.EncodeToString(buf)
-}
-
-// HashToken 令牌哈希（只落库哈希；令牌本体只在签发响应里出现一次）
-func HashToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
+// HashCredential 保存协商凭证的 SHA-256 摘要；摘要本身不能作为访问凭证。
+func HashCredential(credential string) string {
+	sum := sha256.Sum256([]byte(credential))
 	return hex.EncodeToString(sum[:])
 }
 

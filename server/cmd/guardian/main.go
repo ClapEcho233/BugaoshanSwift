@@ -2,7 +2,6 @@
 //
 //	guardian serve                      启动 HTTP 服务 + 守护调度器
 //	guardian kek                        生成 32 字节 KEK（首次部署用）
-//	guardian token                      生成客户端配对令牌（GUARDIAN_TOKEN）
 //	guardian admin audit [N]            查看最近 N 条审计日志（默认 50）
 //	guardian admin backup <dest.db>     在线备份（VACUUM INTO 快照）
 package main
@@ -11,6 +10,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -23,7 +23,6 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingaoguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
-	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
@@ -49,8 +48,6 @@ func main() {
 		err = serve()
 	case "kek":
 		err = generateKEK()
-	case "token":
-		err = generateToken()
 	case "admin":
 		if len(args) < 2 {
 			usage()
@@ -69,21 +66,12 @@ func main() {
 
 func usage() {
 	fmt.Print(`用法:
-  guardian serve                     启动服务（需要 GUARDIAN_KEK 与 GUARDIAN_TOKEN）
+  guardian serve                     启动服务（必须设置 GUARDIAN_STUDENT_ID）
   guardian kek                       生成 32 字节 KEK（base64，写入 GUARDIAN_KEK）
-  guardian token                     生成配对令牌（写入 GUARDIAN_TOKEN，App 端填写）
   guardian admin audit [N]           最近 N 条审计日志（默认 50）
   guardian admin backup <dest.db>    在线备份快照
   guardian admin healthcheck          容器健康检查（HTTP /v1/health）
 `)
-}
-
-// generateToken 生成客户端配对令牌（手工管理密钥时用；零配置部署直接看 admin token）
-func generateToken() error {
-	token := cryptoutil.NewToken()
-	fmt.Println("GUARDIAN_TOKEN=" + token)
-	fmt.Println("写入 .env 后重启生效；App 端：电费守护 → 服务器地址与配对令牌")
-	return nil
 }
 
 // adminHealthcheck 容器健康检查：GET 本机 /v1/health
@@ -115,24 +103,32 @@ func generateKEK() error {
 }
 
 func serve() error {
-	cfg, err := config.FromEnv(false)
+	cfg, err := config.FromEnv(true)
 	if err != nil {
 		return err
 	}
-	// 零配置自举：KEK/配对令牌缺失时自动生成并持久化（数据卷内 guardian.env）
+	// KEK 缺失时自动生成并持久化；学号必须由部署者显式配置。
 	didGenerate, err := config.BootstrapState(cfg)
 	if err != nil {
 		return err
 	}
 	log := stdLogger{}
 	if didGenerate {
-		log.Info("首次启动：已自动生成密钥（%s），App 配对令牌可用 admin token 查看", config.StateFilePath(cfg.DBPath))
+		log.Info("首次启动：已自动生成凭据加密主密钥（%s）", config.StateFilePath(cfg.DBPath))
 	}
 	st, err := store.Open(cfg.DBPath)
 	if err != nil {
 		return fmt.Errorf("打开数据库失败: %w", err)
 	}
 	defer st.Close()
+	// 已有守护数据只能继续绑定原账号；换账号需使用新的数据目录。
+	creds, err := st.GetCredentials()
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("读取已绑定账号失败: %w", err)
+	}
+	if creds != nil && creds.SCUUsername != cfg.StudentID {
+		return fmt.Errorf("GUARDIAN_STUDENT_ID 与数据库已绑定账号不一致，请使用原学号或新的数据目录")
+	}
 
 	// 推送：配置齐全走 APNs，否则降级日志
 	var pusher guardian.Pusher = &guardian.LogPusher{Log: log}
@@ -222,14 +218,6 @@ func admin(sub string, args []string) error {
 	defer st.Close()
 
 	switch sub {
-	case "token":
-		// 查看当前生效的配对令牌（环境变量 > 自动生成的状态文件）
-		tok := config.ReadToken(cfg.DBPath)
-		if len(tok) < 16 {
-			return fmt.Errorf("尚未生成令牌（先启动一次 serve）")
-		}
-		fmt.Println("配对令牌：" + tok)
-		fmt.Println("App 端：电费守护 → 服务器地址与配对令牌")
 	case "audit":
 		n := 50
 		if len(args) > 0 {

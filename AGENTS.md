@@ -247,6 +247,8 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 
 ## 服务端（server/，Go）
 
+- **认证更新（2026-10-17，用户要求；本轮仅后端）**：废弃静态 `GUARDIAN_TOKEN`，必填 `GUARDIAN_STUDENT_ID`。先检查学号，再验证统一认证密码并通过 P-256 ECDH + HKDF-SHA256 协商每设备独立凭证；业务接口全部鉴权。一个学号支持多设备，并发接入复用已验证密码；稳定 `device_id` 重连只轮换本设备凭证，90 天有效，摘要持久化，支持单设备吊销。密码更新或全账户删除会吊销全部旧会话。旧 KEK 保留，前端尚未适配，**不要自动发布替换现有线上实例**。协议与迁移见 `docs/guardian-auth.md`；下文旧令牌/前端配对说明描述旧版本，以本条为新后端准则。
+
 - **创高只采用 Android 协议（2026-10-17 用户拍板）**：用户明确资料的抓包来自 iOS、完整逆向 API 来自 Android；不再将 iOS 抓包结果补进 Android 请求。先前“身份字段一致”不能证明载荷未混用。现按公开 Android `UploadJsonSports`（youngestdriver/fuckcg，8a5a8dc）改为 33 字段：`needPassPointCount:"0"`、`randomPointStr:"[]"`、`sportImages:""`，保留 `indoor:0/routePolylineBh`，移除 `currentDate/virtualGps`。`android.go` 固定 Android 3.0.1 身份及强类型载荷，Java 字段契约 fixture 核对预判/保存实际密文解密结果；公开参考自身 UA/版本与学校参数不照搬。传感器保留 Android 逆向说明/ZIP 的 10Hz 合模值、gzip→表单降级及已有合成步态，不使用 Python 的 iOS 抓包统计模型；缺少原版 Android 上传样本，不能声称完整原生链路验证。imei 重建变化的影响仍未知。新载荷生效，历史持久化载荷/样本不改写，原因码 24 仍未证明修复，本轮无真实提交。详见 `docs/notes/chingao-anomaly-audit.md` 的 Android 修正章节。
 - **创高守护**：用户要求实现校园跑模拟后端，已集成到同一 Guardian（`internal/chingao` 上游客户端、轨迹/传感器；`internal/chingaoguard` 任务与调度；`/v1/chingao/*` API），详见 `docs/chingao-guardian.md`。用户拍板：**手动与定时都支持，默认关闭定时**；调度按北京时间，独立创高凭据用信封加密，不能混用体测 SSO。跑步等到轨迹实际结束时刻（任务 `end_at`）才提交；保存超时/中断标记 unknown，只查询入库，不自动重发。参考来自用户提供的 cg-api 资料包；`isRandomWayPoint` 仅 2 开启随机打卡（暂不支持），`isUseSensor` 是计步补距开关，不决定传感器上传。iOS 端已接入（校园 → 学业 →「校园跑」，见下方 UI 约定「校园跑」）；测试用离线桩，不提交真实运动。
 - 创高真实联调（2026-10-16，用户明确授权）：20 分钟 / 3.60 公里完整链路可提交、传感器 zip 上传成功并入库，但列表和详情均为 `isValid=-1/checkStatus=-2/isValidReason=24/tip=数据异常`，**尚未实现有效跑步**，不能把接口成功等同于有效成绩。原因字段实际为 `isValidReason`（兼容旧资料 `inValidReason`），24 的细分规则未定位；已补脱敏回归 fixture。后续真实提交仍需用户明确授权，不在单测中发真实运动。

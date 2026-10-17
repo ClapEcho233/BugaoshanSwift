@@ -7,7 +7,7 @@
 > 未自建的用户 App 行为与原版完全一致。
 >
 > **单用户模式**：一台服务器只服务一个客户端（部署者本人）。无注册/邀请/多用户体系；
-> 认证 = 部署时生成的**配对令牌**（`GUARDIAN_TOKEN`，App 配置页填写，恒值 Bearer）。
+> **2026-10-17 后端认证更新**：`GUARDIAN_STUDENT_ID` 指定学号，首次验证统一认证密码后按设备协商密钥；同学号多设备各自持有独立凭证。仅后端已改，前端待适配，旧静态令牌客户端不兼容。协议见 [设备认证协议](guardian-auth.md)。
 > M0–M3 时间线：双环境实测（VPS 出口无 483）、服务端全链路真实账号冒烟、
 > App 端同步/策略/设置页（240 项单测全绿）、部署物/备份/监控/审计就绪。
 > 范围：定时电费查询（10 分钟一轮）+ 低额推送；多用户 ≤5；暂不做选课。
@@ -67,11 +67,14 @@ audit_log(ts, user_id, event, detail)
 - 低额告警滞回：armed →(低于阈值)推送→ alerted →(回到阈值+5元)→ armed
 - 连续 6 周期（1h）失败推「守护异常」，恢复后推「已恢复」
 
-## 5. API（v1，全部 Bearer = 配对令牌，恒值常量时间比对）
+## 5. API（v1，业务接口全部需要协商凭证）
 
 ```
 PUT    /v1/watch              {cus_no, cus_name, room展示字段, types:[1,2], threshold}
-PUT    /v1/watch/credentials  {scu_username, scu_password}       -- 触发引擎 Reload
+POST   /v1/auth/check        {scu_username}                    -- 公开，只检查学号
+POST   /v1/auth/connect      {scu_username, scu_password, device_id, client_public_key} -- 公开，验证并协商
+GET    /v1/auth/sessions     -- 受保护，列出设备连接
+DELETE /v1/auth/sessions/:id -- 受保护，吊销指定设备
 GET    /v1/samples?since=     → {samples:[{room_key,type,ts,balance,price}], server_time}
 GET    /v1/status             → {active, last_sample_ts, last_error, session_state}
 POST   /v1/devices/apns       {token}
@@ -83,7 +86,7 @@ GET    /v1/health             -- 公开探活
 
 1. **`record()` 云端优先**：本地查询成功默认不写 `balance_records`；同步失败/不可达，或云端最新样本年龄 > 1h（连续 6 周期缺失）才写。云端恢复后无需清理本地降级样本——本地与云端样本同为真实读数，曲线上并存即可。
 2. **同步器**（`Core/Server/GuardianManager.swift`）：游标存 `@AppStorage`（roomKey+type 最大 ts），增量拉取走**幂等插入**（`insertBalanceRecordIfAbsent`，重复拉取不产生重复行）；触发时机 = App 回到前台（RootView scenePhase，无需进电费页）+ 进电费页 + 下拉刷新。**服务端数据回退检测**：拉空且服务端 last_sample_ts 早于游标（服务器重建）时自动重置游标全量重拉——云端始终是增量权威，本地历史不做破坏性删除。
-3. 设置页「电费守护」：**服务器地址 + 配对令牌**（必填，无任何默认地址；缺协议头自动补 https://，换服务器即清状态）→ 上传凭据 → 应用房间配置 → 推送开关。断开连接只清本地令牌；「删除服务器全部数据」走 `DELETE /v1/account`。
+3. **客户端待适配**（用户要求本轮先不动前端）：设置页移除静态令牌输入，先核对当前登录学号，再上传本机保存的同账号密码并协商设备凭证。每台设备有独立安装标识，凭证与服务器、学号绑定后存 Keychain；前端现状及既有页面结构不在本轮修改。
 4. 未配置守护的用户行为完全不变（原 `record()` 逻辑作为未开启分支保留）。
 
 ## 7. 里程碑

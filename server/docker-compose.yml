@@ -1,6 +1,6 @@
 # 电费守护服务端（自包含：Caddy 配置内联，镜像走 Docker Hub，无外部配置文件）
 #
-# 首次部署：cp .env.example .env && 编辑 GUARDIAN_DOMAIN → ./setup.sh <域名>（或 docker compose up -d）
+# 首次部署：./setup.sh <域名> <学号>（或编辑 .env 后 docker compose up -d）
 # 数据全在 ./data/（数据库/密钥/样本）与 ./caddy-data/（证书）——备份这两个目录即可整体迁移
 #
 # 服务端发布流程（修改代码后）：见 ../AGENTS.md 服务端小节
@@ -14,6 +14,7 @@ services:
       GUARDIAN_ADDR: ":8080"
       GUARDIAN_DB: /data/guardian.db
       GUARDIAN_OCR_URL: http://ocr:8000
+      GUARDIAN_STUDENT_ID: ${GUARDIAN_STUDENT_ID:?请在 .env 中设置统一认证学号}
     volumes:
       - ./data:/data # guardian.db / guardian.env（密钥自举）——删容器不丢数据
       - ${GUARDIAN_APNS_KEY_PATH:-/dev/null}:/secrets/apns.p8:ro
