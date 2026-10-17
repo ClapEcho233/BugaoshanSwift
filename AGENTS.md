@@ -137,6 +137,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - **只有主页/课表/校园/我的是 tab 根页面**（`DockRegistry.rootTabIds`）。成绩、电费等功能页依赖导航栏（标题/工具栏/搜索），而 tab 子页面的导航偏好传不到外层导航栏（见上），不能当 tab 根页面；它们在 dock 里是**快捷入口**（用户拍板）：`MainTabView` 的 selection Binding 拦下选中，改为 `navigationDestination(item:)` 推入 `CampusPage.destination(for:)`，与从校园页点进去完全一致（盖住 tab bar、返回回到原 tab）。快捷入口的 tab 内容是 `Color.clear`，录屏逐帧确认推入时原 tab 内容不闪空；唯一的痕迹是液态玻璃选中胶囊作为按压反馈滑到该项、返回后已回到原 tab。被否决的方案：功能页在 tab 内自带一套导航（二级页会被 tab bar 浮在上面）、只允许四个根页面
 - 规则：课表、我的固定（`fixedIds`；课表是主页「去导入」的跳转目标，我的承载设置入口）；上限 5 项（iPhone tab bar 超过 5 项会被系统收进「更多」）；新加项插在末尾的「我的」之前；启动停在主页，主页被移出时落到第一个根页面（`initialTab(in:)`）。持久化的 dock 在 `AppConfig` 加载时经 `DockRegistry.sanitized` 归一化（丢已下线 id 与重复项、补回固定项、超限从末尾删非固定项），单测见 `DockTests`
 - tab bar 用短名 `dockLabel`（`shortLabel ?? label`，对应 Flutter dockLabel），设置页列表用全名
+- 功能图标（`DockItem.icon`，校园页磁贴、tab bar、Dock 设置共用）**轮廓必须互相可辨**（2026-10-17 用户反馈「太相似难以区分」）：旧版校园网设备/无感认证是 `wifi.router` 与其 `.fill`（还同色）、体测/校园跑都是跑步小人、综测/计划完成度都是带勾徽章、第二课堂/校历都是日历，另有四五个 `*.circle` 圆框图标轮廓一样。现在每项一个独立形状（课桌、路线、清单、电脑+手机、Wi-Fi、闪电、柱廊等），不用 `.circle` 包框，不拿同一符号的 outline/fill 区分两项；相邻磁贴不同色。新加项先对照现有 19 个图标挑形状，并看 tab bar 里自动变成 fill 后的样子。第二课堂是用户从候选里选定的 `studentdesk`（字面「课堂」）；被否决：`ticket`（tab bar 里像胶片）、`theatermasks`（「太不契合」）
 - 设置页：顶部仿液态玻璃 tab bar 的实时预览（启动 tab 呈选中态）→「已添加 n/5」常驻编辑态（系统拖动手柄）+ 自绘行首移除钮（固定项同列置灰，各分区行首对齐；系统 `onDelete` 的删除控件会让固定行不缩进、列不齐）→ 按校园页分组列出可添加项（行首绿色加号，满 5 项置灰）→「恢复默认」二次确认
 
 ### 主页（`Features/Home/`）
