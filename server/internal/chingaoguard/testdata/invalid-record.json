@@ -1,0 +1,19 @@
+[
+  {
+    "sportId": "remote-1",
+    "routeId": "24",
+    "planRouteName": "江安校区",
+    "beginTime": "2026-10-16 20:39:37",
+    "endTime": "2026-10-16 20:59:37",
+    "odometer": "3.60",
+    "activeTime": "00:20:00",
+    "avgSpeed": "10.79",
+    "stepCount": "3332",
+    "isValid": "-1",
+    "isValidReason": "24",
+    "checkStatus": "-2",
+    "checkResult": "",
+    "customReason": "",
+    "tip": "数据异常"
+  }
+]

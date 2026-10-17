@@ -308,11 +308,17 @@ private struct ChingaoPageContent: View {
         ChingaoSettingRow(title: title, systemImage: systemImage, chevron: chevron, value: value())
     }
 
-    /// 20 分钟 · 江安校区2号运动场（时长在前，过长时截掉场地名尾部；场地未加载时用路线名）
+    /// 预计结束里程 · 场地；场地未加载时先显示距离驱动模式
     private func configSummary(_ config: ChingaoConfig) -> String {
-        let minutes = String(localized: "\(config.options.durationSeconds / 60) 分钟")
+        let target: String
+        if let field = model.field(id: config.fieldID) {
+            let km = ChingaoFormat.number(ChingaoEstimate.distanceMeters(options: config.options, field: field, conservative: false) / 1000, digits: 2...2)
+            target = String(localized: "约 \(km) 公里")
+        } else {
+            target = String(localized: "按距离结束")
+        }
         let place = model.field(id: config.fieldID)?.name ?? model.route(id: config.routeID)?.name
-        return [minutes, place].compactMap { $0 }.joined(separator: " · ")
+        return [target, place].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - 记录
@@ -350,7 +356,7 @@ private struct ChingaoPageContent: View {
         let minutes = status.config.options.durationSeconds / 60
         let field = model.field(id: status.config.fieldID)?.name ?? String(localized: "所选场地")
         let route = model.route(id: status.config.routeID)?.name ?? String(localized: "所选路线")
-        return String(localized: "服务器将按已保存的配置在「\(field)」沿「\(route)」跑 \(minutes) 分钟，跑满后自动提交成绩，提交前可以取消。")
+        return String(localized: "服务器将在「\(field)」沿「\(route)」跑步，略超最低里程并满足最短时长后结束，最多运行 \(minutes) 分钟。提交前可以取消。")
     }
 
     private func perform(_ action: Pending, _ work: @escaping () async throws -> Void) {

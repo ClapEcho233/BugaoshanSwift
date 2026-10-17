@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/api"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingaoguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
@@ -152,6 +154,19 @@ func serve() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go engine.Start(ctx)
+	chingaoEngine := chingaoguard.New(st, chingao.NewClient(), cfg.KEK, log, pusher)
+	if err := chingaoEngine.Recover(); err != nil {
+		return fmt.Errorf("恢复创高守护任务失败: %w", err)
+	}
+	chingaoDone := make(chan struct{})
+	go func() {
+		defer close(chingaoDone)
+		chingaoEngine.Run(ctx)
+	}()
+	defer func() {
+		cancel()
+		<-chingaoDone
+	}()
 
 	// 样本保留期清理（每天一次）
 	go func() {
@@ -170,7 +185,7 @@ func serve() error {
 		}
 	}()
 
-	srv := api.New(st, engine, cfg)
+	srv := api.New(st, engine, cfg, chingaoEngine)
 	httpServer := &http.Server{Addr: cfg.Addr, Handler: srv.Handler()}
 	log.Info("guardian 监听 %s（轮询间隔 %s）", cfg.Addr, cfg.PollInterval)
 

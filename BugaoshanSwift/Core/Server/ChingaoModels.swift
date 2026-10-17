@@ -19,7 +19,7 @@ struct ChingaoConfig: Codable, Equatable {
         var speedKmh: Double
         /// 起步步频（步/分）
         var cadence: Double
-        /// 运动时长（秒，2...7200 的偶数）
+        /// 最长运动时限（秒，2...7200 的偶数）；达到距离目标后可以提前结束
         var durationSeconds: Int
 
         enum CodingKeys: String, CodingKey {
@@ -567,27 +567,42 @@ enum ChingaoGeo {
 
 /// 里程估算：移植服务端 track.go 的 targetSpeed 与 validate 里的保守估算——起步速度按
 /// start×(1−0.12·progress^1.2) 衰减，并夹在场地时速范围内（各留 0.2 km/h）。
-/// 服务端申请运动 ID 前按 noise = −0.25 的最不利速度估算，低于场地最低里程直接失败
+/// 时长是安全上限；正常估算显示距离停止目标，保守估算用于检查时限内能否达到目标。
 enum ChingaoEstimate {
+    /// 与 Go speedNoiseLimitKMH 同步：长期漂移和短期扰动合计不超过 ±1 km/h。
+    static let speedNoiseLimitKmh = 1.0
+
     static func targetSpeed(start: Double, progress: Double, noise: Double, field: ChingaoField) -> Double {
         let range = field.speedRange
         return max(range.lowerBound + 0.2, min(range.upperBound - 0.2, start * (1 - 0.12 * pow(progress, 1.2)) + noise))
     }
 
-    /// 估算里程（米）；conservative = 服务端校验用的最不利估算
+    /// 预计结束里程（米）；conservative 时返回时限内的最不利可达距离
     static func distanceMeters(options: ChingaoConfig.Options, field: ChingaoField, conservative: Bool) -> Double {
         let duration = options.durationSeconds
         guard duration >= 2 else { return 0 }
         var total = 0.0
+        var minimumTimeDistance = 0.0
+        let minimumSeconds = min(duration, Int(ceil(field.minMinutes * 30)) * 2)
         for elapsed in stride(from: 2, through: duration, by: 2) {
             let progress = Double(elapsed) / Double(duration)
             total += targetSpeed(start: options.speedKmh, progress: progress,
-                                 noise: conservative ? -0.25 : 0, field: field) / 3.6 * 2
+                                 noise: conservative ? -speedNoiseLimitKmh : 0, field: field) / 3.6 * 2
+            if elapsed <= minimumSeconds { minimumTimeDistance = total }
         }
         if conservative {
             total -= Double(duration / 2) * 0.085
+            return total
         }
-        return total
+        let lower = minimumTargetMeters(field: field)
+        let upper = min(lower + 30, floor(distanceMeters(options: options, field: field, conservative: true)))
+        guard upper >= lower else { return total }
+        return min(total, max((lower + upper) / 2, minimumTimeDistance))
+    }
+
+    /// 与服务端 distanceTargetRange 一致：最低里程上增加 20...50 米，无规定时以 3 公里为基准。
+    static func minimumTargetMeters(field: ChingaoField) -> Double {
+        (field.minDistanceKm > 0 ? field.minDistanceKm : 3) * 1000 + 20
     }
 
     /// 本地可判定的参数问题（与服务端 validate 同口径），没有问题返回 nil
@@ -605,8 +620,8 @@ enum ChingaoEstimate {
             let minutes = field.minMinutes.formatted(.number.precision(.fractionLength(0...1)))
             return String(localized: "时长不能少于场地要求的 \(minutes) 分钟")
         }
-        if distanceMeters(options: options, field: field, conservative: true) < field.minDistanceKm * 1000 {
-            let km = field.minDistanceKm.formatted(.number.precision(.fractionLength(0...2)))
+        if distanceMeters(options: options, field: field, conservative: true) < minimumTargetMeters(field: field) {
+            let km = (minimumTargetMeters(field: field) / 1000).formatted(.number.precision(.fractionLength(0...2)))
             return String(localized: "按当前速度和时长可能跑不满 \(km) 公里，请增加时长")
         }
         return nil

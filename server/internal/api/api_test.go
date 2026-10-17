@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingaoguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
@@ -29,7 +30,7 @@ func (quietLogger) Error(string, ...any) {}
 
 const testToken = "test-pairing-token-0123456789abcdef"
 
-func newTestServer(t *testing.T) (*httptest.Server, *store.Store, []byte) {
+func newTestServer(t *testing.T, clients ...chingaoguard.Client) (*httptest.Server, *store.Store, []byte) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "api-test.db"))
 	if err != nil {
@@ -53,7 +54,11 @@ func newTestServer(t *testing.T) (*httptest.Server, *store.Store, []byte) {
 	// 等 Start 设置 rootCtx（Reload 依赖）
 	time.Sleep(50 * time.Millisecond)
 
-	srv := httptest.NewServer(New(st, engine, cfg).Handler())
+	var cg []*chingaoguard.Engine
+	if len(clients) > 0 {
+		cg = append(cg, chingaoguard.New(st, clients[0], kek, quietLogger{}, nil))
+	}
+	srv := httptest.NewServer(New(st, engine, cfg, cg...).Handler())
 	t.Cleanup(srv.Close)
 	return srv, st, kek
 }

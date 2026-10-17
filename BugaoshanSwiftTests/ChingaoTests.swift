@@ -277,20 +277,34 @@ final class ChingaoTests: XCTestCase {
                                      minSpeedKmh: 1, maxSpeedKmh: 17)
 
     func testDistanceEstimateMatchesServerFormula() {
-        // 期望值按服务端 track.go 的 targetSpeed/validate 公式计算；11.5 km/h × 20 分钟实测生成 3.60 公里
+        // 20 分钟是安全时限；正常预期以距离停止目标为准，保守值仍表示时限内的可达能力。
         let options = ChingaoConfig.Options.suggested
-        XCTAssertEqual(ChingaoEstimate.distanceMeters(options: options, field: field, conservative: false), 3623.859, accuracy: 0.01)
-        XCTAssertEqual(ChingaoEstimate.distanceMeters(options: options, field: field, conservative: true), 3489.526, accuracy: 0.01)
+        XCTAssertEqual(ChingaoEstimate.distanceMeters(options: options, field: field, conservative: false), 3035, accuracy: 0.01)
+        XCTAssertEqual(ChingaoEstimate.distanceMeters(options: options, field: field, conservative: true), 3239.526, accuracy: 0.01)
         XCTAssertNil(ChingaoEstimate.problem(options: options, field: field))
 
-        // 9 km/h × 20 分钟最不利估算 2.70 公里 < 3：服务端会在申请运动 ID 前失败
+        // 9 km/h × 20 分钟最不利估算 2.45 公里 < 3：服务端会在申请运动 ID 前失败
         let slow = ChingaoConfig.Options(speedKmh: 9, cadence: 170, durationSeconds: 1200)
-        XCTAssertEqual(ChingaoEstimate.distanceMeters(options: slow, field: field, conservative: true), 2701.730, accuracy: 0.01)
+        XCTAssertEqual(ChingaoEstimate.distanceMeters(options: slow, field: field, conservative: true), 2451.730, accuracy: 0.01)
         XCTAssertNotNil(ChingaoEstimate.problem(options: slow, field: field))
 
         // 超出场地时速范围
         let fast = ChingaoConfig.Options(speedKmh: 18, cadence: 170, durationSeconds: 1200)
         XCTAssertNotNil(ChingaoEstimate.problem(options: fast, field: field))
+    }
+
+    func testDistanceStopEstimateHonorsMinimumTimeAndMargin() {
+        let options = ChingaoConfig.Options.suggested
+        var timed = field
+        timed.minMinutes = 20
+        XCTAssertEqual(ChingaoEstimate.distanceMeters(options: options, field: timed, conservative: false), 3623.859, accuracy: 0.01)
+        var longer = field
+        longer.minDistanceKm = 4
+        XCTAssertEqual(ChingaoEstimate.minimumTargetMeters(field: longer), 4020)
+        XCTAssertNotNil(ChingaoEstimate.problem(options: options, field: longer))
+        var unspecified = field
+        unspecified.minDistanceKm = 0
+        XCTAssertEqual(ChingaoEstimate.minimumTargetMeters(field: unspecified), 3020)
     }
 
     func testCoordinateConversionAndBoundary() {

@@ -1,0 +1,373 @@
+package chingaoguard
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
+)
+
+const maxResumeDelay = 30 * time.Minute
+
+// Run 与 HTTP 请求独立存活；运动等待阶段只读持久化任务，不长期占用请求或协程。
+// 应在对外监听前 Recover，随后仅运行一个 Run 循环。
+func (e *Engine) Run(ctx context.Context) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			e.tickSafely(ctx)
+		}
+	}
+}
+
+func (e *Engine) tickSafely(ctx context.Context) {
+	defer func() {
+		if r := recover(); r != nil {
+			e.log.Error("创高守护执行异常，保留任务待恢复: %v", r)
+			// 保存阶段可能已产生远端效果；一律不能自动再次发送。
+			if err := e.recoverInterrupted(true); err != nil {
+				e.log.Error("创高守护恢复失败: %v", err)
+			}
+		}
+	}()
+	if err := e.tick(ctx); err != nil && ctx.Err() == nil {
+		e.log.Error("创高守护: %v", err)
+	}
+}
+
+func (e *Engine) Recover() error {
+	return e.recoverInterrupted(false)
+}
+
+func (e *Engine) recoverInterrupted(afterPanic bool) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	run, err := e.store.ActiveChingaoRun()
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	switch run.State {
+	case "preparing":
+		return e.transition(run, "interrupted", "准备阶段进程中断，未提交成绩；请使用新请求标识重新启动")
+	case "submitting":
+		return e.transition(run, "unknown", "提交阶段进程中断，结果未知；请查询入库确认，服务端不会重发")
+	case "running":
+		if afterPanic {
+			return e.transition(run, "interrupted", "提交前发生内部异常，未发送保存请求")
+		}
+	case "verifying":
+		if afterPanic {
+			return e.transition(run, "unconfirmed", "保存已成功，入库确认发生内部异常，请稍后手动核对")
+		}
+	}
+	return nil
+}
+
+func (e *Engine) tick(ctx context.Context) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	run, err := e.store.ActiveChingaoRun()
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if err == nil {
+		switch run.State {
+		case "running":
+			if e.now().UnixMilli() >= run.EndAt {
+				if e.now().Sub(time.UnixMilli(run.EndAt)) > maxResumeDelay {
+					return e.transition(run, "interrupted", "任务结束已超过 30 分钟，不补交过期运动")
+				}
+				return e.submit(ctx, run)
+			}
+		case "verifying":
+			if e.now().UnixMilli() >= run.NextCheckAt {
+				return e.verify(ctx, run, true)
+			}
+		case "submitting":
+			// 持久化写回失败时也可能留在这里；下一轮只标记未知，不再次保存。
+			return e.transition(run, "unknown", "提交状态未完成写回，结果未知；请查询入库确认")
+		case "preparing":
+			return e.transition(run, "interrupted", "准备阶段未完成，未提交成绩")
+		}
+	}
+	c, err := e.Config()
+	if err != nil {
+		return err
+	}
+	key := c.Schedule.slot(e.now())
+	if key == "" {
+		return nil
+	}
+	if _, err := e.store.ChingaoRunByKey(key); err == nil {
+		return nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if run != nil {
+		// 当天定时点有手动任务正在执行，记录跳过，不在分钟内反复尝试。
+		skipped := &store.ChingaoRun{ID: uuid.NewString(), RequestKey: key, Source: "schedule", State: "skipped", CreatedAt: e.now().UnixMilli(), Error: "定时时刻已有任务执行"}
+		return e.store.InsertChingaoRun(skipped)
+	}
+	_, err = e.start(ctx, key, "schedule")
+	return err
+}
+
+func (e *Engine) submit(ctx context.Context, run *store.ChingaoRun) error {
+	diagnostics := ensureDiagnostics(run)
+	a, err := e.session(ctx)
+	if err != nil {
+		return e.transition(run, "failed", err.Error())
+	}
+	if principal(a) != run.Principal {
+		return e.transition(run, "failed", "任务账号与当前登录身份不一致")
+	}
+	diagnostics.PrejudgeStartedAt = e.now().UnixMilli()
+	if err := e.transition(run, "running", ""); err != nil {
+		return err
+	}
+	judgment, err := e.client.Prejudge(ctx, a, run.Payload)
+	diagnostics.PrejudgeFinishedAt = e.now().UnixMilli()
+	diagnostics.PrejudgeResult = judgment
+	if err != nil {
+		diagnostics.PrejudgeError = err.Error()
+		return e.transition(run, "failed", err.Error())
+	}
+	if err := passed(judgment); err != nil {
+		run.Result = judgment
+		return e.transition(run, "failed", err.Error())
+	}
+	if err := ensureSensorPayload(run); err != nil {
+		return e.transition(run, "failed", err.Error())
+	}
+	if err := ctx.Err(); err != nil {
+		return err // 保存前关闭服务时仍保持 running，重启后可恢复
+	}
+	diagnostics.SaveStartedAt = e.now().UnixMilli()
+	if err := e.transition(run, "submitting", ""); err != nil {
+		return err
+	}
+	result, err := e.client.Save(ctx, a, run.Payload)
+	diagnostics.SaveFinishedAt = e.now().UnixMilli()
+	diagnostics.SaveResult = result
+	if err != nil {
+		diagnostics.SaveError = err.Error()
+		var apiError *chingao.APIError
+		if errors.As(err, &apiError) && apiError.Code < 500 && apiError.Code != 408 && apiError.Code != 429 {
+			return e.transition(run, "failed", err.Error())
+		}
+		return e.transition(run, "unknown", "保存请求未获得确定结果；请查询入库确认，服务端不会重发")
+	}
+	run.Result, run.SensorState = result, "pending"
+	run.NextCheckAt = e.now().UnixMilli()
+	// 先保存远端已接受的事实，再尝试辅助上传。重启不会回到 Save。
+	if err := e.transition(run, "verifying", ""); err != nil {
+		return err
+	}
+	if err := e.uploadSensor(ctx, a, run); err != nil {
+		return err
+	}
+	return e.verify(ctx, run, true)
+}
+
+func ensureDiagnostics(run *store.ChingaoRun) *store.ChingaoRunDiagnostics {
+	if run.Diagnostics == nil {
+		run.Diagnostics = &store.ChingaoRunDiagnostics{}
+	}
+	if run.Diagnostics.PayloadSHA256 == "" && len(run.Payload) > 0 {
+		run.Diagnostics.PayloadSHA256 = sha256Hex(run.Payload)
+	}
+	return run.Diagnostics
+}
+
+func sha256Hex(raw []byte) string {
+	digest := sha256.Sum256(raw)
+	return hex.EncodeToString(digest[:])
+}
+
+func ensureSensorPayload(run *store.ChingaoRun) error {
+	if len(run.SensorPayload) == 0 {
+		samples, err := chingao.SensorSamples(run.Payload)
+		if err != nil {
+			return err
+		}
+		run.SensorPayload = samples
+	}
+	ensureDiagnostics(run).SensorSHA256 = sha256Hex(run.SensorPayload)
+	return nil
+}
+
+// uploadSensor 的返回错误只代表持久化失败；上游上传失败独立记录，不覆盖保存事实。
+func (e *Engine) uploadSensor(ctx context.Context, a *chingao.Account, run *store.ChingaoRun) error {
+	diagnostics := ensureDiagnostics(run)
+	if err := ensureSensorPayload(run); err != nil {
+		run.SensorState, diagnostics.SensorError = "failed", err.Error()
+		return e.transition(run, run.State, run.Error)
+	}
+	diagnostics.SensorStartedAt = e.now().UnixMilli()
+	if err := e.transition(run, run.State, run.Error); err != nil {
+		return err
+	}
+	mode, err := e.client.UploadSensor(ctx, a, run.SportID, run.SensorPayload)
+	diagnostics.SensorFinishedAt = e.now().UnixMilli()
+	diagnostics.SensorError = ""
+	if err != nil {
+		run.SensorState, diagnostics.SensorError = "failed", err.Error()
+	} else {
+		run.SensorState = mode
+	}
+	return e.transition(run, run.State, run.Error)
+}
+
+func scalar(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var n json.Number
+	if json.Unmarshal(raw, &n) == nil {
+		return n.String()
+	}
+	return ""
+}
+
+func passed(raw json.RawMessage) error {
+	var checks []map[string]json.RawMessage
+	if json.Unmarshal(raw, &checks) != nil || len(checks) == 0 {
+		return errors.New("创高预判返回的数据无效，未提交成绩")
+	}
+	for i, check := range checks {
+		if scalar(check["isvalid"]) != "1" {
+			return fmt.Errorf("创高预判第 %d 项未通过，未提交成绩", i+1)
+		}
+	}
+	return nil
+}
+
+func (e *Engine) verify(ctx context.Context, run *store.ChingaoRun, automatic bool) error {
+	raw, err := e.read(ctx, func(a *chingao.Account) (json.RawMessage, error) {
+		if principal(a) != run.Principal {
+			return nil, invalid("不能用其他账号确认本次运动")
+		}
+		return e.client.Records(ctx, a)
+	})
+	if err == nil {
+		var records []map[string]json.RawMessage
+		if json.Unmarshal(raw, &records) != nil {
+			err = errors.New("创高运动列表格式无效")
+		} else {
+			for _, record := range records {
+				if scalar(record["sportId"]) != run.SportID {
+					continue
+				}
+				valid := scalar(record["isValid"])
+				if valid != "1" && valid != "-1" {
+					err = errors.New("创高运动有效状态尚不明确")
+					break
+				}
+				run.Result, _ = json.Marshal(record)
+				diagnostics := ensureDiagnostics(run)
+				if diagnostics.FirstRecordObservedAt == 0 {
+					diagnostics.FirstRecordObservedAt = e.now().UnixMilli()
+				}
+				if run.SensorState == "pending" || run.SensorState == "" || (!automatic && run.SensorState == "failed") {
+					// 保存成功后崩溃，或保存响应丢失时，确认入库后补传辅助数据。
+					if err := e.uploadSensor(ctx, e.account, run); err != nil {
+						return err
+					}
+				}
+				state := "completed"
+				message := ""
+				if valid == "-1" {
+					state = "invalid"
+					message = "创高将本次运动判为无效"
+					if tip := scalar(record["tip"]); tip != "" {
+						message += "：" + tip
+					}
+					// 实测列表与详情使用 isValidReason；兼容旧资料中的 inValidReason。
+					reason := scalar(record["isValidReason"])
+					if reason == "" {
+						reason = scalar(record["inValidReason"])
+					}
+					if reason != "" {
+						message += "（原因码 " + reason + "）"
+					}
+				}
+				if err := e.transition(run, state, message); err != nil {
+					return err
+				}
+				if automatic {
+					e.notify(ctx, run)
+				}
+				return nil
+			}
+		}
+	}
+	if !automatic {
+		if err == nil {
+			return ErrPending
+		}
+		return err
+	}
+	run.Checks++
+	run.NextCheckAt = e.now().Add(30 * time.Second).UnixMilli()
+	message := "已保存，等待运动列表确认"
+	if err != nil {
+		message = err.Error()
+	}
+	state := "verifying"
+	if run.Checks >= 5 {
+		state = "unconfirmed"
+		message = "保存已返回成功，但尚未确认入库；请稍后手动查询，服务端不会重发"
+	}
+	return e.transition(run, state, message)
+}
+
+func (e *Engine) Reconcile(ctx context.Context, id string) (*store.ChingaoRun, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	run, err := e.store.GetChingaoRun(id)
+	if err != nil {
+		return nil, err
+	}
+	if run.SportID == "" || (run.State != "unknown" && run.State != "unconfirmed" && run.State != "completed" && run.State != "invalid" && run.State != "verifying") {
+		return nil, store.ErrConflict
+	}
+	if err := e.verify(ctx, run, false); err != nil {
+		return nil, err
+	}
+	return run, nil
+}
+
+func (e *Engine) notify(ctx context.Context, run *store.ChingaoRun) {
+	if e.push == nil {
+		return
+	}
+	tokens, err := e.store.ListDevices()
+	if err != nil || len(tokens) == 0 {
+		return
+	}
+	body := "本次运动已提交并确认入库，审核结果请查看创高记录。"
+	if run.State == "invalid" {
+		body = "本次运动已入库，但被创高标记为无效，请查看记录。"
+	}
+	guardian.Fanout(ctx, e.push, tokens, "创高守护", body)
+}

@@ -92,7 +92,10 @@ DROP TABLE IF EXISTS tokens;
 DROP TABLE IF EXISTS invites;
 DROP TABLE IF EXISTS users;
 `)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.migrateChingao()
 }
 
 func nowMs() int64 { return time.Now().UnixMilli() }
@@ -293,12 +296,17 @@ func (s *Store) PruneSamplesBefore(thresholdMs int64) (int64, error) {
 
 // ClearAccount 清空凭据/守护配置/设备/样本（配对令牌在 .env，不在此列）
 func (s *Store) ClearAccount() error {
-	for _, table := range []string{"credentials", "watches", "devices", "samples"} {
-		if _, err := s.db.Exec("DELETE FROM " + table); err != nil {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{"credentials", "watches", "devices", "samples", "chingao_credentials", "chingao_config", "chingao_routes", "chingao_runs"} {
+		if _, err := tx.Exec("DELETE FROM " + table); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 // MARK: - 审计

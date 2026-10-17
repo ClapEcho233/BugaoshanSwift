@@ -323,7 +323,7 @@ struct ChingaoConfigEditor: View {
                 }
             }
             Stepper(value: durationMinutes, in: 1...120) {
-                LabeledContent("时长") {
+                LabeledContent("最长时长") {
                     Text("\(durationMinutes.wrappedValue) 分钟")
                 }
             }
@@ -341,11 +341,11 @@ struct ChingaoConfigEditor: View {
         } header: {
             Text("跑步参数")
         } footer: {
-            Text("速度与步频会随时间逐渐衰减，实际里程低于按起步速度直接推算的结果。")
+            Text("略超场地最低里程并满足最短时长后结束，时长仅作为上限。速度与步频会随疲劳变化。")
         }
     }
 
-    /// 时长按分钟编辑（服务端要求偶数秒，整分钟恒满足）
+    /// 安全时限按分钟编辑；实际结束时刻由服务器的距离停止条件决定
     private var durationMinutes: Binding<Int> {
         Binding {
             max(1, draft.options.durationSeconds / 60)

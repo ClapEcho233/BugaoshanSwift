@@ -1,7 +1,9 @@
-# Guardian 服务端（电费守护 · 自建）
+# Guardian 服务端（电费守护 / 创高守护 · 自建）
 
 **非官方服务**：App 不预置任何服务器地址。这是给用户自己部署的增强后端——
 定时电费查询守护（默认每小时整点一轮；自定义 `GUARDIAN_POLL_INTERVAL` 按间隔网格对齐，如 10m 落在每小时的 6 等分点）+ 低额 APNs 推送 + 不缺天的趋势样本。
+创高守护支持独立账号登录、KML / GPX 路线、手动校园跑模拟与北京时间定时（默认关闭）、任务恢复及入库核对。
+iOS 端入口为「校园 → 学业 → 校园跑」，使用说明与完整接口见 [创高守护后端](../docs/chingao-guardian.md)。
 **单用户模式**：一台服务器只服务部署者本人，认证 = 部署时生成的配对令牌（`GUARDIAN_TOKEN`），
 无注册/邀请/多用户体系。使用者接入指南见 `../docs/guardian-user-guide.md`，
 设计方案见 `../docs/server-design.md`（单一事实来源）。
@@ -17,12 +19,14 @@ server/
 │   ├── scu/            统一身份认证登录链（captcha→OCR→sm2_key→rest_token→session/save）
 │   ├── wfw/            微服务预热（get-info 匿名链路）
 │   ├── payapp/         缴费平台 SSO 中继 + 电费查询 + 会话失效识别
+│   ├── chingao/        创高登录 / 签名 / 轨迹 / 传感器 / 运动接口
+│   ├── chingaoguard/   创高任务、北京时间定时、持久化恢复与入库核对
 │   ├── ocr/            OCR sidecar 客户端
 │   ├── config/         环境变量配置
 │   ├── cryptoutil/     信封加密（AES-256-GCM + KEK）/ 配对令牌生成
 │   ├── store/          SQLite（modernc 纯 Go，样本表与客户端 balance_records 同构）
-│   ├── guardian/       调度引擎（10min ticker + 相位错峰 + 指数退避 + 滞回告警）
-│   └── api/            HTTP API v1（Bearer 令牌 + auth 限流）
+│   ├── guardian/       电费调度引擎（间隔网格对齐 + 指数退避 + 滞回告警）
+│   └── api/            HTTP API v1（Bearer 配对令牌）
 ├── ocr-sidecar/        Python FastAPI + ddddocr（验证码识别，py3.10–3.12）
 ├── docker-compose.yml  自包含部署（镜像走 Docker Hub，Caddy 配置内联）
 ├── Dockerfile          服务端镜像构建（发布到 clapecho233/bugaoshanswift）

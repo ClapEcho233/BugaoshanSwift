@@ -5052,6 +5052,22 @@
         }
       }
     },
+    "按距离结束" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish by distance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按距离结束"
+          }
+        }
+      }
+    },
     "接收方式" : {
       "localizations" : {
         "en" : {
@@ -6269,6 +6285,22 @@
         }
       }
     },
+    "最长时长" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum duration"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长时长"
+          }
+        }
+      }
+    },
     "最长有效期6年" : {
       "localizations" : {
         "en" : {
@@ -6355,18 +6387,18 @@
         }
       }
     },
-    "服务器将按已保存的配置在「%@」沿「%@」跑 %lld 分钟，跑满后自动提交成绩，提交前可以取消。" : {
+    "服务器将在「%@」沿「%@」跑步，略超最低里程并满足最短时长后结束，最多运行 %lld 分钟。提交前可以取消。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Using the saved setup, the server will run at “%@” along “%@” for %lld minutes and then submit automatically. You can cancel before it submits."
+            "value" : "The server will run at “%1$@” along “%2$@” and finish just past the minimum distance after meeting the minimum duration, with a limit of %3$lld minutes. You can cancel before submission."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "服务器将按已保存的配置在「%1$@」沿「%2$@」跑 %3$lld 分钟，跑满后自动提交成绩，提交前可以取消。"
+            "state" : "translated",
+            "value" : "服务器将在「%1$@」沿「%2$@」跑步，略超最低里程并满足最短时长后结束，最多运行 %3$lld 分钟。提交前可以取消。"
           }
         }
       }
@@ -7850,6 +7882,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留校登记"
+          }
+        }
+      }
+    },
+    "略超场地最低里程并满足最短时长后结束，时长仅作为上限。速度与步频会随疲劳变化。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish just past the field’s minimum distance after meeting its minimum duration. Duration is only a time limit. Speed and cadence vary with fatigue."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "略超场地最低里程并满足最短时长后结束，时长仅作为上限。速度与步频会随疲劳变化。"
           }
         }
       }
@@ -10700,16 +10748,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通过门数"
-          }
-        }
-      }
-    },
-    "速度与步频会随时间逐渐衰减，实际里程低于按起步速度直接推算的结果。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Speed and cadence taper off over time, so the actual distance is lower than the starting speed alone would suggest."
           }
         }
       }

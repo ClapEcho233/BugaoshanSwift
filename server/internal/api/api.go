@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingaoguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
@@ -18,14 +19,18 @@ import (
 )
 
 type Server struct {
-	store  *store.Store
-	engine *guardian.Engine
-	cfg    *config.Config
-	mux    *http.ServeMux
+	store   *store.Store
+	engine  *guardian.Engine
+	cfg     *config.Config
+	mux     *http.ServeMux
+	chingao *chingaoguard.Engine
 }
 
-func New(st *store.Store, engine *guardian.Engine, cfg *config.Config) *Server {
+func New(st *store.Store, engine *guardian.Engine, cfg *config.Config, chingao ...*chingaoguard.Engine) *Server {
 	s := &Server{store: st, engine: engine, cfg: cfg, mux: http.NewServeMux()}
+	if len(chingao) > 0 {
+		s.chingao = chingao[0]
+	}
 	s.routes()
 	return s
 }
@@ -42,6 +47,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/status", authed(s.handleStatus))
 	s.mux.HandleFunc("POST /v1/devices/apns", authed(s.handlePutAPNs))
 	s.mux.HandleFunc("DELETE /v1/account", authed(s.handleDeleteAccount))
+	s.chingaoRoutes()
 }
 
 // MARK: - 中间件
@@ -77,7 +83,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"time":    time.Now().UnixMilli(),
-		"version": "1.1.0-single-user",
+		"version": "1.2.0-single-user",
 	})
 }
 
@@ -222,7 +228,11 @@ func (s *Server) handlePutAPNs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
-	if err := s.store.ClearAccount(); err != nil {
+	clear := s.store.ClearAccount
+	if s.chingao != nil {
+		clear = func() error { return s.chingao.Clear(true) }
+	}
+	if err := clear(); err != nil {
 		writeError(w, http.StatusInternalServerError, "删除失败")
 		return
 	}
