@@ -90,7 +90,7 @@ private struct ChingaoPageContent: View {
                 Text("校园跑由你自建的守护服务器代为执行，与电费守护共用同一台服务器。")
             } actions: {
                 NavigationLink("连接服务器") {
-                    GuardianSettingsPage()
+                    GuardianSettingsPage(returnsAfterConnecting: true)
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -226,20 +226,7 @@ private struct ChingaoPageContent: View {
         }
     }
 
-    private var overview: Overview {
-        guard let status else { return .idle }
-        if let run = status.activeRun {
-            switch run.state {
-            case .preparing: return .preparing
-            case .running: return .running
-            case .submitting: return .submitting
-            default: return .verifying
-            }
-        }
-        if !status.credentialsSet || !status.config.isConfigured { return .incomplete }
-        if status.config.schedule.enabled, status.nextRunDate != nil { return .scheduled }
-        return .idle
-    }
+    private var overview: ChingaoOverview { ChingaoOverview(status) }
 
     @ViewBuilder
     private func overviewDetail(_ status: ChingaoStatus) -> some View {
@@ -435,9 +422,30 @@ private enum Editor: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// 状态卡头部
-private enum Overview {
+/// 状态卡头部（「守护」页的校园跑功能行同口径）
+enum ChingaoOverview {
     case incomplete, preparing, running, submitting, verifying, scheduled, idle
+
+    init(_ status: ChingaoStatus?) {
+        guard let status else {
+            self = .idle
+            return
+        }
+        if let run = status.activeRun {
+            switch run.state {
+            case .preparing: self = .preparing
+            case .running: self = .running
+            case .submitting: self = .submitting
+            default: self = .verifying
+            }
+        } else if !status.credentialsSet || !status.config.isConfigured {
+            self = .incomplete
+        } else if status.config.schedule.enabled, status.nextRunDate != nil {
+            self = .scheduled
+        } else {
+            self = .idle
+        }
+    }
 
     var title: LocalizedStringKey {
         switch self {

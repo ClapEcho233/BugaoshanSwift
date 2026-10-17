@@ -359,7 +359,7 @@ struct SoftwareSettingsPage: View {
                 NavigationLink {
                     GuardianSettingsPage()
                 } label: {
-                    Label("电费守护", systemImage: "bolt.shield")
+                    Label("守护", systemImage: "shield.lefthalf.filled")
                 }
             }
             Section {

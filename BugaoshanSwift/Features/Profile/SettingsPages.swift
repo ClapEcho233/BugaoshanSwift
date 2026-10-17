@@ -338,7 +338,7 @@ private extension View {
 }
 
 /// Dock 项图标：与校园页功能格同一视觉（主题色浅底圆角块）
-private struct DockItemIcon: View {
+struct DockItemIcon: View {
     let item: DockItem
 
     var body: some View {

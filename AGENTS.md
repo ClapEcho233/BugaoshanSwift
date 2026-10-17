@@ -186,9 +186,16 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - iOS 27 空 List 不画 insetGrouped 灰底：状态覆盖层自带 `.stateOverlayBackground()`，且只能挂在「确实在显示」的分支上——对可空内容整体加 frame/background 会渲染整页底色、盖住列表
 - 分段切换两个不同视图时外层用 `ZStack` 而非 `Group`（Group 会把 safeAreaBar 分发到各分支，分段控件随分支重建、动画被截断）；更好的做法是共用一个 Form/List 按 tab 换分区，各 tab 状态由页面持有的 ObservableObject 保存（参考宿舍报修页）
 
+### 守护设置页（`Features/Profile/GuardianSettingsPage.swift` / `ElectricityGuardianPage.swift`）
+
+- 2026-10-17 用户要求：守护已不止电费一种，设置里配置服务器的入口叫**「守护」**（图标 `shield.lefthalf.filled`），不再叫「电费守护」。「守护」页只管服务器这一层：未连接 = 介绍（各守护功能行 + 密码加密说明）+ 地址/令牌 + 底部通栏「连接并验证」；已连接 = 连接状态卡（已连接/正在连接/无法连接 + 地址）→「守护功能」→「通知」→「服务器」（断开连接、删除服务器上的全部数据，二次确认）
+- 「守护功能」每项一行：图标块复用 `DockItemIcon`（电费守护借 `balance_query`、校园跑借 `chingao` 的图标与色）+ 名称 + 第二行状态色点与摘要（电费「运行中 · 最近采样 N 分钟前」等，校园跑「定时已开启 · 下次 …」「正在跑步 · 预计 … 提交」「服务器版本过旧，需更新镜像」），点按进入各自页面。摘要口径与功能页头部一致：电费用 `ElectricityGuardHealth`，校园跑用 `ChingaoOverview`（页面里另持一个 `ChingaoModel.live` 只调 `refresh()`）。`.task` 在每次回到本页时重拉，所以从功能页返回摘要即更新。**新增守护类型**：在 `featuresSection` 加一行、介绍区加一行，并把它的推送写进「通知」分区页脚
+- 推送权限与服务器断开/删除是服务器级的（服务端电费低额、连续异常、校园跑入库都走同一设备令牌），放「守护」页，不放进某个功能页；「电费守护」子页只留概览（健康度 + 最近采样/阈值/周期）→ 统一认证凭据 →「房间与提醒」
+- `AppEnvironment` 不转发 `guardian` 的 `objectWillChange`：页面经 `environment.guardian` 读状态不会随之刷新（旧电费守护页的 10 秒延迟刷新因此不上屏）。守护相关页面一律用「外层取 environment → 内层 `@ObservedObject var guardian`」的写法（同 `ChingaoPage`）
+
 ### 校园跑（`Features/Campus/Chingao/`，创高守护前端）
 
-- 入口：校园页「学业」分区的「校园跑」（DockItem `chingao`）。与电费守护共用守护服务器与配对令牌（`GuardianManager.chingaoClient`，超时 60 秒——上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求）；未连接时页面引导到电费守护页连接，不另做连接表单。旧镜像没有 `/v1/chingao/*`（Go ServeMux 纯文本 404）映射为 `GuardianError.unsupported`，页面提示更新服务器镜像
+- 入口：校园页「学业」分区的「校园跑」（DockItem `chingao`）。与电费守护共用守护服务器与配对令牌（`GuardianManager.chingaoClient`，超时 60 秒——上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求）；未连接时页面引导到「守护」页连接（`GuardianSettingsPage(returnsAfterConnecting: true)`，连接成功自动返回校园跑），不另做连接表单。旧镜像没有 `/v1/chingao/*`（Go ServeMux 纯文本 404）映射为 `GuardianError.unsupported`，页面提示更新服务器镜像
 - 主页只放状态与操作，一屏放下：状态卡（进行中任务的进度/取消；就绪且无进行中任务时**卡内**「开始跑步」胶囊按钮 + 从按钮弹出的二次确认，写明场地/路线/时长）→「设置」三行（创高账号 push 到账号页，清空创高数据也在账号页；「跑步配置」「定时」各开一个 sheet）→「记录」（最近一次、跑步任务、创高成绩）。**用户否决过**：「开始跑步」放底部 safeAreaBar 通栏（「容易误触」）；场地/路线/参数/定时全部平铺在主页长表单 + 底部通栏在「保存配置/开始跑步」之间切换
 - 编辑表单（`ChingaoEditors.swift`）：服务端 `PUT /config` 是整体替换，每个 sheet 从已保存配置复制草稿、只改自己负责的部分，工具栏「取消/保存」（无改动或 `blockingProblem` 非空时保存置灰）；有未保存修改时 `interactiveDismissDisabled`，「取消」先确认放弃。sheet 行在 Form 里是 Button，要手补 chevron；Button 里 `.primary/.secondary` 会解析成主题色，行内文字用 `Color.primary/secondary` 并自己处理禁用变灰（`ChingaoSettingRow`）。定时摘要「19:30 · 周一、周三和周五」时间在前，星期名要给 `BeijingTime.calendar` 补 locale（它没设 locale，`shortWeekdaySymbols` 会是英文）
 - 配置编码只能含服务端已知字段（DisallowUnknownFields）：`options.coordinate_system` 由路线决定、填了会被拒，Swift 模型不编码它；关闭定时且没选星期时整体清空成零值（服务端对「部分填写」的定时报错），关闭但时间/星期齐全则保留以便下次打开
@@ -239,7 +246,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - OCR 走 sidecar（`server/ocr-sidecar`，Python ddddocr，py3.10–3.12）：只在重登要验证码时触发；本机开发 `uv venv --python 3.12`（onnxruntime 无 3.14 轮子）
 - 验证码/登录探测用 `go run ./cmd/probe`（凭据走环境变量）；新部署机必须先用 probe 验证出口 IP 不被创宇盾 483
 - 凭据安全：服务端存 SCU 密码用信封加密（独立 DEK，KEK 环境变量注入不落盘，`guardian kek` 生成）；配对令牌 App 端存 Keychain；服务器地址用户自填（缺协议头自动补 https://，换地址即清状态，无任何默认地址）
-- App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）
+- App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`（设置 →「守护」，见 UI 约定「守护设置页」）与 `ElectricityGuardianPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）
 - **推送 entitlement 当前已移除**：开发者账号是免费个人团队（DR3D7VMQ32），不支持 Push Notifications capability——带 `aps-environment` 时自动签名生成不了描述文件，真机装不上（模拟器编译不受影响，所以之前没暴露）。服务端 APNs p8 密钥同样要付费会员。App 端 `registerForRemoteNotifications` 失败走 `didFailToRegister` 静默，守护轮询/同步照常，只是收不到推送。**不要再往 `BugaoshanSwift.entitlements` 加 `aps-environment`**；将来加入付费 Apple Developer Program 后在 Signing & Capabilities 里重新添加 Push Notifications 即可
 - 已实测坑：`@UIApplicationDelegateAdaptor` 在 iOS 27 SDK 下必须用 `.self` 构造语法（`@UIApplicationDelegateAdaptor(X.self) var y`），wrappedValue 赋值形式报 extraneous label；`Date.FormatStyle(dateFormat:)` 不存在，自定义格式用 DateFormatter
 - 已实测坑（部署）：①未备案域名指向国内服务器会被腾讯拦 80/443（App 报 TLS 错误，80 端口 302 到 dnspod webblock；刚部署能通、被检测后才拦，VPS 内部自测不受影响——判断必须从外部打），解法 = ICP 备案，过渡用非标端口 8443（拦截只针对 80/443，实测同机 443 挂 8443 通）；②sslip.io 被 DNSPod 拦（同款 webblock）不可用；③≤1GB VPS 编译 Go 会 OOM 卡死，必须预编译镜像；④国内网络：Docker Hub/Go proxy/pip 全被墙，已配镜像加速 + goproxy.cn + 清华源；⑤整点轮询依赖 NTP 时钟同步——VPS 装机默认无 NTP（chrony 已补装，腾讯云内网源），时钟漂移会让整点采样与真实时间错位

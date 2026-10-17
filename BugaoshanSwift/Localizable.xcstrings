@@ -854,12 +854,12 @@
         }
       }
     },
-    "上传凭据并应用守护配置后自动开始" : {
+    "上传凭据并应用到服务器后自动开始" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts once you upload credentials and apply the configuration"
+            "value" : "Starts once you upload credentials and apply settings to the server"
           }
         }
       }
@@ -1479,16 +1479,6 @@
         }
       }
     },
-    "低额推送提醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Low Balance Alerts"
-          }
-        }
-      }
-    },
     "低额提醒阈值" : {
       "localizations" : {
         "en" : {
@@ -1554,26 +1544,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Low balance"
-          }
-        }
-      }
-    },
-    "余额低于阈值或守护连续异常时推送到本设备。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sends alerts to this device when the balance drops below the threshold or the guard keeps failing."
-          }
-        }
-      }
-    },
-    "余额低于阈值时推送提醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alerts you when the balance drops below your threshold"
           }
         }
       }
@@ -2720,6 +2690,16 @@
     "可参与" : {
 
     },
+    "同一台服务器提供以上守护，各项在各自页面中设置，互不影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One server provides all of these guards. Each is set up on its own page and works independently."
+          }
+        }
+      }
+    },
     "同意" : {
       "localizations" : {
         "en" : {
@@ -3291,6 +3271,26 @@
         }
       }
     },
+    "守护" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard"
+          }
+        }
+      }
+    },
+    "守护功能" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guards"
+          }
+        }
+      }
+    },
     "守护尚未开始" : {
       "localizations" : {
         "en" : {
@@ -3317,16 +3317,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guard Running"
-          }
-        }
-      }
-    },
-    "守护配置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guard Configuration"
           }
         }
       }
@@ -3404,12 +3394,22 @@
         }
       }
     },
-    "定时查询照明与空调余额" : {
+    "定时已开启 · 下次 %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checks lighting and A/C balances on a schedule"
+            "value" : "Scheduled · Next: %@"
+          }
+        }
+      }
+    },
+    "定时查询照明与空调余额，低于阈值时推送提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks lighting and AC balances on a schedule and alerts you when they drop below the threshold"
           }
         }
       }
@@ -3498,16 +3498,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dorm Repair"
-          }
-        }
-      }
-    },
-    "密码加密保存在你自己的服务器" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your password stays encrypted on your own server"
           }
         }
       }
@@ -3883,16 +3873,6 @@
         }
       }
     },
-    "已关闭" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Off"
-          }
-        }
-      }
-    },
     "已参与" : {
 
     },
@@ -4118,6 +4098,16 @@
         }
       }
     },
+    "已连接守护服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected to Guard Server"
+          }
+        }
+      }
+    },
     "已通过 %lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -4154,16 +4144,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apply to Server"
-          }
-        }
-      }
-    },
-    "应用守护配置后自动开始" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starts once you apply the configuration"
           }
         }
       }
@@ -4779,12 +4759,22 @@
         }
       }
     },
-    "房间取自「电费查询」页的绑定，点按可前往换绑；余额低于阈值时推送提醒，充值回到阈值 5 元以上后恢复提醒。" : {
+    "房间与提醒" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The room comes from the Balance Query page; tap it to change. Alerts fire below the threshold and re-arm after topping up 5 yuan above it."
+            "value" : "Room & Alerts"
+          }
+        }
+      }
+    },
+    "房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时推送提醒，充值回到阈值 5 元以上后恢复提醒；推送需在「守护」页开启通知。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The room comes from the Electricity Query page; tap it to change. Alerts fire below the threshold and re-arm after topping up 5 yuan above it. Turn on notifications on the Guard page to receive them."
           }
         }
       }
@@ -4883,6 +4873,16 @@
     },
     "扫码签到" : {
 
+    },
+    "把房间与提醒应用到服务器后自动开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts once you apply room and alert settings to the server"
+          }
+        }
+      }
     },
     "报修" : {
       "extractionState" : "manual",
@@ -5012,6 +5012,16 @@
         }
       }
     },
+    "按你的配置代为跑步并提交创高成绩，可定时自动进行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs on your behalf with your settings and submits the result to Chingao, optionally on a schedule"
+          }
+        }
+      }
+    },
     "按北京时间在所选日子的该时刻开始，每天最多一次，错过不补；修改配置不影响正在进行的跑步。" : {
       "localizations" : {
         "en" : {
@@ -5048,6 +5058,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delivery"
+          }
+        }
+      }
+    },
+    "推送提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push Alerts"
           }
         }
       }
@@ -5439,6 +5459,16 @@
         }
       }
     },
+    "断开连接只清除本机保存的配对令牌，服务器上的守护照常运行。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnecting only removes the pairing token from this device. Guards on the server keep running."
+          }
+        }
+      }
+    },
     "新密码" : {
       "localizations" : {
         "en" : {
@@ -5608,6 +5638,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法从背景图提取颜色，请重新设置背景图。"
+          }
+        }
+      }
+    },
+    "无法获取状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status unavailable"
           }
         }
       }
@@ -6351,6 +6391,16 @@
         }
       }
     },
+    "服务器版本过旧，需更新镜像" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server is outdated; update the image"
+          }
+        }
+      }
+    },
     "服务器连续登录失败，可能是校园密码已修改，请重新上传凭据" : {
       "localizations" : {
         "en" : {
@@ -6463,16 +6513,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未开学"
-          }
-        }
-      }
-    },
-    "未注册推送" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Push Not Registered"
           }
         }
       }
@@ -7124,6 +7164,16 @@
         }
       }
     },
+    "正在获取状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetching status"
+          }
+        }
+      }
+    },
     "正在获取账号信息…" : {
       "localizations" : {
         "en" : {
@@ -7144,12 +7194,32 @@
         }
       }
     },
+    "正在跑步 · 预计 %@ 提交" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running · Submits around %@"
+          }
+        }
+      }
+    },
     "正在进行首次查询" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Running the first check"
+          }
+        }
+      }
+    },
+    "正在连接守护服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to Guard Server"
           }
         }
       }
@@ -7673,12 +7743,12 @@
         }
       }
     },
-    "由你自己部署的服务器替你定时查电费。" : {
+    "由你自己部署的服务器在后台代办，不打开 App 也照常运行。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A server you deploy yourself checks your electricity balance on a schedule."
+            "value" : "A server you deploy yourself takes care of these in the background, even when the app is closed."
           }
         }
       }
@@ -7706,6 +7776,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "电费"
+          }
+        }
+      }
+    },
+    "电费低于提醒阈值、电费守护连续异常、校园跑成绩入库时推送到本设备。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends alerts to this device when the electricity balance drops below the threshold, Power Guard keeps failing, or a campus run is recorded."
           }
         }
       }
@@ -8601,6 +8681,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Violet"
+          }
+        }
+      }
+    },
+    "统一认证与创高密码加密保存在你自己的服务器上。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your university SSO and Chingao passwords are stored encrypted on your own server."
           }
         }
       }
@@ -9615,6 +9705,16 @@
         }
       }
     },
+    "请返回「守护」页重新连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back to the Guard page to reconnect."
+          }
+        }
+      }
+    },
     "请选择" : {
       "localizations" : {
         "en" : {
@@ -9941,16 +10041,6 @@
         }
       }
     },
-    "趋势图采样连续，不必每天打开 App" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuous trend data without opening the app every day"
-          }
-        }
-      }
-    },
     "跑步中" : {
       "localizations" : {
         "en" : {
@@ -10237,6 +10327,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Runs"
+          }
+        }
+      }
+    },
+    "运行中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        }
+      }
+    },
+    "运行中 · 最近采样 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running · Last sample %@"
           }
         }
       }
