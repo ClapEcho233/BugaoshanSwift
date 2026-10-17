@@ -1,20 +1,21 @@
 import Foundation
 
-/// 电费守护服务端 API 客户端（对应 docs/server-design.md 第 5 节 v1 接口）。
-/// 无状态：令牌由 GuardianManager 持有，这里只管编解码与传输。
+/// 守护服务端 API 客户端（对应 docs/server-design.md 第 5 节 v1 接口，认证见 docs/guardian-auth.md）。
+/// 无状态：设备连接凭证由 GuardianManager 持有，这里只管编解码与传输。
 struct GuardianClient: Sendable {
 
-    /// 服务器地址（默认官方部署，可在设置里改为自建）
+    /// 服务器地址（用户自建）
     let baseURL: URL
-    let token: String?
+    /// 设备连接凭证（ECDH 协商所得，Bearer）；nil = 只能调公开端点（学号检查、握手）
+    let credential: String?
     let session: URLSession
 
-    /// 单次请求超时（秒）：电费接口 15 秒；创高登录/启动要同步走完上游请求，调用方传更长的值
+    /// 单次请求超时（秒）：电费接口 15 秒；握手、创高登录/启动要同步走完上游请求，调用方传更长的值
     let timeout: TimeInterval
 
-    init(baseURL: URL, token: String? = nil, session: URLSession? = nil, timeout: TimeInterval = 15) {
+    init(baseURL: URL, credential: String? = nil, session: URLSession? = nil, timeout: TimeInterval = 15) {
         self.baseURL = baseURL
-        self.token = token
+        self.credential = credential
         self.timeout = timeout
         if let session {
             self.session = session
@@ -77,6 +78,36 @@ struct GuardianClient: Sendable {
         var error: String
     }
 
+    /// 握手响应：服务端临时公钥（65 字节未压缩 SEC1，标准 Base64）+ 凭证到期时刻（UTC 毫秒）
+    struct ConnectResponse: Codable, Equatable {
+        var serverPublicKey: String
+        var expiresAt: Int64
+
+        enum CodingKeys: String, CodingKey {
+            case serverPublicKey = "server_public_key"
+            case expiresAt = "expires_at"
+        }
+    }
+
+    /// 已连接设备（同学号多设备各持独立凭证；只含标识与有效期）
+    struct DeviceSession: Codable, Equatable, Identifiable {
+        var deviceId: String
+        var createdAt: Int64
+        var expiresAt: Int64
+
+        var id: String { deviceId }
+
+        enum CodingKeys: String, CodingKey {
+            case deviceId = "device_id"
+            case createdAt = "created_at"
+            case expiresAt = "expires_at"
+        }
+    }
+
+    private struct DevicesResponse: Codable {
+        var devices: [DeviceSession]
+    }
+
     // MARK: - 错误
 
     enum GuardianError: LocalizedError, Equatable {
@@ -88,26 +119,67 @@ struct GuardianClient: Sendable {
         case transport(String)
         /// 端点不存在（404 且不是服务端 JSON 错误体）：服务器镜像早于该功能
         case unsupported
+        /// 学号与服务器部署时配置的不一致（学号检查/握手 403）
+        case studentMismatch
+        /// 统一认证密码未通过服务器验证（握手 401）
+        case passwordRejected
+        /// 握手成功但本机派生的凭证不被服务器接受（双方派生结果不一致）
+        case keyAgreementFailed
 
         var errorDescription: String? {
             switch self {
             case .invalidResponse: "守护服务响应异常"
             case .server(let msg): msg
-            case .unauthorized: "守护服务登录已失效，请重新登录"
+            case .unauthorized: "守护连接已失效，请重新连接"
             case .notConfigured: "未配置守护服务器地址"
             case .transport(let msg): msg
             case .unsupported: "守护服务器版本过旧，不支持该功能，请更新服务器镜像"
+            case .studentMismatch: "当前登录学号与服务器配置的学号不一致"
+            case .passwordRejected: "统一认证密码未通过验证"
+            case .keyAgreementFailed: "与守护服务器协商连接密钥失败，请重试"
             }
         }
     }
 
-    // MARK: - 端点
+    // MARK: - 设备认证（公开端点）
 
-    /// 上传统一认证凭据（信封加密由服务端完成；TLS 传输）
-    func putCredentials(scuUsername: String, scuPassword: String) async throws {
-        let body: [String: Any] = ["scu_username": scuUsername, "scu_password": scuPassword]
-        try await requestVoid(path: "/v1/watch/credentials", method: "PUT", body: body)
+    /// 检查学号是否为服务器配置的学号（不带密码，403 → studentMismatch）
+    func checkStudent(_ studentId: String) async throws {
+        try await requestVoid(path: "/v1/auth/check", method: "POST", body: ["scu_username": studentId])
     }
+
+    /// 握手：服务器验证统一认证密码后返回其临时公钥。凭证由双方各自 ECDH + HKDF 派生，不经网络传输。
+    /// 密码只在此处发送（TLS），服务器信封加密保存，供守护任务登录统一认证
+    func connect(
+        studentId: String, password: String, deviceId: String, clientPublicKey: String
+    ) async throws -> ConnectResponse {
+        let body: [String: Any] = [
+            "scu_username": studentId,
+            "scu_password": password,
+            "device_id": deviceId,
+            "client_public_key": clientPublicKey,
+        ]
+        do {
+            return try await request(path: "/v1/auth/connect", method: "POST", body: body)
+        } catch GuardianError.unauthorized {
+            // 公开端点的 401 只有一种含义：统一认证账号或密码验证失败
+            throw GuardianError.passwordRejected
+        }
+    }
+
+    /// 本学号已连接的设备（未过期）
+    func listSessions() async throws -> [DeviceSession] {
+        let response: DevicesResponse = try await request(path: "/v1/auth/sessions", method: "GET", body: nil)
+        return response.devices
+    }
+
+    /// 吊销指定设备的连接（幂等；吊销本机即断开）
+    func revokeSession(deviceId: String) async throws {
+        let id = deviceId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? deviceId
+        try await requestVoid(path: "/v1/auth/sessions/\(id)", method: "DELETE", body: nil)
+    }
+
+    // MARK: - 守护端点（需连接凭证）
 
     struct WatchConfig {
         var cusNo: String
@@ -184,11 +256,6 @@ struct GuardianClient: Sendable {
         }
     }
 
-    private func requireToken() throws -> String {
-        guard let token else { throw GuardianError.unauthorized }
-        return token
-    }
-
     private func requestVoid(path: String, method: String, body: [String: Any]?) async throws {
         let _: IgnoredBody = try await request(path: path, method: method, body: body)
     }
@@ -220,8 +287,8 @@ struct GuardianClient: Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = timeout
-        if let token {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let credential {
+            request.setValue("Bearer \(credential)", forHTTPHeaderField: "Authorization")
         }
         if let contentType {
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")
@@ -239,6 +306,8 @@ struct GuardianClient: Sendable {
         }
         guard let http = resp as? HTTPURLResponse else { throw GuardianError.invalidResponse }
         if http.statusCode == 401 { throw GuardianError.unauthorized }
+        // 只有学号检查与握手返回 403（学号与服务器配置不一致）
+        if http.statusCode == 403 { throw GuardianError.studentMismatch }
         guard (200..<300).contains(http.statusCode) else {
             if let msg = try? JSONDecoder().decode(ErrorResponse.self, from: data).error {
                 throw GuardianError.server(msg)

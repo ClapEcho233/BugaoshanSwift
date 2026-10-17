@@ -15,7 +15,7 @@ final class ChingaoTests: XCTestCase {
 
     private func makeClient() -> GuardianClient {
         GuardianClient(
-            baseURL: URL(string: "https://guardian.example")!, token: "tok",
+            baseURL: URL(string: "https://guardian.example")!, credential: "tok",
             session: URLSession(configuration: StubURLProtocol.makeConfig()))
     }
 

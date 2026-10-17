@@ -854,26 +854,6 @@
         }
       }
     },
-    "上传凭据" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload Credentials"
-          }
-        }
-      }
-    },
-    "上传凭据并应用到服务器后自动开始" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starts once you upload credentials and apply settings to the server"
-          }
-        }
-      }
-    },
     "上传创高账号后即可开始" : {
       "localizations" : {
         "en" : {
@@ -900,16 +880,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upload Failed"
-          }
-        }
-      }
-    },
-    "上传统一认证凭据后自动开始" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starts once you upload your SSO credentials"
           }
         }
       }
@@ -1816,6 +1786,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disable Developer Mode"
+          }
+        }
+      }
+    },
+    "其他设备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Device"
           }
         }
       }
@@ -3013,12 +2993,12 @@
         }
       }
     },
-    "填写部署脚本 setup.sh 输出的服务器地址与配对令牌，地址可省略 https://。" : {
+    "填写部署脚本 setup.sh 输出的服务器地址，可省略 https://。服务器只接受部署时配置的学号，验证统一认证密码后为本机生成独立的连接密钥。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter the server address and pairing token printed by setup.sh. The https:// prefix is optional."
+            "value" : "Enter the server address printed by setup.sh. The https:// prefix is optional. The server only accepts the student ID set during deployment, and creates a dedicated connection key for this device after verifying your SSO password."
           }
         }
       }
@@ -3337,6 +3317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guard Started"
+          }
+        }
+      }
+    },
+    "守护改为验证统一认证并为每台设备单独生成连接密钥，原配对令牌已失效。请先把服务器更新到新版镜像，再重新连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard now verifies your university SSO account and creates a separate connection key for each device, so the old pairing token no longer works. Update the server to the new image first, then reconnect."
           }
         }
       }
@@ -3696,6 +3686,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clears the SSO credentials, guard configuration and sample history, plus the Campus Run Chingao account, routes and runs stored on the server, then disconnects. This can't be undone. Electricity history already synced to this device is unaffected."
+          }
+        }
+      }
+    },
+    "将用本机保存的统一认证密码验证身份。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your SSO password saved on this device will be used for verification."
           }
         }
       }
@@ -4159,6 +4159,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected to Guard Server"
+          }
+        }
+      }
+    },
+    "已连接设备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected Devices"
           }
         }
       }
@@ -5510,12 +5520,12 @@
         }
       }
     },
-    "断开连接只清除本机保存的配对令牌，服务器上的守护照常运行。" : {
+    "断开连接会注销本机的连接密钥，服务器上的守护照常运行。退出统一认证登录或切换学号时也会自动断开。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disconnecting only removes the pairing token from this device. Guards on the server keep running."
+            "value" : "Disconnecting revokes this device's connection key. Guards on the server keep running. Signing out of university SSO or switching student IDs also disconnects automatically."
           }
         }
       }
@@ -6280,16 +6290,6 @@
         }
       }
     },
-    "更新凭据" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update Credentials"
-          }
-        }
-      }
-    },
     "更新密码" : {
       "localizations" : {
         "en" : {
@@ -6306,6 +6306,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update Server Configuration"
+          }
+        }
+      }
+    },
+    "更新统一认证密码后自动开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts automatically after you update your SSO password"
+          }
+        }
+      }
+    },
+    "更新统一认证密码并应用房间后自动开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts automatically after you update your SSO password and apply the room"
           }
         }
       }
@@ -6412,12 +6432,12 @@
         }
       }
     },
-    "服务器上的数据会保留，重新填写配对令牌即可恢复。" : {
+    "服务器上的守护照常运行，数据会保留。重新连接时需再次验证统一认证密码。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Data on the server is kept. Enter the pairing token again to reconnect."
+            "value" : "Guards on the server keep running and your data is kept. Reconnecting requires verifying your SSO password again."
           }
         }
       }
@@ -6468,6 +6488,16 @@
         }
       }
     },
+    "服务器版本过旧，不支持新的连接方式，请先更新服务器镜像" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is too old to support the new connection method. Update the server image first."
+          }
+        }
+      }
+    },
     "服务器版本过旧，需更新镜像" : {
       "localizations" : {
         "en" : {
@@ -6478,22 +6508,12 @@
         }
       }
     },
-    "服务器连续登录失败，可能是校园密码已修改，请重新上传凭据" : {
+    "服务器连续登录失败，可能是校园密码已修改，请在下方更新密码" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The server keeps failing to sign in. If you changed your password, upload your credentials again"
-          }
-        }
-      }
-    },
-    "服务端以信封加密存储，仅用于登录查询电费。修改校园密码后需在此重新上传。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stored on the server with envelope encryption and used only to sign in and check your balance. Upload again here after changing your password."
+            "value" : "The server keeps failing to sign in. If you changed your password, update it below"
           }
         }
       }
@@ -6534,6 +6554,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No valid photo uploaded"
+          }
+        }
+      }
+    },
+    "未保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Saved"
           }
         }
       }
@@ -6804,6 +6834,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semester ended (%lld days ago)"
+          }
+        }
+      }
+    },
+    "本机" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Device"
+          }
+        }
+      }
+    },
+    "本机保存的统一认证密码未通过验证，请输入当前密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The SSO password saved on this device was rejected. Enter your current password."
+          }
+        }
+      }
+    },
+    "本机的连接已到期，请重新连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device's connection has expired. Please reconnect."
+          }
+        }
+      }
+    },
+    "本机的连接已失效（可能在其他设备上更新了统一认证密码、删除了服务器数据或移除了本机），请重新连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device's connection is no longer valid (the SSO password may have been updated, server data deleted, or this device removed from another device). Please reconnect."
           }
         }
       }
@@ -7375,6 +7445,16 @@
         }
       }
     },
+    "每台设备各自持有独立的连接密钥，有效期 90 天，到期前用本机保存的统一认证密码自动续期。左滑可移除其他设备，被移除的设备需重新验证统一认证密码才能连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each device holds its own connection key, valid for 90 days and renewed automatically before expiry with the SSO password saved on the device. Swipe left to remove another device; a removed device must verify the SSO password again to reconnect."
+          }
+        }
+      }
+    },
     "每周" : {
       "localizations" : {
         "en" : {
@@ -7397,6 +7477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every day"
+          }
+        }
+      }
+    },
+    "没有已连接的设备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Connected Devices"
           }
         }
       }
@@ -8227,6 +8317,16 @@
         }
       }
     },
+    "移除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
     "移除背景图" : {
       "localizations" : {
         "en" : {
@@ -8839,6 +8939,16 @@
         }
       }
     },
+    "统一认证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "University SSO"
+          }
+        }
+      }
+    },
     "统一认证与创高密码加密保存在你自己的服务器上。" : {
       "localizations" : {
         "en" : {
@@ -8849,22 +8959,22 @@
         }
       }
     },
-    "统一认证凭据" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "University SSO Credentials"
-          }
-        }
-      }
-    },
     "统一认证密码" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "SSO Password"
+          }
+        }
+      }
+    },
+    "统一认证密码不正确" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incorrect SSO password"
           }
         }
       }
@@ -10602,6 +10712,16 @@
         }
       }
     },
+    "这台服务器部署时配置的不是当前登录的学号，请核对 setup.sh 中填写的学号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server was deployed for a different student ID than the one you are signed in with. Check the student ID set in setup.sh."
+          }
+        }
+      }
+    },
     "进行中" : {
       "localizations" : {
         "en" : {
@@ -10630,6 +10750,32 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "连接于 %@ · 有效至 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected %1$@ · Valid until %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "连接于 %1$@ · 有效至 %2$@"
+          }
+        }
+      }
+    },
+    "连接守护时已验证密码，服务器加密保存，仅用于登录查询电费。修改校园密码后在此更新；更新后其他设备需重新连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your password was verified when connecting and is stored encrypted on the server, used only to sign in and check your balance. Update it here after changing your password; other devices will then need to reconnect."
           }
         }
       }
@@ -10874,26 +11020,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "邮箱"
-          }
-        }
-      }
-    },
-    "配对令牌" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pairing Token"
-          }
-        }
-      }
-    },
-    "配对令牌不正确，请核对部署时输出的令牌" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incorrect pairing token. Check the token printed during deployment."
           }
         }
       }

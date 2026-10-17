@@ -1,19 +1,19 @@
 import SwiftUI
 
 /// 电费守护（守护页 → 电费守护）：服务器定时代查电费的状态与设置。
-/// 守护概览（健康度 + 最近采样/提醒阈值/查询周期）→ 统一认证凭据 → 房间与提醒，
-/// 各步骤分区标题右侧标注完成状态。服务器连接、通知与断开/删除数据在上级「守护」页
+/// 守护概览（健康度 + 最近采样/提醒阈值/查询周期）→ 统一认证 → 房间与提醒，
+/// 各步骤分区标题右侧标注完成状态。服务器连接、通知与断开/删除数据在上级「守护」页。
+/// 统一认证密码在连接守护时已验证并保存到服务器，这里只在修改校园密码后更新
 struct ElectricityGuardianPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
     var body: some View {
-        ElectricityGuardianContent(guardian: environment.guardian, scuUsername: environment.authBus.username)
+        ElectricityGuardianContent(guardian: environment.guardian)
     }
 }
 
 private struct ElectricityGuardianContent: View {
     @ObservedObject var guardian: GuardianManager
-    let scuUsername: String?
 
     @AppStorage("guardian_threshold") private var threshold = 20.0
     /// 最近一次成功应用到服务器的房间（roomKey）：电费页换绑房间后提示重新应用。
@@ -46,7 +46,7 @@ private struct ElectricityGuardianContent: View {
             }
         }
         .overlay {
-            // 页面内令牌失效（401 自动断开）：回上级重新连接
+            // 页面内连接失效（401 自动断开）：回上级重新连接
             if !guardian.loggedIn {
                 ContentUnavailableView {
                     Label("未连接守护服务器", systemImage: "server.rack")
@@ -198,14 +198,14 @@ private struct ElectricityGuardianContent: View {
         case .incomplete:
             let status = guardian.status
             if status?.credentialsSet == false && status?.watchConfigured == false {
-                Text("上传凭据并应用到服务器后自动开始")
+                Text("更新统一认证密码并应用房间后自动开始")
             } else if status?.credentialsSet == false {
-                Text("上传统一认证凭据后自动开始")
+                Text("更新统一认证密码后自动开始")
             } else {
                 Text("把房间与提醒应用到服务器后自动开始")
             }
         case .degraded:
-            Text("服务器连续登录失败，可能是校园密码已修改，请重新上传凭据")
+            Text("服务器连续登录失败，可能是校园密码已修改，请在下方更新密码")
         case .waiting:
             Text("正在进行首次查询")
         case .stale:
@@ -220,32 +220,24 @@ private struct ElectricityGuardianContent: View {
     private var credentialsSection: some View {
         Section {
             LabeledContent("统一认证账号") {
-                if let scuUsername {
-                    Text(verbatim: scuUsername)
+                if let studentId = guardian.session?.studentId {
+                    Text(verbatim: studentId)
                 } else {
-                    Text("未登录")
+                    Text(verbatim: "—")
                 }
             }
-            SecureField(
-                "统一认证密码", text: $scuPassword,
-                prompt: credentialsSet ? Text("输入新密码以更新") : Text("统一认证密码"))
+            SecureField("统一认证密码", text: $scuPassword, prompt: Text("输入新密码以更新"))
                 .textContentType(.password)
             Button {
-                uploadCredentials()
+                updatePassword()
             } label: {
-                ProgressButtonLabel(
-                    title: credentialsSet ? "更新凭据" : "上传凭据",
-                    isLoading: pending == .credentials)
+                ProgressButtonLabel(title: "更新密码", isLoading: pending == .credentials)
             }
-            .disabled(scuPassword.isEmpty || scuUsername == nil || pending != nil)
+            .disabled(scuPassword.isEmpty || pending != nil)
         } header: {
-            StepHeader(title: "统一认证凭据", badge: credentialsBadge)
+            StepHeader(title: "统一认证", badge: credentialsBadge)
         } footer: {
-            if scuUsername == nil {
-                Text("请先在「我的」页登录统一身份认证。")
-            } else {
-                Text("服务端以信封加密存储，仅用于登录查询电费。修改校园密码后需在此重新上传。")
-            }
+            Text("连接守护时已验证密码，服务器加密保存，仅用于登录查询电费。修改校园密码后在此更新；更新后其他设备需重新连接。")
         }
     }
 
@@ -314,7 +306,7 @@ private struct ElectricityGuardianContent: View {
 
     private var credentialsBadge: StepBadge? {
         guard guardian.status != nil else { return nil }
-        return credentialsSet ? .done("已保存") : .todo("未上传")
+        return credentialsSet ? .done("已保存") : .todo("未保存")
     }
 
     private var watchBadge: StepBadge? {
@@ -335,15 +327,16 @@ private struct ElectricityGuardianContent: View {
         refreshing = false
     }
 
-    private func uploadCredentials() {
-        guard let username = scuUsername else { return }
+    /// 用新密码重新握手：服务器验证通过后更新加密保存的密码，并吊销其他设备的连接
+    private func updatePassword() {
         pending = .credentials
         Task {
             defer { pending = nil }
             do {
-                try await guardian.uploadCredentials(scuUsername: username, scuPassword: scuPassword)
+                try await guardian.updatePassword(scuPassword)
                 scuPassword = ""
-                await guardian.refreshStatus()
+            } catch GuardianClient.GuardianError.passwordRejected {
+                actionError = String(localized: "统一认证密码不正确")
             } catch {
                 actionError = error.localizedDescription
             }

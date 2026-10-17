@@ -24,7 +24,7 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 - `xcode_RenderPreview` 与 `RunProject` 启动的 App 共用同一模拟器时会报 AppLaunchTimeoutError（15 秒内起不来），先 `xcode_StopProject` 再渲染。预览进程有独立 Keychain，`AppEnvironment()` 注入即得「未登录/未配对」初始态，适合看引导页；临时加的 `#Preview` 用完删掉（工程内不保留预览）
 - **RenderPreview 会另起一台 Previews 专用模拟器**（`xcrun simctl --set previews list`），与主模拟器、构建同时跑会把用户电脑 CPU 打满（2026-10-14 用户叫停过）：预览报 AppLaunchTimeout 时不要反复重试，验完用 `xcrun simctl --set previews shutdown <UDID>` 关掉。`RunProject` 超时后 App 可能停在等待调试器（`ps` 状态 `Ts`），用 `xcrun simctl terminate booted io.github.ClapEcho233.BugaoshanSwift` 结束，不要连着重跑
 - 要看依赖服务端数据才出现的界面（如主页考试卡片），可临时改模拟器里 App 的本地缓存再启动：`xcrun simctl spawn booted defaults write <App 数据容器>/Library/Preferences/io.github.ClapEcho233.BugaoshanSwift <key> -data <hex>`——domain 必须写容器 plist 的路径（容器用 `xcrun simctl get_app_container booted <bundle id> data` 取），只写 bundle id 会落到模拟器共享域、App 读不到；验完写回原值
-- 模拟器里常驻用户本人的真实登录态与真实守护服务器配对：验证时不要点断开/删除数据/上传凭据等会改服务端或清令牌的操作；要测其他状态换一台干净模拟器（需用户授权访问）或用 `#Preview`
+- 模拟器里常驻用户本人的真实登录态与真实守护服务器配对：验证时不要点断开/删除数据/上传凭据等会改服务端或清令牌的操作；要测其他状态换一台干净模拟器（需用户授权访问）或用 `#Preview`。守护改为设备密钥协商后（2026-10-17），新版 App 首次启动会删除 Keychain 里作废的旧 `guardian_token` 并显示「原配对令牌已失效」——主模拟器装新版前先征得用户同意（服务器未升级时装上即断开旧连接）
 
 前提：Xcode 需已打开本项目；未打开时先 `xcode_XcodeOpenWorkspace` 打开 `BugaoshanSwift.xcodeproj`。
 
@@ -196,14 +196,14 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 
 ### 守护设置页（`Features/Profile/GuardianSettingsPage.swift` / `ElectricityGuardianPage.swift`）
 
-- 2026-10-17 用户要求：守护已不止电费一种，设置里配置服务器的入口叫**「守护」**（图标 `shield.lefthalf.filled`），不再叫「电费守护」。「守护」页只管服务器这一层：未连接 = 介绍（各守护功能行 + 密码加密说明）+ 地址/令牌 + 底部通栏「连接并验证」；已连接 = 连接状态卡（已连接/正在连接/无法连接 + 地址）→「守护功能」→「通知」→「服务器」（断开连接、删除服务器上的全部数据，二次确认）
+- 2026-10-17 用户要求：守护已不止电费一种，设置里配置服务器的入口叫**「守护」**（图标 `shield.lefthalf.filled`），不再叫「电费守护」。「守护」页只管服务器这一层：未连接 = 介绍（各守护功能行 + 密码加密说明）+ 服务器地址 + 当前统一认证账号（本机保存了同学号密码时免输，否则或保存的密码被拒时显示密码框）+ 底部通栏「连接并验证」，被动断开（旧令牌作废/到期/被吊销）时分区首行橙色提示原因；已连接 = 连接状态卡（已连接/正在连接/无法连接；下方地址、学号各占一行并带小图标——挤在一行时地址被中间截断读不出域名，用户反馈过）→「守护功能」→「通知」→「服务器」（已连接设备、断开连接、删除服务器上的全部数据，二次确认）。连接协议与客户端行为（续期、401、退出登录/换学号自动断开）见 `docs/guardian-auth.md`「客户端实现」
 - 「守护功能」每项一行：图标块复用 `DockItemIcon`（电费守护借 `balance_query`、校园跑借 `chingao` 的图标与色）+ 名称 + 第二行状态色点与摘要（电费「运行中 · 最近采样 N 分钟前」等，校园跑「定时已开启 · 下次 …」「正在跑步 · 预计 … 提交」「服务器版本过旧，需更新镜像」），点按进入各自页面。摘要口径与功能页头部一致：电费用 `ElectricityGuardHealth`，校园跑用 `ChingaoOverview`（页面里另持一个 `ChingaoModel.live` 只调 `refresh()`）。`.task` 在每次回到本页时重拉，所以从功能页返回摘要即更新。**新增守护类型**：在 `featuresSection` 加一行、介绍区加一行，并把它的推送写进「通知」分区页脚
-- 推送权限与服务器断开/删除是服务器级的（服务端电费低额、连续异常、校园跑入库都走同一设备令牌），放「守护」页，不放进某个功能页；「电费守护」子页只留概览（健康度 + 最近采样/阈值/周期）→ 统一认证凭据 →「房间与提醒」
+- 推送权限与服务器断开/删除是服务器级的（服务端电费低额、连续异常、校园跑入库都走同一 APNs 设备令牌），放「守护」页，不放进某个功能页；「电费守护」子页只留概览（健康度 + 最近采样/阈值/周期）→「统一认证」（账号 + 改密码后「更新密码」= 用新密码重新握手，服务器随之吊销其他设备；没有单独的「上传凭据」，密码随连接握手上传）→「房间与提醒」
 - `AppEnvironment` 不转发 `guardian` 的 `objectWillChange`：页面经 `environment.guardian` 读状态不会随之刷新（旧电费守护页的 10 秒延迟刷新因此不上屏）。守护相关页面一律用「外层取 environment → 内层 `@ObservedObject var guardian`」的写法（同 `ChingaoPage`）
 
 ### 校园跑（`Features/Campus/Chingao/`，创高守护前端）
 
-- 入口：校园页「学业」分区的「校园跑」（DockItem `chingao`）。与电费守护共用守护服务器与配对令牌（`GuardianManager.chingaoClient`，超时 60 秒——上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求）；未连接时页面引导到「守护」页连接（`GuardianSettingsPage(returnsAfterConnecting: true)`，连接成功自动返回校园跑），不另做连接表单。旧镜像没有 `/v1/chingao/*`（Go ServeMux 纯文本 404）映射为 `GuardianError.unsupported`，页面提示更新服务器镜像
+- 入口：校园页「学业」分区的「校园跑」（DockItem `chingao`）。与电费守护共用守护服务器与设备连接凭证（`GuardianManager.chingaoClient`，超时 60 秒——上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求）；未连接时页面引导到「守护」页连接（`GuardianSettingsPage(returnsAfterConnecting: true)`，连接成功自动返回校园跑），不另做连接表单。旧镜像没有 `/v1/chingao/*`（Go ServeMux 纯文本 404）映射为 `GuardianError.unsupported`，页面提示更新服务器镜像
 - 主页只放状态与操作，一屏放下：状态卡（进行中任务的进度/取消；就绪且无进行中任务时**卡内**「开始跑步」胶囊按钮 + 从按钮弹出的二次确认，写明场地/路线/时长）→「设置」三行（创高账号 push 到账号页，清空创高数据也在账号页；「跑步配置」「定时」各开一个 sheet）→「记录」（最近一次、跑步任务、创高成绩）。**用户否决过**：「开始跑步」放底部 safeAreaBar 通栏（「容易误触」）；场地/路线/参数/定时全部平铺在主页长表单 + 底部通栏在「保存配置/开始跑步」之间切换
 - 编辑表单（`ChingaoEditors.swift`）：服务端 `PUT /config` 是整体替换，每个 sheet 从已保存配置复制草稿、只改自己负责的部分，工具栏「取消/保存」（无改动或 `blockingProblem` 非空时保存置灰）；有未保存修改时 `interactiveDismissDisabled`，「取消」先确认放弃。sheet 行在 Form 里是 Button，要手补 chevron；Button 里 `.primary/.secondary` 会解析成主题色，行内文字用 `Color.primary/secondary` 并自己处理禁用变灰（`ChingaoSettingRow`）。定时摘要「19:30 · 周一、周三和周五」时间在前，星期名要给 `BeijingTime.calendar` 补 locale（它没设 locale，`shortWeekdaySymbols` 会是英文）
 - 配置编码只能含服务端已知字段（DisallowUnknownFields）：`options.coordinate_system` 由路线决定、填了会被拒，Swift 模型不编码它；关闭定时且没选星期时整体清空成零值（服务端对「部分填写」的定时报错），关闭但时间/星期齐全则保留以便下次打开
@@ -247,7 +247,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 
 ## 服务端（server/，Go）
 
-- **认证更新（2026-10-17，用户要求；本轮仅后端）**：废弃静态 `GUARDIAN_TOKEN`，必填 `GUARDIAN_STUDENT_ID`。先检查学号，再验证统一认证密码并通过 P-256 ECDH + HKDF-SHA256 协商每设备独立凭证；业务接口全部鉴权。一个学号支持多设备，并发接入复用已验证密码；稳定 `device_id` 重连只轮换本设备凭证，90 天有效，摘要持久化，支持单设备吊销。密码更新或全账户删除会吊销全部旧会话。旧 KEK 保留，前端尚未适配，**不要自动发布替换现有线上实例**。协议与迁移见 `docs/guardian-auth.md`；下文旧令牌/前端配对说明描述旧版本，以本条为新后端准则。
+- **认证更新（2026-10-17，用户要求）**：废弃静态 `GUARDIAN_TOKEN`，必填 `GUARDIAN_STUDENT_ID`。先检查学号，再验证统一认证密码并通过 P-256 ECDH + HKDF-SHA256 协商每设备独立凭证；业务接口全部鉴权。一个学号支持多设备，并发接入复用已验证密码；稳定 `device_id` 重连只轮换本设备凭证，90 天有效，摘要持久化，支持单设备吊销。密码更新或全账户删除会吊销全部旧会话。旧 KEK 保留。Swift 客户端同日适配（`GuardianManager` 握手/续期/断开，「守护」页连接表单与「已连接设备」页，Go 生成的 ECDH/HKDF 固定向量单测）；新旧客户端与服务端互不兼容，**升级线上实例由用户决定、与客户端发布同步，不要自动发布**。协议、迁移与客户端行为见 `docs/guardian-auth.md`；下文旧令牌/配对说明描述旧版本，以本条为准。
 
 - **创高只采用 Android 协议（2026-10-17 用户拍板）**：用户明确资料的抓包来自 iOS、完整逆向 API 来自 Android；不再将 iOS 抓包结果补进 Android 请求。先前“身份字段一致”不能证明载荷未混用。现按公开 Android `UploadJsonSports`（youngestdriver/fuckcg，8a5a8dc）改为 33 字段：`needPassPointCount:"0"`、`randomPointStr:"[]"`、`sportImages:""`，保留 `indoor:0/routePolylineBh`，移除 `currentDate/virtualGps`。`android.go` 固定 Android 3.0.1 身份及强类型载荷，Java 字段契约 fixture 核对预判/保存实际密文解密结果；公开参考自身 UA/版本与学校参数不照搬。传感器保留 Android 逆向说明/ZIP 的 10Hz 合模值、gzip→表单降级及已有合成步态，不使用 Python 的 iOS 抓包统计模型；缺少原版 Android 上传样本，不能声称完整原生链路验证。imei 重建变化的影响仍未知。新载荷生效，历史持久化载荷/样本不改写，原因码 24 仍未证明修复，本轮无真实提交。详见 `docs/notes/chingao-anomaly-audit.md` 的 Android 修正章节。
 - **创高守护**：用户要求实现校园跑模拟后端，已集成到同一 Guardian（`internal/chingao` 上游客户端、轨迹/传感器；`internal/chingaoguard` 任务与调度；`/v1/chingao/*` API），详见 `docs/chingao-guardian.md`。用户拍板：**手动与定时都支持，默认关闭定时**；调度按北京时间，独立创高凭据用信封加密，不能混用体测 SSO。跑步等到轨迹实际结束时刻（任务 `end_at`）才提交；保存超时/中断标记 unknown，只查询入库，不自动重发。参考来自用户提供的 cg-api 资料包；`isRandomWayPoint` 仅 2 开启随机打卡（暂不支持），`isUseSensor` 是计步补距开关，不决定传感器上传。iOS 端已接入（校园 → 学业 →「校园跑」，见下方 UI 约定「校园跑」）；测试用离线桩，不提交真实运动。
@@ -265,7 +265,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 认证链（SM2/SM3/CookieClient/scu/wfw/payapp）是 Swift 版 `Core/` 的逐行移植：改动任一侧时同步另一侧，测试向量保持一致（`gmsm` 测试自 `SM2Tests.swift` 移植，含真实服务端公钥烟测）；国密不引第三方库（密文格式必须与 App 字节级一致：`04‖C1‖C2‖C3` base64）
 - OCR 走 sidecar（`server/ocr-sidecar`，Python ddddocr，py3.10–3.12）：只在重登要验证码时触发；本机开发 `uv venv --python 3.12`（onnxruntime 无 3.14 轮子）
 - 验证码/登录探测用 `go run ./cmd/probe`（凭据走环境变量）；新部署机必须先用 probe 验证出口 IP 不被创宇盾 483
-- 凭据安全：服务端存 SCU 密码用信封加密（独立 DEK，KEK 环境变量注入不落盘，`guardian kek` 生成）；配对令牌 App 端存 Keychain；服务器地址用户自填（缺协议头自动补 https://，换地址即清状态，无任何默认地址）
+- 凭据安全：服务端存 SCU 密码用信封加密（独立 DEK，KEK 环境变量注入不落盘，`guardian kek` 生成）；设备连接凭证（连同服务器地址、学号、设备标识、到期时间）App 端存 Keychain，统一认证密码只在握手时上传；服务器地址用户自填（缺协议头自动补 https://，换地址即清状态，无任何默认地址）
 - App 端相关：`Core/Server/`（GuardianClient/GuardianManager）、`Features/Profile/GuardianSettingsPage`（设置 →「守护」，见 UI 约定「守护设置页」）与 `ElectricityGuardianPage`、`record()` 云端优先策略（云端样本新鲜≤1h 时不写本地历史）
 - **推送 entitlement 当前已移除**：开发者账号是免费个人团队（DR3D7VMQ32），不支持 Push Notifications capability——带 `aps-environment` 时自动签名生成不了描述文件，真机装不上（模拟器编译不受影响，所以之前没暴露）。服务端 APNs p8 密钥同样要付费会员。App 端 `registerForRemoteNotifications` 失败走 `didFailToRegister` 静默，守护轮询/同步照常，只是收不到推送。**不要再往 `BugaoshanSwift.entitlements` 加 `aps-environment`**；将来加入付费 Apple Developer Program 后在 Signing & Capabilities 里重新添加 Push Notifications 即可
 - 已实测坑：`@UIApplicationDelegateAdaptor` 在 iOS 27 SDK 下必须用 `.self` 构造语法（`@UIApplicationDelegateAdaptor(X.self) var y`），wrappedValue 赋值形式报 extraneous label；`Date.FormatStyle(dateFormat:)` 不存在，自定义格式用 DateFormatter

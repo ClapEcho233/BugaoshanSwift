@@ -41,7 +41,7 @@ final class ChingaoModel: ObservableObject {
         self.isMock = isMock
     }
 
-    /// 正式环境：经守护管理器取带令牌的客户端；Debug 启动参数 -ChingaoMock 换成内存模拟服务
+    /// 正式环境：经守护管理器取带连接凭证的客户端；Debug 启动参数 -ChingaoMock 换成内存模拟服务
     static func live(guardian: GuardianManager) -> ChingaoModel {
         #if DEBUG
         if let mock = ChingaoMockService.fromLaunchArguments() {

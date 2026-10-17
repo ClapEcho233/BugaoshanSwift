@@ -5,21 +5,42 @@ import UserNotifications
 
 /// 守护设置页（设置 → 守护，单用户自建模式）：一台自建服务器提供多种守护（电费守护、校园跑），
 /// 本页只管服务器这一层，各项守护的设置在各自页面。
-/// - 未连接：功能介绍 + 服务器地址/配对令牌，底部通栏「连接并验证」
-/// - 已连接：连接状态 → 守护功能（各项状态摘要，点按进入）→ 通知 → 服务器（断开/删除数据，二次确认）
+/// - 未连接：功能介绍 + 服务器地址/当前统一认证账号（本机没保存密码时手输），底部通栏「连接并验证」。
+///   服务器只接受部署时配置的学号，验证统一认证密码后为本机协商独立凭证（docs/guardian-auth.md）
+/// - 已连接：连接状态 → 守护功能（各项状态摘要，点按进入）→ 通知 → 服务器（设备/断开/删除数据，二次确认）
 struct GuardianSettingsPage: View {
     @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var authBus: AuthBus
     /// 从功能页进入（校园跑未连接时的「连接服务器」）：连接成功后直接返回该页
     var returnsAfterConnecting = false
 
+    /// 当前统一认证登录的学号（ScuAuth principal，即登录时填写的账号）；未登录为 nil
+    @State private var studentId: String?
+    @State private var hasSavedPassword = false
+
     var body: some View {
-        GuardianHubContent(guardian: environment.guardian, returnsAfterConnecting: returnsAfterConnecting)
+        GuardianHubContent(
+            guardian: environment.guardian, returnsAfterConnecting: returnsAfterConnecting,
+            studentId: studentId, hasSavedPassword: hasSavedPassword)
+            .task(id: authBus.scuState) {
+                // principal 缺失（旧版登录未留绑定）时退回资料里的学号
+                let principal = authBus.scuState == .ready
+                    ? await environment.scuAuth.principal ?? authBus.username : nil
+                studentId = principal
+                if let principal {
+                    hasSavedPassword = await environment.guardian.hasSavedPassword(for: principal)
+                } else {
+                    hasSavedPassword = false
+                }
+            }
     }
 }
 
 private struct GuardianHubContent: View {
     @ObservedObject var guardian: GuardianManager
     let returnsAfterConnecting: Bool
+    let studentId: String?
+    let hasSavedPassword: Bool
     /// 只用来取校园跑状态摘要；校园跑页自己另持一份
     @StateObject private var chingao: ChingaoModel
 
@@ -32,7 +53,9 @@ private struct GuardianHubContent: View {
     @AppStorage("guardian_applied_room_key") private var appliedRoomKey = ""
 
     @State private var serverField = ""
-    @State private var tokenField = ""
+    @State private var passwordField = ""
+    /// 本机保存的密码未通过验证（已在别处改密码）：改为手输
+    @State private var passwordRejected = false
     @State private var pending: Pending?
     @State private var connectError: String?
     @State private var actionError: String?
@@ -40,9 +63,11 @@ private struct GuardianHubContent: View {
     @State private var confirmDelete = false
     @State private var push = PushState.unknown
 
-    init(guardian: GuardianManager, returnsAfterConnecting: Bool) {
+    init(guardian: GuardianManager, returnsAfterConnecting: Bool, studentId: String?, hasSavedPassword: Bool) {
         self.guardian = guardian
         self.returnsAfterConnecting = returnsAfterConnecting
+        self.studentId = studentId
+        self.hasSavedPassword = hasSavedPassword
         _chingao = StateObject(wrappedValue: ChingaoModel.live(guardian: guardian))
     }
 
@@ -128,19 +153,43 @@ private struct GuardianHubContent: View {
 
     private var connectSection: some View {
         Section {
+            // 被动断开（凭证到期/被吊销、旧版令牌作废）的原因
+            if let reason = guardian.disconnectReason {
+                NoticeRow(systemImage: "exclamationmark.triangle.fill", tint: .orange) {
+                    switch reason {
+                    case .legacyToken:
+                        Text("守护改为验证统一认证并为每台设备单独生成连接密钥，原配对令牌已失效。请先把服务器更新到新版镜像，再重新连接。")
+                    case .expired:
+                        Text("本机的连接已到期，请重新连接。")
+                    case .revoked:
+                        Text("本机的连接已失效（可能在其他设备上更新了统一认证密码、删除了服务器数据或移除了本机），请重新连接。")
+                    }
+                }
+            }
             TextField("服务器地址", text: $serverField, prompt: Text("服务器地址"))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
                 .textContentType(.URL)
-            TextField("配对令牌", text: $tokenField, prompt: Text("配对令牌"))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .fontDesign(.monospaced)
-                .submitLabel(.go)
+                .submitLabel(needsPassword ? .next : .go)
                 .onSubmit {
                     if canConnect { connect() }
                 }
+            LabeledContent("统一认证账号") {
+                if let studentId {
+                    Text(verbatim: studentId)
+                } else {
+                    Text("未登录")
+                }
+            }
+            if needsPassword {
+                SecureField("统一认证密码", text: $passwordField, prompt: Text("统一认证密码"))
+                    .textContentType(.password)
+                    .submitLabel(.go)
+                    .onSubmit {
+                        if canConnect { connect() }
+                    }
+            }
         } header: {
             Text("连接服务器")
         } footer: {
@@ -149,15 +198,23 @@ private struct GuardianHubContent: View {
                     Label(connectError, systemImage: "exclamationmark.circle")
                         .foregroundStyle(.red)
                 }
-                Text("填写部署脚本 setup.sh 输出的服务器地址与配对令牌，地址可省略 https://。")
+                if studentId == nil {
+                    Text("请先在「我的」页登录统一身份认证。")
+                } else if !needsPassword {
+                    Text("将用本机保存的统一认证密码验证身份。")
+                }
+                Text("填写部署脚本 setup.sh 输出的服务器地址，可省略 https://。服务器只接受部署时配置的学号，验证统一认证密码后为本机生成独立的连接密钥。")
                 Link("查看部署指南", destination: Self.guideURL)
             }
         }
     }
 
+    private var needsPassword: Bool { studentId != nil && (!hasSavedPassword || passwordRejected) }
+
     private var canConnect: Bool {
         !serverField.trimmingCharacters(in: .whitespaces).isEmpty
-            && !tokenField.trimmingCharacters(in: .whitespaces).isEmpty
+            && studentId != nil
+            && (!needsPassword || !passwordField.isEmpty)
             && pending == nil
     }
 
@@ -188,11 +245,11 @@ private struct GuardianHubContent: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(connection.title)
                         .font(.headline)
-                    Text(verbatim: guardian.serverURLString)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    // 地址与学号分两行：挤在一行时地址被中间截断，域名读不出来
+                    connectionDetailLine(symbol: "server.rack", text: serverDisplay)
+                    if let studentId = guardian.session?.studentId {
+                        connectionDetailLine(symbol: "person.crop.circle", text: studentId)
+                    }
                 }
             }
             .padding(.vertical, 4)
@@ -205,6 +262,27 @@ private struct GuardianHubContent: View {
                 }
             }
         }
+    }
+
+    /// 服务器地址去掉 https://（http:// 保留，提示未加密）
+    private var serverDisplay: String {
+        let server = guardian.serverURLString
+        return server.hasPrefix("https://") ? String(server.dropFirst("https://".count)) : server
+    }
+
+    /// 状态卡的一行明细：小图标（定宽对齐）+ 文字，超长时中间截断
+    private func connectionDetailLine(symbol: String, text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: symbol)
+                .font(.caption)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            Text(verbatim: text)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
     }
 
     // MARK: - 守护功能
@@ -340,6 +418,11 @@ private struct GuardianHubContent: View {
 
     private var serverSection: some View {
         Section {
+            NavigationLink {
+                GuardianDevicesPage(guardian: guardian)
+            } label: {
+                Text("已连接设备")
+            }
             Button("断开连接", role: .destructive) {
                 confirmDisconnect = true
             }
@@ -350,7 +433,7 @@ private struct GuardianHubContent: View {
                     disconnect()
                 }
             } message: {
-                Text("服务器上的数据会保留，重新填写配对令牌即可恢复。")
+                Text("服务器上的守护照常运行，数据会保留。重新连接时需再次验证统一认证密码。")
             }
             Button(role: .destructive) {
                 confirmDelete = true
@@ -369,7 +452,7 @@ private struct GuardianHubContent: View {
         } header: {
             Text("服务器")
         } footer: {
-            Text("断开连接只清除本机保存的配对令牌，服务器上的守护照常运行。")
+            Text("断开连接会注销本机的连接密钥，服务器上的守护照常运行。退出统一认证登录或切换学号时也会自动断开。")
         }
     }
 
@@ -398,13 +481,16 @@ private struct GuardianHubContent: View {
     }
 
     private func connect() {
+        guard let studentId else { return }
+        let password = needsPassword ? passwordField : nil
         pending = .connect
         connectError = nil
         Task {
             defer { pending = nil }
             do {
-                try await guardian.configure(serverURL: serverField, token: tokenField)
-                tokenField = ""
+                try await guardian.connect(serverURL: serverField, studentId: studentId, password: password)
+                passwordField = ""
+                passwordRejected = false
                 serverField = guardian.serverURLString
                 // 接入已有配置的服务器：本地阈值以服务器为准，避免误报「有改动未应用」
                 if let status = guardian.status, status.watchConfigured, status.threshold > 0 {
@@ -416,8 +502,18 @@ private struct GuardianHubContent: View {
                 }
                 await chingao.refresh()
                 await loadPushState()
-            } catch GuardianClient.GuardianError.unauthorized {
-                connectError = String(localized: "配对令牌不正确，请核对部署时输出的令牌")
+            } catch GuardianClient.GuardianError.studentMismatch {
+                connectError = String(localized: "这台服务器部署时配置的不是当前登录的学号，请核对 setup.sh 中填写的学号")
+            } catch GuardianClient.GuardianError.passwordRejected {
+                if password == nil {
+                    // 本机保存的密码已过时（在别处改过密码）：改为手输
+                    passwordRejected = true
+                    connectError = String(localized: "本机保存的统一认证密码未通过验证，请输入当前密码")
+                } else {
+                    connectError = String(localized: "统一认证密码不正确")
+                }
+            } catch GuardianClient.GuardianError.unsupported {
+                connectError = String(localized: "服务器版本过旧，不支持新的连接方式，请先更新服务器镜像")
             } catch {
                 connectError = error.localizedDescription
             }
@@ -426,7 +522,7 @@ private struct GuardianHubContent: View {
 
     private func disconnect() {
         appliedRoomKey = ""
-        Task { await guardian.logout() }
+        Task { await guardian.disconnect() }
     }
 
     private func deleteAll() {

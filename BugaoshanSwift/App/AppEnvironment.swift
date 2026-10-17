@@ -104,7 +104,11 @@ final class AppEnvironment: ObservableObject {
         self.newserviceAuth = newserviceAuth
         self.qeAuth = qeAuth
         self.authCoordinator = coordinator
-        self.guardian = GuardianManager(secure: secure, defaults: UserDefaults.standard)
+        // 守护连接用本机保存的同学号统一认证密码免输/续期（未勾选「记住密码」时为 nil，连接页改为手输）
+        self.guardian = GuardianManager(secure: secure, defaults: UserDefaults.standard) { [scuAuth] studentId in
+            guard let saved = await scuAuth.getSavedCredentials(), saved.username == studentId else { return nil }
+            return saved.password
+        }
         self.ccylAutoSign = CcylAutoSignManager(
             api: CcylApiService(auth: ccylAuth),
             defaults: defaults
@@ -165,8 +169,9 @@ final class AppEnvironment: ObservableObject {
         }
     }
 
-    /// 登出：清全部子系统 + UI 缓存
+    /// 登出：清全部子系统 + UI 缓存；守护连接属于该学号，一并断开（吊销本机凭证）
     func logout() async {
+        await guardian.disconnect()
         await authCoordinator.invalidateAll()
         await ccylAuth.logout()
         await qeAuth.invalidateSession()

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 创高守护接口（/v1/chingao/*，同一守护服务器与配对令牌）。
+/// 创高守护接口（/v1/chingao/*，同一守护服务器与设备连接凭证）。
 /// 抽成协议：页面状态机不依赖网络，Debug 构建可换成内存模拟服务截图验证
 protocol ChingaoService: Sendable {
     func chingaoStatus() async throws -> ChingaoStatus
