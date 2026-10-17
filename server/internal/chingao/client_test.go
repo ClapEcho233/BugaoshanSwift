@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -45,11 +46,22 @@ func TestClientLoginAndLifecycle(t *testing.T) {
 	now := time.UnixMilli(1791987078000)
 	account := fixtureAccount(now)
 	var calls []string
-	payload := json.RawMessage(`{"sportId":"run-id","coordinate":[]}`)
+	// 使用真正的生成载荷，跨登录、预判、保存核对同一套 Android 身份。
+	// 身份来自 Android 3.0.1 参考，载荷字段按独立 Android Java 声明检查。
+	const expectedUserAgent = "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)"
+	track, err := generateTrackUntil(trackTestRoute(), trackTestOptions(), trackTestField(), rand.New(rand.NewSource(7)), 3035)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _, err := track.Payload(account, "run-id", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginVersion := ""
 	server := newFixtureServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		calls = append(calls, request.URL.Path)
 		writer.Header().Set("Content-Type", "application/json")
-		if request.Header.Get("User-Agent") != userAgent || request.Header.Get("imei") == "" {
+		if request.Header.Get("User-Agent") != expectedUserAgent || request.Header.Get("imei") == "" {
 			t.Error("missing device headers")
 		}
 		if request.URL.Path == "/cgapp/api/school" {
@@ -66,6 +78,10 @@ func TestClientLoginAndLifecycle(t *testing.T) {
 			}
 			if request.PostForm.Get("username") != "student" || request.PostForm.Get("password") != "zxR9LAyWx0azQIePFPOrXw==" || request.PostForm.Get("provinceCode") != "51" || request.PostForm.Get("randomCode") != "22" {
 				t.Errorf("login fields did not match fixture")
+			}
+			loginVersion = request.PostForm.Get("version")
+			if loginVersion != "3.0.1" || request.PostForm.Get("userAgent") != request.Header.Get("User-Agent") {
+				t.Error("登录版本、表单 userAgent 与请求头的 Android 身份不一致")
 			}
 			business := make(url.Values)
 			for key, values := range request.PostForm {
@@ -88,8 +104,24 @@ func TestClientLoginAndLifecycle(t *testing.T) {
 			if err := request.ParseForm(); err != nil {
 				t.Error(err)
 			}
-			if string(decryptTestECB(t, request.PostForm.Get("jsonsports"), []byte(testSecret[:16]))) != string(payload) {
+			plain := decryptTestECB(t, request.PostForm.Get("jsonsports"), []byte(testSecret[:16]))
+			if string(plain) != string(payload) {
 				t.Error("encrypted payload did not match")
+			}
+			assertAndroidPayloadSchema(t, plain)
+			var submitted map[string]json.RawMessage
+			if err := json.Unmarshal(plain, &submitted); err != nil {
+				t.Fatal(err)
+			}
+			var phoneVersion string
+			if err := json.Unmarshal(submitted["phoneVersion"], &phoneVersion); err != nil {
+				t.Fatal(err)
+			}
+			if phoneVersion != "Xiaomi M2012K11AC,33,13|"+loginVersion || loginVersion == "" {
+				t.Error("运动载荷的型号、系统与 App 版本未保持登录时的 Android 身份")
+			}
+			if string(submitted["indoor"]) != "0" || string(submitted["needPassPointCount"]) != `"0"` || string(submitted["randomPointStr"]) != `"[]"` || string(submitted["sportImages"]) != `""` {
+				t.Error("Android 户外自由跑的空路线/图片/打卡参数不一致")
 			}
 			business = sortedValues(request.PostForm, true)
 		}

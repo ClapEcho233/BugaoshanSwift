@@ -19,8 +19,6 @@ import (
 
 const (
 	appKey        = "azk3t4jrcfm5772t"
-	appVersion    = "3.0.1"
-	userAgent     = "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)"
 	passwordKey   = "6d3121b650e42855"
 	loginSecret   = "262b6c001ea05beceb9d560be1dbf14f"
 	mainSecret    = "6d3121b650e42855976d0f70dd2048e4"

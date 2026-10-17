@@ -262,3 +262,86 @@ Go 和 Swift 的保守估算均改用 −1.0 km/h；否则增大噪声后，旧�
 仍有两个协议侧证据限制：历史测试没有保留原始加密请求体及请求头，无法复算那一次真实 secret/签名/imei；当前 imei 在每次新建 Client（含进程重启）时重新生成，与 ZIP 行为相同，跨运行的设备策略影响未知。独立向量通过只能说明当前实现符合现有参考，不能替代已确认有效请求的逐项对照，更不能确认原因码 24 的根因。
 
 验证：Go 全量单测及 `chingao/chingaoguard/api` race 检查已通过。Swift 估算与期望值已同步，但本轮无 Xcode MCP，不能沿用此前“全绿”的结果声称这次 Swift 改动已重新构建测试。
+
+## 2026-10-17 User-Agent 与 Android / iOS 参数审计
+
+> 此节记录第一次身份审计，后续用户明确来源并找到 Android Java 字段声明后，修正了载荷字段与类型。下表中的“当前实现”是修正前状态；最终实现以下一节为准，不能再把 ZIP 的数字/数组类型视为 Android 字段契约。
+
+用户进一步要求检查平台差异，并确认没有额外的 iOS 原始抓包或逆向代码。本轮仅查看本地实现、`cg-api` 资料与 ZIP，并运行离线测试，没有登录、查询或提交真实运动。
+
+### 当前上游使用的身份
+
+**Guardian 向创高发出的请求统一使用 ZIP 的 Android 3.0.1 配置。** iOS App 只通过 `/v1/chingao/*` 控制 Guardian；`api/chingao.go` 没有把调用方的 User-Agent 转发给创高。Go 的 `Client.request` 为每次上游请求设置固定 UA，因此在 iPhone 上操作本项目，不会使上游自动变成 iOS 请求。
+
+| 项目 | 当前实现与 ZIP | iOS 证据及边界 |
+|---|---|---|
+| HTTP `User-Agent` | `cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)`，学校发现、登录、业务、传感器上传统一设置 | 资料没有给出完整 iOS UA，不能编造一个 `iPhone/5.2.7` 替换 |
+| 登录 `userAgent` / `version` | 与请求头相同的 UA、`3.0.1`；两个字段都参与登录 MD5 | 文档仅在传感器章节提到 iOS 5.2.7，不能由此确认 iOS 登录表单的版本值或全部字段 |
+| 保存 `phoneVersion` | `Xiaomi M2012K11AC,33,13\|3.0.1`，与 Android 13 / App 3.0.1 配置对应 | 没有 iOS `phoneVersion` 实值；UA 的构建标识与这里的型号字符串不同，本身不构成平台混用证据 |
+| `indoor` | 数字 `0` | `API.md` §6.3 记载 iOS 抓包省略、Android 携带 0，作者称两者均被接口接受；这不是我们重新验证的有效成绩结论 |
+| `needPassPointCount` | 数字 `0`，当前 Go、ZIP 和 Python 示例一致 | 文档对比的是“社区参考字符串 0”与“iOS 样本数字 0”，不能推导 Android 必须传字符串 |
+| `currentDate / routePolylineBh / randomPointStr / virtualGps` | 当前与 ZIP 均携带 | 文档提及 iOS 抓包确认这些字段，不代表它们只属于 iOS，不能据此从 Android 载荷删除 |
+| 设备头 `imei` | 每次新建 Client 生成 32 位小写十六进制值，同一实例全程稳定；重启会变更，与 ZIP 相同 | 资料仅概述 android_id 的 MD5 或 UUID，没有完整 iOS 派生规则；跨运行的设备绑定策略仍未知 |
+| 加密 `client` | 业务请求为 `{"root":0,"heap":1,"t":毫秒}`，与 ZIP 相同 | 没有独立的 iOS 明文样本，无法确认 iOS 是否使用相同字段及含义 |
+| 签名与 app-key | 当前符合 ZIP 与独立 Python 向量；业务签名没有直接拼接 HTTP UA，登录签名包含表单 UA，保存签名覆盖含 `phoneVersion` 的加密表单 | §6.4 的 iOS 5.2.7 复算仅覆盖 sensorZipFile 的 timestamp、sign、multipart、gzip；没有证据证明完整 iOS 登录、app-key、保存协议与 Android 完全一致 |
+
+以上 Android 身份字段与 ZIP 逐项相同；未发现当前请求头、登录表单和运动载荷互相使用不同平台版本的缺陷。现有独立协议向量验证的是参考配方，不能称为“原生 iOS 全链路通过”。
+
+### 参考材料本身的混合来源
+
+`example.py` 使用 Android UA 和 Android `phoneVersion`，但其传感器生成器注释称统计参数取自 iOS 样本。它是合并不同来源的示例，不能作为一份完整 Android 或 iOS 原始抓包。其 Session 还默认带明文 `client: Xiaomi M2012K11AC`，后续认证业务请求才覆盖为加密 client；Go ZIP 登录不带该明文 client。这是 Python 与 Go 示例之间的差异，缺少证据将其认定为平台要求或原因码 24 的触发因素。
+
+`API.md` 同时声称“34 字段”“30 + 4 + indoor”和“30 + 5”，数量描述不自洽；实际当前 Go 与示例 JSON 都是 34 个顶层键。平台对照应按键名、值、类型和请求阶段逐项核对，不能按摘要字段数推导 iOS/Android 的完整 schema。
+
+传感器模型可能依赖采集设备，但当前没有两平台对照样本。已留存测试中，无效状态在保存回包就已出现，早于本次传感器上传；因此不能用“本次上传了 iOS 风格波形”解释它首次变成无效。
+
+### 回归与结论
+
+`TestClientLoginAndLifecycle` 已改为将真实生成器输出的合成轨迹送入内存 HTTP 桩，解密预判和保存请求，检查 HTTP UA、登录 `userAgent/version`、`phoneVersion` 的型号/系统/版本及 `indoor/needPassPointCount` 的数字类型。原有 13 个独立协议向量继续覆盖请求签名、设备标识与传感器上传；它们均不访问外网。
+
+验证：`go -C server test ./internal/chingao ./internal/chingaoguard` 通过（包含上述生命周期回归及 13 个独立协议向量），`git diff --check` 通过；本轮只改测试和文档，没有 Swift 或 Go 运行时代码变更。
+
+本轮不修改运行时协议参数，也不添加猜测的 iOS 模式。现有证据支持继续保持已知的整套 Android 参考配置；仅更换 UA 并不能完成平台切换。原因码 24 仍未定位，不能据此排除未公开的设备或账号规则。要验证原生 iOS 差异，需要同一版本的登录、预判、保存、传感器请求及解密载荷作为完整对照，现有资料不足以完成这一层验证。
+
+## 2026-10-17 Android 保存载荷修正
+
+用户明确了资料来源：抓包结果来自 iOS，完整逆向 API 来自 Android；要求全部以 Android 为准，不使用 iOS 抓包结果。用户没有额外的 Android 原始反编译源码或 APK。本轮按这一来源约束重新检查，不再用“ZIP 也这么写”作为字段类型正确的充分证据。
+
+### 找到的 Android 证据
+
+通过公开仓库检索找到 Android 逆向项目 `jcdomt/fuckcg`；其当前主分支已只剩 README，因此使用保留源码的 `youngestdriver/fuckcg`，固定到提交 `8a5a8dc632db3328067ff982bf66d815f625a8cb`。只下载、静态查看，没有运行参考程序。
+
+- [UploadJsonSports.java](https://github.com/youngestdriver/fuckcg/blob/8a5a8dc632db3328067ff982bf66d815f625a8cb/app/src/main/java/com/wzjer/fuckcg/cg/UploadJsonSports.java) 明确声明 33 个上传字段及 Java 类型。
+- [SportLatLngBean.java](https://github.com/youngestdriver/fuckcg/blob/8a5a8dc632db3328067ff982bf66d815f625a8cb/app/src/main/java/com/wzjer/fuckcg/cg/SportLatLngBean.java) 与两个配速/分钟速度类提供嵌套字段类型；transient 数据库字段不上传。
+- [fake.java](https://github.com/youngestdriver/fuckcg/blob/8a5a8dc632db3328067ff982bf66d815f625a8cb/app/src/main/java/com/wzjer/fuckcg/fake.java) 的赋值也使用字符串随机点与空图片字段。
+
+这些是 Android 社区实现的源码证据，**不是官方 Android 3.0.1 完整抓包**。该参考的请求 UA 为 2.9.6、载荷手机版本为 2.9.5，且含其他学校的固定场地和打卡参数，因此只提取可核对的 DTO 字段与类型；不复制它的身份不一致、固定路线、固定设备 ID、账号流程、步态生成或不完整上传链路。早期 `CGEncryptBreak` 是 iOS 逆向，其他“高校体育”项目也是不同产品，均排除。官方应用宝页面返回 404、APK 镜像页面返回 403，未取得原版安装包，未以第三方下载页的营销描述补全协议。
+
+### 实际修正
+
+| 字段 | 修正前 | Android 修正后 | 依据 |
+|---|---|---|---|
+| `needPassPointCount` | 数字 `0` | 字符串 `"0"` | Java `String`；自由跑不需要打卡，值仍为 0 |
+| `randomPointStr` | JSON 数组 `[]` | JSON 字符串 `"[]"` | Java `String` 及生成器的字符串赋值 |
+| `sportImages` | 缺失 | 空字符串 `""` | Java 声明及无照片时的赋值 |
+| `currentDate` | 额外携带开始时间 | 移除 | Android DTO 无此字段，本地资料将其列为 iOS 抓包补充 |
+| `virtualGps` | 额外携带坐标数 | 移除 | Android DTO 无此字段；坐标数由数组本身给出 |
+| `indoor / routePolylineBh` | 数字 0 / 空字符串 | 保留 | 两者都存在于 Android DTO，不能因 iOS 样本也出现而删除 |
+
+`android.go` 将身份常量集中在同一处，UA 和 `phoneVersion` 从相同 `appVersion` 派生；版本仍采用用户提供的 Android 3.0.1。`androidSportPayload` 固定 33 个键及类型，避免无类型 map 再混入抓包字段，空串也不省略。预判与保存都使用同一份生成载荷。
+
+此次仅调整 Android 上传结构。保留速度噪声、疲劳趋势、距离停止、每公里/末段耗时修复、账号与学校参数、两秒 GPS 采样、北京时间及保存幂等策略。已有任务的持久化载荷和传感器样本不重新随机生成、不迁移、不重发；变更作用于新建任务。
+
+### 传感器与签名的来源边界
+
+当前 `sensor.go` 是 ZIP 的支撑/腾空/摆臂合成步态模型及本项目后续连续性改进，**没有采用** `example.py` 那套按 iOS 样本描述的近恒定 9.85 m/s² 波形。10Hz 合模值、JSON 数组及保存后 gzip 上传、失败降级加密表单，保留用户提供的 Android 逆向说明和 ZIP 实现；不再用 iOS 5.2.7 的抓包复算证明它们在 Android 上已完整验证。公开 Android 参考没有传感器上传实现，不能以“没有代码”为依据停止上传或猜测新的字段、单位、采样率。
+
+签名、时间戳、client 加密继续使用 Android 逆向资料与独立 Python 向量。载荷结构改变后先重新序列化、加密，再对实际密文计算签名；没有复用旧载荷的签名。HTTP UA、登录表单、phoneVersion 仍一致。Android 原版完整线包与设备 ID 跨进程行为缺少独立证据，仍不能宣称所有原生行为均已验证。
+
+### 离线验证与剩余问题
+
+`testdata/android-payload-schema.json` 从上述 Java 声明直接提取 33 个顶层字段、10 个坐标字段及配速/分钟速度字段，记录固定提交、源文件 URL 和 SHA-256；预期不由本项目 Go 结构反推。轨迹测试及生命周期测试逐项检查字段集合和 JSON 类型，后者解密真正发出的预判、保存表单再检查。原有 13 个独立签名向量及传感器上传/降级测试继续执行。
+
+验证结果：`go -C server test ./...` 全量通过，`go -C server test -race ./internal/chingao ./internal/chingaoguard` 通过，`git diff --check` 通过。全量测试首次因沙盒禁止 localhost 监听而失败，允许本机回环端口后通过；全部使用合成数据、临时数据库和 HTTP 桩。未修改 Swift 代码。
+
+这次修正了有 Android 源码依据的具体差异，但没有新增真实跑步测试，**尚不能认定原因码 24 已解决**。历史无效状态在保存回包已经出现，保存载荷的字段/类型差异值得优先隔离验证；传感器在其后上传，不能解释本次保存首次无效。也不能由此证明额外字段或类型差异一定被服务端用来判异常。

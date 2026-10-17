@@ -4,6 +4,8 @@
 
 iOS 端入口为「校园 → 学业 → 校园跑」（`BugaoshanSwift/Features/Campus/Chingao/`），覆盖账号、路线导入、配置、定时、手动开始/取消、任务详情与入库核对、创高成绩查看。手动与定时均支持，**定时默认关闭**。无需新增环境变量或容器，升级现有 Guardian 镜像即可提供这些 API。服务按现有单用户模式运行，只启动一个 Guardian 实例，不要多副本共用数据库。
 
+用户已明确要求上游**只采用 Android 协议，不采用 iOS 抓包结果**。HTTP UA、登录 `userAgent/version`、运动 `phoneVersion` 使用提供的 Android 3.0.1 配置，iOS 控制端 UA 不转发。保存载荷已按公开 Android `UploadJsonSports` 的 33 字段声明修正：`needPassPointCount` 为字符串 `"0"`，`randomPointStr` 为字符串 `"[]"`，携带 `sportImages:""` 与数字 `indoor:0`，去掉仅由 iOS 抓包补入的 `currentDate/virtualGps`。预判和保存复用同一份 Android 载荷。源码来源、版本限制、传感器依据及异常码 24 尚未解决的边界见 [异常记录排查](notes/chingao-anomaly-audit.md)。
+
 ## 接入流程
 
 1. 上传创高账号密码。后端先验证登录，成功后使用现有 KEK 和独立 DEK 信封加密密码。创高 token 仅在内存中保存，过期后重新登录；身份绑定同时检查 uid 和学号。

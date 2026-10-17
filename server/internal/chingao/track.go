@@ -579,19 +579,19 @@ func (track *Track) Payload(account *Account, sportID string, begin time.Time) (
 	}
 	first, last := points[0], points[len(points)-1]
 	dateFormat := "2006-01-02 15:04:05"
-	payload := map[string]any{
-		"xh": account.Info.XH, "sportId": sportID, "name": account.Info.Name,
-		"currentDate": begin.Format(dateFormat), "beginTime": begin.Format(dateFormat), "endTime": end.Format(dateFormat),
-		"calorie": round(km*57.2, 1), "odometer": fmt.Sprintf("%.2f", km), "avgSpeed": fmt.Sprintf("%.2f", distanceMeters/duration*3.6),
-		"activeTime": formatDuration(track.duration), "beganPoint": formatPoint(first.position()), "endPoint": formatPoint(last.position()),
-		"isValid": 1, "planRouteName": track.field.Name, "modementMode": strconv.Itoa(track.field.SportType), "routeId": strconv.Itoa(track.field.ID),
-		"routePolylineBh": "", "indoor": 0, "phoneVersion": "Xiaomi M2012K11AC,33,13|" + appVersion,
-		"alreadyPassPoint": "", "stepCount": track.steps, "isValidReason": "", "pace": pace, "avgPace": formatPace(duration / km),
+	payload := androidSportPayload{
+		XH: account.Info.XH, SportID: sportID, Name: account.Info.Name,
+		BeginTime: begin.Format(dateFormat), EndTime: end.Format(dateFormat),
+		Calorie: round(km*57.2, 1), Odometer: fmt.Sprintf("%.2f", km), AvgSpeed: fmt.Sprintf("%.2f", distanceMeters/duration*3.6),
+		ActiveTime: formatDuration(track.duration), BeganPoint: formatPoint(first.position()), EndPoint: formatPoint(last.position()),
+		IsValid: 1, PlanRouteName: track.field.Name, ModementMode: strconv.Itoa(track.field.SportType), RouteID: strconv.Itoa(track.field.ID),
+		RoutePolylineBh: "", Indoor: 0, PhoneVersion: androidPhoneVersion,
+		AlreadyPassPoint: "", StepCount: track.steps, IsValidReason: "", Pace: pace, AvgPace: formatPace(duration / km),
 		// 平台用此字段展示最后不足一公里的耗时，起点是最后一个整公里边界。
-		"lastOdometerTime": formatDuration(lastOdometerSeconds),
-		"minuteSpeed":      minuteSpeed, "maxSpeedPerHour": fmt.Sprintf("%.2f", maximum), "minSpeedPerHour": "0.00",
-		"stepMinute": fmt.Sprintf("%.2f", float64(track.steps)/(duration/60)), "alreadyPassPointResult": "", "needPassPointCount": 0,
-		"randomPointStr": []any{}, "virtualGps": len(points), "coordinate": points,
+		LastOdometerTime: formatDuration(lastOdometerSeconds),
+		MinuteSpeed:      minuteSpeed, MaxSpeedPerHour: fmt.Sprintf("%.2f", maximum), MinSpeedPerHour: "0.00",
+		StepMinute: fmt.Sprintf("%.2f", float64(track.steps)/(duration/60)), AlreadyPassPointResult: "", NeedPassPointCount: "0",
+		RandomPointStr: "[]", SportImages: "", Coordinate: points,
 	}
 	raw, err := json.Marshal(payload)
 	return raw, end, err

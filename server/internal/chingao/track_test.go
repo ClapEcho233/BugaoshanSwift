@@ -539,20 +539,12 @@ func TestPayloadConsistency(t *testing.T) {
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		t.Fatal(err)
 	}
-	required := []string{"xh", "sportId", "currentDate", "calorie", "odometer", "avgSpeed", "activeTime", "beganPoint", "endPoint", "isValid", "planRouteName", "modementMode", "routePolylineBh", "beginTime", "endTime", "routeId", "indoor", "phoneVersion", "alreadyPassPoint", "name", "stepCount", "isValidReason", "pace", "avgPace", "lastOdometerTime", "minuteSpeed", "maxSpeedPerHour", "minSpeedPerHour", "stepMinute", "alreadyPassPointResult", "needPassPointCount", "randomPointStr", "virtualGps", "coordinate"}
-	if len(payload) != len(required) {
-		t.Fatalf("payload has %d fields, want %d", len(payload), len(required))
-	}
-	for _, key := range required {
-		if _, ok := payload[key]; !ok {
-			t.Errorf("missing upstream field %s", key)
-		}
-	}
+	assertAndroidPayloadSchema(t, raw)
 	var track []coordinate
 	if err := json.Unmarshal(payload["coordinate"], &track); err != nil {
 		t.Fatal(err)
 	}
-	if len(track) != opts.DurationSeconds/2+1 || string(payload["virtualGps"]) != strconv.Itoa(len(track)) {
+	if len(track) != opts.DurationSeconds/2+1 {
 		t.Fatalf("coordinate sample count = %d", len(track))
 	}
 	if track[0].Distance != 0 || track[0].Total != 0 || track[0].Speed != 0 {
@@ -590,7 +582,7 @@ func TestPayloadConsistency(t *testing.T) {
 	if getString("activeTime") != "00:20:40" {
 		t.Fatal("duration field mismatch")
 	}
-	if getString("beginTime") != "2026-10-15 11:47:10" || getString("currentDate") != getString("beginTime") || getString("endTime") != "2026-10-15 12:07:50" {
+	if getString("beginTime") != "2026-10-15 11:47:10" || getString("endTime") != "2026-10-15 12:07:50" {
 		t.Fatal("date fields do not use China time")
 	}
 	if track[0].Time != begin.Truncate(time.Second).UnixMilli() || track[len(track)-1].Time != end.UnixMilli() {

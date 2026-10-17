@@ -13,7 +13,8 @@ import (
 	"strconv"
 )
 
-// 官方 App 以 10Hz 采集加速度合模值，并在成绩保存后上传。
+// 沿用用户提供的 Android 逆向说明与 ZIP 的 10Hz 合模值约定。
+// 下面的合成步态模型不使用 Python 示例中按 iOS 抓包拟合的近恒定波形。
 const sensorRate = 10
 
 // SensorSamples 按载荷时长、速度和步数生成 10Hz、最多六位小数的加速度数组。

@@ -1,0 +1,80 @@
+{
+  "provenance": "字段/类型直接提取自公开 Android Java 声明；不使用 iOS 抓包或本项目 Go 上传结构生成预期值。该社区实现不是 Android 3.0.1 官方抓包，不能证明服务端有效成绩。",
+  "repository": "https://github.com/youngestdriver/fuckcg",
+  "revision": "8a5a8dc632db3328067ff982bf66d815f625a8cb",
+  "sources": {
+    "UploadJsonSports.java": {
+      "url": "https://github.com/youngestdriver/fuckcg/blob/8a5a8dc632db3328067ff982bf66d815f625a8cb/app/src/main/java/com/wzjer/fuckcg/cg/UploadJsonSports.java",
+      "sha256": "f296dccef326bc1b3dedc11fb67cfae67855aca9f4d334a314f54a21cefdc250"
+    },
+    "SportLatLngBean.java": {
+      "url": "https://github.com/youngestdriver/fuckcg/blob/8a5a8dc632db3328067ff982bf66d815f625a8cb/app/src/main/java/com/wzjer/fuckcg/cg/SportLatLngBean.java",
+      "sha256": "fd10711c25bb71d484d0df89275837e3c8f3b26c046d70603e295d9c71c58229"
+    },
+    "CminuteSpeedstr.java": {
+      "url": "https://github.com/youngestdriver/fuckcg/blob/8a5a8dc632db3328067ff982bf66d815f625a8cb/app/src/main/java/com/wzjer/fuckcg/cg/CminuteSpeedstr.java",
+      "sha256": "73fc465243632466b8bb52067a9ae52b42b864e94703ad4300c56b6dab633ca4"
+    },
+    "Cpacestr.java": {
+      "url": "https://github.com/youngestdriver/fuckcg/blob/8a5a8dc632db3328067ff982bf66d815f625a8cb/app/src/main/java/com/wzjer/fuckcg/cg/Cpacestr.java",
+      "sha256": "c2f9cde79bbb276a4643a76f18fb4e9f3eb1b3a146442927600b12abd47c8220"
+    }
+  },
+  "fields": {
+    "payload": {
+      "activeTime": "string",
+      "alreadyPassPoint": "string",
+      "alreadyPassPointResult": "string",
+      "avgPace": "string",
+      "avgSpeed": "string",
+      "beganPoint": "string",
+      "beginTime": "string",
+      "calorie": "number",
+      "coordinate": "array",
+      "endPoint": "string",
+      "endTime": "string",
+      "indoor": "integer",
+      "isValid": "integer",
+      "isValidReason": "string",
+      "lastOdometerTime": "string",
+      "maxSpeedPerHour": "string",
+      "minSpeedPerHour": "string",
+      "minuteSpeed": "array",
+      "modementMode": "string",
+      "name": "string",
+      "needPassPointCount": "string",
+      "odometer": "string",
+      "pace": "array",
+      "phoneVersion": "string",
+      "planRouteName": "string",
+      "randomPointStr": "string",
+      "routeId": "string",
+      "routePolylineBh": "string",
+      "sportId": "string",
+      "sportImages": "string",
+      "stepCount": "integer",
+      "stepMinute": "string",
+      "xh": "string"
+    },
+    "coordinate": {
+      "a": "number",
+      "ac": "number",
+      "d": "number",
+      "da": "number",
+      "o": "number",
+      "s": "number",
+      "st": "integer",
+      "sta": "integer",
+      "t": "integer",
+      "v": "integer"
+    },
+    "minute_speed": {
+      "min": "string",
+      "v": "string"
+    },
+    "pace": {
+      "km": "string",
+      "t": "string"
+    }
+  }
+}
