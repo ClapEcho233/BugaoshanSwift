@@ -94,6 +94,20 @@ final class CourseProvider: ObservableObject {
         }
     }
 
+    /// 当前课表整体重新随机配色：同名课程同色，不同课程互不重复（覆盖手动选过的颜色）
+    func recolorCourses() async {
+        guard !currentScheduleId.isEmpty, !courses.isEmpty else { return }
+        do {
+            try await database.replaceScheduleCourses(
+                scheduleId: currentScheduleId,
+                courses: CourseColorAssigner.recolored(courses)
+            )
+            await reload()
+        } catch {
+            loadError = error.localizedDescription
+        }
+    }
+
     func hasConflict(_ course: Course, excludeId: String? = nil) async -> Bool {
         await database.hasConflict(course, excludeId: excludeId)
     }

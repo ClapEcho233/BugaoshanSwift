@@ -31,6 +31,7 @@ struct CoursePage: View {
     @State private var showImportSheet = false
     @State private var showCalendarExport = false
     @State private var showManagement = false
+    @State private var showRecolorConfirm = false
 
     init() {
         // CourseProvider 依赖 environment，占位注入，onAppear 内重建
@@ -204,12 +205,25 @@ struct CoursePage: View {
                 }
                 Divider()
                 Button {
+                    showRecolorConfirm = true
+                } label: {
+                    Label("随机配色", systemImage: "paintpalette")
+                }
+                .disabled(provider.courses.isEmpty)
+                Button {
                     showManagement = true
                 } label: {
                     Label("管理课表", systemImage: "list.bullet")
                 }
             } label: {
                 headerIcon("更多", systemImage: "ellipsis")
+            }
+            .confirmationDialog("随机配色", isPresented: $showRecolorConfirm, titleVisibility: .visible) {
+                Button("重新配色") {
+                    Task { await provider.recolorCourses() }
+                }
+            } message: {
+                Text("为本课表的课程重新随机分配颜色：同一门课同色，不同课程不重复。手动选过的颜色会被替换。")
             }
             Button {
                 activeSheet = .edit(nil)

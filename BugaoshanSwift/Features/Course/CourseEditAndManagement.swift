@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 课程编辑页（对应 course_edit_page.dart）：添加 / 编辑 / 副本三模式，
-/// 12 预设色、周次/单双周/星期/节次选择、跨时段校验、冲突校验。
+/// 30 色课程色板（新建时随机取一个课表里没用过的颜色）、周次/单双周/星期/节次选择、跨时段校验、冲突校验。
 struct CourseEditPage: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -27,7 +27,7 @@ struct CourseEditPage: View {
     @State private var name = ""
     @State private var teacher = ""
     @State private var location = ""
-    @State private var colorValue = 0xFF42A5F5
+    @State private var colorValue: Int
     @State private var startWeek = 1
     @State private var endWeek = 16
     @State private var weekType: WeekType = .every
@@ -37,11 +37,23 @@ struct CourseEditPage: View {
     @State private var showDeleteConfirm = false
     @State private var errorMessage: String?
 
-    private static let presetColors: [Int] = [
-        0xFFEF5350, 0xFFEC407A, 0xFFAB47BC, 0xFF7E57C2,
-        0xFF5C6BC0, 0xFF42A5F5, 0xFF26C6DA, 0xFF26A69A,
-        0xFF66BB6A, 0xFF9CCC65, 0xFFFFA726, 0xFF8D6E63,
-    ]
+    init(
+        provider: CourseProvider,
+        original: Course?,
+        prefillDayOfWeek: Int? = nil,
+        prefillSection: Int? = nil,
+        isCopy: Bool = false
+    ) {
+        self.provider = provider
+        self.original = original
+        self.prefillDayOfWeek = prefillDayOfWeek
+        self.prefillSection = prefillSection
+        self.isCopy = isCopy
+        // 颜色在构造时就定下，新建时随机取一个课表里其他课程都没用的颜色
+        // （实测新建模式在 onAppear 里再赋值，色板不显示选中圈）
+        _colorValue = State(initialValue: original?.colorValue
+            ?? CourseColorPalette.pick(avoiding: provider.courses.map(\.colorValue)))
+    }
 
     var body: some View {
         Form {
@@ -152,9 +164,17 @@ struct CourseEditPage: View {
         ["一", "二", "三", "四", "五", "六", "日"][day - 1]
     }
 
+    /// 课程色板；原课程的颜色不在色板里（旧版配色、分享导入）时放在最前，保持选中可见
+    private var swatches: [Int] {
+        if let originalColor = original?.colorValue, !CourseColorPalette.colors.contains(originalColor) {
+            return [originalColor] + CourseColorPalette.colors
+        }
+        return CourseColorPalette.colors
+    }
+
     private var colorPicker: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
-            ForEach(Self.presetColors, id: \.self) { argb in
+            ForEach(swatches, id: \.self) { argb in
                 Button {
                     colorValue = argb
                 } label: {
@@ -183,7 +203,6 @@ struct CourseEditPage: View {
             }
             teacher = original.teacher
             location = original.location
-            colorValue = original.colorValue
             startWeek = original.startWeek
             endWeek = original.endWeek
             weekType = original.weekType

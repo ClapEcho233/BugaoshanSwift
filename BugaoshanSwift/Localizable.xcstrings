@@ -1210,6 +1210,16 @@
         }
       }
     },
+    "为本课表的课程重新随机分配颜色：同一门课同色，不同课程不重复。手动选过的颜色会被替换。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Randomly reassign colors to the courses in this schedule. Each course keeps one color and no two courses share a color. Colors you picked manually will be replaced."
+          }
+        }
+      }
+    },
     "主办方" : {
       "localizations" : {
         "en" : {
@@ -10690,6 +10700,16 @@
         }
       }
     },
+    "重新配色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recolor"
+          }
+        }
+      }
+    },
     "重置" : {
       "localizations" : {
         "en" : {
@@ -10794,6 +10814,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit Date Range"
+          }
+        }
+      }
+    },
+    "随机配色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Random Colors"
           }
         }
       }

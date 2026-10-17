@@ -94,9 +94,13 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(english.location, "望江 东教 302")
         XCTAssertEqual(english.dayOfWeek, 6)
 
-        // 颜色轮转：按课程（courseMap）计数
-        XCTAssertEqual(result.courses[0].colorValue, JwxtParser.materialPrimaries[0])
-        XCTAssertEqual(result.courses[3].colorValue, JwxtParser.materialPrimaries[1])
+        // 配色：同一门课的各时段同色，不同课程不撞色，都取自课程色板
+        let mathColor = result.courses[0].colorValue
+        XCTAssertEqual(result.courses[1].colorValue, mathColor)
+        XCTAssertEqual(result.courses[2].colorValue, mathColor)
+        XCTAssertNotEqual(english.colorValue, mathColor)
+        XCTAssertTrue(CourseColorPalette.colors.contains(mathColor))
+        XCTAssertTrue(CourseColorPalette.colors.contains(english.colorValue))
     }
 
     func testJwxtValidate() throws {
