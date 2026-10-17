@@ -769,6 +769,7 @@ struct CcylActivityDetailPage: View {
     @State private var actionLoading = false
     @State private var toastMessage: String?
     @State private var scoreTypePicker: [CyclScoreType]?
+    @State private var showCancelConfirm = false
     /// 手动签到/签退全流程追踪（每次点击重置）
     @State private var signTrace: [CcylSignTraceLine] = []
     @State private var signRunning: CcylAutoSignPlanner.Kind?
@@ -813,8 +814,14 @@ struct CcylActivityDetailPage: View {
         let activity = detail.activity
         return List {
             Section {
-                Text(verbatim: activity.activityName.isEmpty ? activity.name : activity.activityName)
-                    .font(.headline)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: activity.activityName.isEmpty ? activity.name : activity.activityName)
+                        .font(.headline)
+                    if signedUp {
+                        Spacer(minLength: 0)
+                        signedUpBadge
+                    }
+                }
                 if let describe = activity.describe ?? detail.activityLib?.describe, !describe.isEmpty {
                     Text(verbatim: describe)
                         .font(.footnote)
@@ -826,17 +833,67 @@ struct CcylActivityDetailPage: View {
             if !signTrace.isEmpty {
                 signTraceSection(signTrace)
             }
+            if signedUp && !hasEnded(activity) {
+                cancelSignUpSection
+            }
         }
         .listStyle(.insetGrouped)
-        // 主操作：底部通栏大按钮（系统自定义栏，随内容滚动边缘自动模糊）
+        // 主操作「报名」：底部通栏大按钮（系统自定义栏，随内容滚动边缘自动模糊）。
+        // 已报名时不占底栏：取消报名改到列表末尾并二次确认（原红色通栏紧贴签到按钮，易误触）
         .safeAreaBar(edge: .bottom) {
-            CcylPrimaryActionButton(
-                isLoading: actionLoading,
-                isDestructive: signedUp
-            ) {
-                Task { await toggleSignUp() }
+            if !signedUp {
+                CcylPrimaryActionButton(isLoading: actionLoading, isDestructive: false) {
+                    Task { await startSignUp() }
+                } label: {
+                    Text("报名")
+                }
+            }
+        }
+    }
+
+    private var signedUpBadge: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "checkmark")
+                .font(.caption2.weight(.bold))
+            Text("已报名")
+        }
+        .font(.caption.weight(.medium))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Color.green.opacity(0.12), in: Capsule())
+        .foregroundStyle(.green)
+    }
+
+    /// 活动已结束（结束时间解析失败按未结束处理）：不再提供取消报名，避免误把已记录的活动取消掉（同综测活动详情）
+    private func hasEnded(_ activity: CyclActivity) -> Bool {
+        guard let end = CcylSignDate.parse(activity.endTime) else { return false }
+        return end < Date()
+    }
+
+    /// 取消报名：列表末尾的红字行 + 从该行弹出的二次确认
+    private var cancelSignUpSection: some View {
+        Section {
+            Button(role: .destructive) {
+                showCancelConfirm = true
             } label: {
-                signedUp ? Text("取消报名") : Text("报名")
+                ZStack {
+                    Text("取消报名")
+                        .opacity(actionLoading ? 0 : 1)
+                    if actionLoading {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .disabled(actionLoading)
+            // 对话框挂在按钮上：iOS 26+ 以气泡形式从来源视图弹出
+            .confirmationDialog("确定取消报名？", isPresented: $showCancelConfirm, titleVisibility: .visible) {
+                Button("取消报名", role: .destructive) {
+                    Task { await cancelSignUp() }
+                }
+                Button("暂不取消", role: .cancel) {}
+            } message: {
+                Text("取消后如需参加，要在报名时间内重新报名")
             }
         }
     }
@@ -904,31 +961,36 @@ struct CcylActivityDetailPage: View {
         return (lon, lat)
     }
 
+    /// 签到、签退并排两列（成对操作同一行）：每列上为完成状态，下为该项的模拟定位按钮。
+    /// 活动不要求、本机也没签过的一项不占列；按钮用浅色描边样式，不与主操作抢视觉
     @ViewBuilder
     private func signSection(_ activity: CyclActivity) -> some View {
         let record = signManager.records[activityId]
-        let showSection = activity.isSignIn == "1" || activity.isSignOut == "1" || record != nil
-        if showSection {
+        let needsSignIn = activity.isSignIn == "1"
+        let needsSignOut = activity.isSignOut == "1"
+        let showsSignIn = needsSignIn || record?.signInDone == true
+        let showsSignOut = needsSignOut || record?.signOutDone == true
+        if showsSignIn || showsSignOut {
             Section {
-                LabeledContent("状态") {
-                    Text(verbatim: signStatusText(record))
-                }
-                if signCoords == nil {
-                    Label("活动未设置地点坐标，无法发起签到/签退", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                } else if activity.isSignIn == "1" || activity.isSignOut == "1" {
-                    // 签到 / 签退并排一行（各自独立点击）
-                    HStack(spacing: 12) {
-                        if activity.isSignIn == "1" {
-                            manualSignButton(.signIn, record: record)
-                        }
-                        if activity.isSignOut == "1" {
-                            manualSignButton(.signOut, record: record)
-                        }
+                HStack(alignment: .top, spacing: 16) {
+                    if showsSignIn {
+                        signColumn(.signIn, record: record, canSign: needsSignIn && signCoords != nil)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.vertical, 4)
+                    if showsSignIn && showsSignOut {
+                        Divider()
+                    }
+                    if showsSignOut {
+                        signColumn(.signOut, record: record, canSign: needsSignOut && signCoords != nil)
+                    }
+                }
+                .padding(.vertical, 6)
+                if signCoords == nil && (needsSignIn || needsSignOut) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle")
+                        Text("活动未设置地点坐标，无法发起签到/签退")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
                 }
             } header: {
                 Text("签到 / 签退")
@@ -940,53 +1002,73 @@ struct CcylActivityDetailPage: View {
         }
     }
 
-    private func manualSignTitle(kind: CcylAutoSignPlanner.Kind, done: Bool) -> String {
-        switch (kind, done) {
-        case (.signIn, false): return "模拟定位签到"
-        case (.signIn, true): return "已签到，重新发起"
-        case (.signOut, false): return "模拟定位签退"
-        case (.signOut, true): return "已签退，重新发起"
+    private func signColumn(_ kind: CcylAutoSignPlanner.Kind, record: CcylSignRecord?, canSign: Bool) -> some View {
+        let isSignIn = kind == .signIn
+        let done = isSignIn ? record?.signInDone == true : record?.signOutDone == true
+        let doneAt = isSignIn ? record?.signInAt : record?.signOutAt
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: done ? "checkmark" : (isSignIn ? "figure.walk.arrival" : "figure.walk.departure"))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(done ? Color.green : Color.secondary)
+                    .frame(width: 36, height: 36)
+                    .background(done ? Color.green.opacity(0.15) : Color(.tertiarySystemFill), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    (isSignIn ? Text("签到") : Text("签退"))
+                        .font(.subheadline.weight(.semibold))
+                    signStatusText(isSignIn: isSignIn, done: done, at: doneAt)
+                        .font(.caption)
+                        .foregroundStyle(done ? Color.green : Color.secondary)
+                }
+            }
+            if canSign {
+                manualSignButton(kind, done: done)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder
-    private func manualSignButton(_ kind: CcylAutoSignPlanner.Kind, record: CcylSignRecord?) -> some View {
-        let isRunning = signRunning == kind
-        let done = kind == .signIn ? record?.signInDone == true : record?.signOutDone == true
+    /// 本机记录的完成状态：「已签到 09:32」/「未签到」（时刻按北京时间）
+    private func signStatusText(isSignIn: Bool, done: Bool, at: Date?) -> Text {
+        guard done else { return isSignIn ? Text("未签到") : Text("未签退") }
+        guard let at else { return isSignIn ? Text("已签到") : Text("已签退") }
+        let time = CcylAutoSignManager.checkTimeFormatter.string(from: at)
+        return isSignIn ? Text("已签到 \(time)") : Text("已签退 \(time)")
+    }
+
+    private func manualSignButton(_ kind: CcylAutoSignPlanner.Kind, done: Bool) -> some View {
         Button {
             Task { await runManualSign(kind) }
         } label: {
             HStack(spacing: 6) {
-                if isRunning {
+                if signRunning == kind {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(.white)
                 } else {
-                    Image(systemName: done ? "checkmark.circle.fill" : "location.fill")
+                    Image(systemName: "location.fill")
+                        .font(.footnote)
                 }
-                Text(verbatim: manualSignTitle(kind: kind, done: done))
+                manualSignTitle(kind, done: done)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .font(.subheadline.weight(.medium))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
         }
+        // 非 plain 样式：同一行两个按钮各自响应，不会整行点击同时触发
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
         .tint(kind == .signIn ? .green : .orange)
         .disabled(signRunning != nil)
     }
 
-    private func signStatusText(_ record: CcylSignRecord?) -> String {
-        let f = CcylAutoSignManager.checkTimeFormatter
-        var parts: [String] = []
-        if let r = record {
-            parts.append(r.signInDone ? "已签到\(r.signInAt.map { " " + f.string(from: $0) } ?? "")" : "未签到")
-            parts.append(r.signOutDone ? "已签退\(r.signOutAt.map { " " + f.string(from: $0) } ?? "")" : "未签退")
-        } else {
-            parts.append("未签到")
-            parts.append("未签退")
+    private func manualSignTitle(_ kind: CcylAutoSignPlanner.Kind, done: Bool) -> Text {
+        switch (kind, done) {
+        case (.signIn, false): Text("模拟定位签到")
+        case (.signIn, true): Text("重新签到")
+        case (.signOut, false): Text("模拟定位签退")
+        case (.signOut, true): Text("重新签退")
         }
-        return parts.joined(separator: " · ")
     }
 
     private func runManualSign(_ kind: CcylAutoSignPlanner.Kind) async {
@@ -1061,36 +1143,39 @@ struct CcylActivityDetailPage: View {
 
     // MARK: - 报名流程
 
-    private func toggleSignUp() async {
+    /// 报名：先取能力类型，再由用户在 sheet 里选一项提交
+    private func startSignUp() async {
         guard !actionLoading else { return }
-        if signedUp {
-            actionLoading = true
-            defer { actionLoading = false }
-            do {
-                try await api.cancelSignUp(activityId: activityId)
-                signedUp = false
-                toastMessage = String(localized: "取消报名成功")
-            } catch {
-                toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
+        actionLoading = true
+        defer { actionLoading = false }
+        do {
+            guard let libId = detail?.activity.activityLibraryId ?? detail?.activityLib?.activityLibraryId,
+                  !libId.isEmpty else {
+                toastMessage = String(localized: "操作失败")
+                return
             }
-        } else {
-            actionLoading = true
-            defer { actionLoading = false }
-            do {
-                guard let libId = detail?.activity.activityLibraryId ?? detail?.activityLib?.activityLibraryId,
-                      !libId.isEmpty else {
-                    toastMessage = String(localized: "操作失败")
-                    return
-                }
-                let scoreTypes = try await api.getActivityScoreTypes(activityLibraryId: libId)
-                if scoreTypes.isEmpty {
-                    toastMessage = String(localized: "暂无能力类型")
-                    return
-                }
-                scoreTypePicker = scoreTypes
-            } catch {
-                toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
+            let scoreTypes = try await api.getActivityScoreTypes(activityLibraryId: libId)
+            if scoreTypes.isEmpty {
+                toastMessage = String(localized: "暂无能力类型")
+                return
             }
+            scoreTypePicker = scoreTypes
+        } catch {
+            toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
+        }
+    }
+
+    /// 取消报名（只由二次确认对话框调用）
+    private func cancelSignUp() async {
+        guard !actionLoading else { return }
+        actionLoading = true
+        defer { actionLoading = false }
+        do {
+            try await api.cancelSignUp(activityId: activityId)
+            signedUp = false
+            toastMessage = String(localized: "取消报名成功")
+        } catch {
+            toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
 

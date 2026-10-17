@@ -2507,6 +2507,16 @@
         }
       }
     },
+    "取消后如需参加，要在报名时间内重新报名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To join again, you'll need to sign up within the enrollment period"
+          }
+        }
+      }
+    },
     "取消报名" : {
       "localizations" : {
         "en" : {
@@ -3983,7 +3993,14 @@
       }
     },
     "已报名" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed Up"
+          }
+        }
+      }
     },
     "已报名且按要求完成签到、签退的活动计入。" : {
 
@@ -4070,12 +4087,32 @@
         }
       }
     },
+    "已签到 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in %@"
+          }
+        }
+      }
+    },
     "已签退" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signed Out"
+          }
+        }
+      }
+    },
+    "已签退 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed out %@"
           }
         }
       }
@@ -5991,6 +6028,16 @@
         }
       }
     },
+    "暂不取消" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Sign-Up"
+          }
+        }
+      }
+    },
     "暂无可参与的活动" : {
 
     },
@@ -6607,10 +6654,24 @@
       }
     },
     "未签到" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Signed In"
+          }
+        }
+      }
     },
     "未签退" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Signed Out"
+          }
+        }
+      }
     },
     "未经过全部途经点" : {
       "localizations" : {
@@ -7073,6 +7134,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mode"
+          }
+        }
+      }
+    },
+    "模拟定位签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In at Venue"
+          }
+        }
+      }
+    },
+    "模拟定位签退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out at Venue"
           }
         }
       }
@@ -8033,7 +8114,14 @@
       }
     },
     "确定取消报名？" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Sign-Up?"
+          }
+        }
+      }
     },
     "确定要取消该设备的无感认证吗？\nMAC 地址: %@" : {
       "localizations" : {
@@ -10856,6 +10944,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Register Again"
+          }
+        }
+      }
+    },
+    "重新签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In Again"
+          }
+        }
+      }
+    },
+    "重新签退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out Again"
           }
         }
       }
