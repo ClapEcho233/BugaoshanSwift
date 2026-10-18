@@ -50,6 +50,11 @@ struct RoomBinding: Equatable {
               !binding.cusNo.isEmpty, !binding.roomNo.isEmpty else { return nil }
         return binding
     }
+
+    /// 电费小组件按房间从共享库取采样：绑定/解绑后镜像到 App Group（nil = 未绑定）
+    static func publishToWidgets(_ binding: RoomBinding?) {
+        WidgetUpdateService.publishRoom(key: binding?.roomKey, name: binding?.displayName ?? "")
+    }
 }
 
 /// 电费采样写入策略（电费页与主页余额卡共用）：每次成功查询记录一条历史快照，
@@ -76,6 +81,7 @@ enum ElectricitySampler {
             try await database.insertBalanceRecord(record)
             try await database.deleteBalanceRecordsBefore(
                 threshold: nowMs - 365 * 24 * 3600 * 1000)
+            WidgetUpdateService.reload(WidgetUpdateService.Kind.electricity)
         } catch {
             // 采样失败忽略
         }
@@ -476,6 +482,7 @@ struct BalanceQueryPage: View {
         cusNo = bound.cusNo
         cusName = bound.cusName
         bindingVersion = 2
+        RoomBinding.publishToWidgets(bound)
     }
 
     private func unbind() async {
@@ -484,6 +491,7 @@ struct BalanceQueryPage: View {
         schoolName = ""; regName = ""; unitName = ""
         cusNo = ""; cusName = ""
         bindingVersion = 0
+        RoomBinding.publishToWidgets(nil)
         infos = [:]
         errors = [:]
         histories = [:]

@@ -79,11 +79,14 @@ struct MainTabView: View {
         }
     }
 
-    /// 消费跨 tab 跳转：目标是可见的根页面就切过去；被移出 dock 的根页面忽略
+    /// 消费跨 tab 跳转：目标是可见的根页面就切过去（收起已推入的快捷入口页）；
+    /// 被移出 dock 的根页面忽略；功能页（小组件深链）推入外层栈
     private func open(_ id: String, visibleIds: [String]) {
         environment.pendingTab = nil
         if DockRegistry.rootTabIds.contains(id) {
-            if visibleIds.contains(id) { selection = id }
+            guard visibleIds.contains(id) else { return }
+            selection = id
+            shortcut = nil
         } else if DockRegistry.item(id: id) != nil {
             shortcut = id
         }

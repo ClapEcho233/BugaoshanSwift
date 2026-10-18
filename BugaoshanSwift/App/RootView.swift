@@ -45,6 +45,7 @@ struct RootView: View {
             Text("连续 3 次验证码识别失败，请手动重新登录。")
         }
         .modifier(GuardianForegroundSync(environment: environment, authBus: authBus))
+        .modifier(WidgetBridge(environment: environment, config: config))
         // 守护推送接线：APNs 令牌上报 / 通知点击切校园 tab
         .onReceive(NotificationCenter.default.publisher(for: .guardianDeviceToken)) { note in
             if let token = note.object as? Data {
@@ -80,6 +81,25 @@ struct GuardianForegroundSync: ViewModifier {
                         await env.guardian.scuAccountChanged(to: principal)
                     }
                 }
+            }
+    }
+}
+
+/// 小组件联动：点按小组件的深链（bugaoshan://open/<Dock id>）跳到对应页面；
+/// 主题色变化（含启动时）同步给小组件作强调色
+struct WidgetBridge: ViewModifier {
+    let environment: AppEnvironment
+    @ObservedObject var config: AppConfig
+
+    func body(content: Content) -> some View {
+        content
+            .onOpenURL { url in
+                if let id = WidgetUpdateService.dockId(fromDeepLink: url) {
+                    environment.pendingTab = id
+                }
+            }
+            .onChange(of: config.effectiveThemeColorARGB, initial: true) { _, argb in
+                WidgetUpdateService.publishThemeColor(argb)
             }
     }
 }

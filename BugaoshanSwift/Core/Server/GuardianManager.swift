@@ -470,6 +470,9 @@ final class GuardianManager: ObservableObject {
                                              resp.samples.last?.ts ?? 0)
             }
             lastError = nil
+            if inserted > 0 {
+                WidgetUpdateService.reload(WidgetUpdateService.Kind.electricity)
+            }
             await refreshStatus()
         } catch GuardianClient.GuardianError.unauthorized {
             await handleUnauthorized(credential: client.credential)

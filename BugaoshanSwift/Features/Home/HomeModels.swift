@@ -308,8 +308,12 @@ final class ExamScheduleStore: ObservableObject {
         var exams: [ExamInfo]
     }
 
-    init(defaults: UserDefaults = .standard) {
+    /// 缓存变化时回调（App 用它把考表镜像给小组件；测试不传，避免写入共享容器）
+    private let onChange: (([ExamInfo]?, Date?) -> Void)?
+
+    init(defaults: UserDefaults = .standard, onChange: (([ExamInfo]?, Date?) -> Void)? = nil) {
         self.defaults = defaults
+        self.onChange = onChange
         if let data = defaults.data(forKey: Self.defaultsKey),
            let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) {
             exams = snapshot.exams
@@ -360,16 +364,24 @@ final class ExamScheduleStore: ObservableObject {
         fetchedAt = nil
         isRefreshing = false
         defaults.removeObject(forKey: Self.defaultsKey)
+        onChange?(nil, nil)
     }
 
     private func persist() {
         guard let fetchedAt else {
             defaults.removeObject(forKey: Self.defaultsKey)
+            onChange?(nil, nil)
             return
         }
         let snapshot = Snapshot(owner: owner, fetchedAt: fetchedAt, exams: exams)
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: Self.defaultsKey)
         }
+        onChange?(exams, fetchedAt)
+    }
+
+    /// 启动时把已有缓存同步给小组件（升级前的缓存从未镜像过）
+    func publishCurrent() {
+        onChange?(fetchedAt == nil ? nil : exams, fetchedAt)
     }
 }

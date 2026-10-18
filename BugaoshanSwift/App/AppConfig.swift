@@ -140,11 +140,16 @@ final class AppConfig: ObservableObject {
 
     /// 主题色：背景图取色模式优先，其次显式主题色，0 = 跟随系统
     var themeColor: Color? {
+        let argb = effectiveThemeColorARGB
+        return argb == 0 ? nil : argb.argbColor
+    }
+
+    /// 实际生效的主题色 ARGB（0 = 跟随系统），小组件强调色同步它
+    var effectiveThemeColorARGB: Int {
         if themeColorFromBackground, backgroundDominantColorARGB != 0 {
-            return backgroundDominantColorARGB.argbColor
+            return backgroundDominantColorARGB
         }
-        guard themeColorARGB != 0 else { return nil }
-        return themeColorARGB.argbColor
+        return themeColorARGB
     }
 
     /// 课表翻页动画（nil = 关闭动画）

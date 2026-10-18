@@ -83,7 +83,7 @@ BugaoshanSwift/
 │   └── WebViewKit/       # 通知 WebView 壳（beautify JS 资产直接复用）
 ├── Resources/            # academic_calendar.json、model.scuocr、JS/、eula.md
 └── Assets.xcassets
-CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 尺寸+锁屏
+CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组件」）：App Group 直读 SQLite + App 镜像的考表/房间/校历
 ```
 
 ### 关键移植约束
@@ -95,8 +95,8 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - **时间一律按北京时间换算成绝对时刻再比较**（`Core/Utilities/BeijingTime.swift`，固定 UTC+8；用户要求「用 UTC 时间而不是只看时间数字」）：学校的日期串（开学日/校历/考试日 yyyy-MM-dd）、节次表 HH:mm、二课/综测等服务端时间都是北京钟面时间。`ScheduleConfig.parseDate/formatDate`、`Date.dartWeekday/startOfDay/days(since:)`、`currentSection`、`sectionInterval`、`ExamInfo.interval`、`CcylSignDate.parse` 均已按北京日历实现；**不要**用 `Calendar.current`、`TimeZone.current`、不设时区的 `DateFormatter` 或 `Date.formatted()` 处理学校时间（展示用 `BeijingTime.format` / `Date.FormatStyle….beijingTime`）。根视图注入了 `.environment(\.timeZone, BeijingTime.timeZone)`，DatePicker 等系统控件也按北京日历取值；小组件不共享 App 代码，用自己的 `schoolCalendar`。本机模拟器跟随 Mac 时区（UTC-7），时区类 bug 在模拟器上就能复现；单测切 `NSTimeZone.default` 到东西两侧外国时区验证（`BeijingTimeTests`）
 - 校历事件 `isActive/isFinished`、学期 `isDateInSemester` 按北京「日」比较（传任意时刻都行）：早先与末日零点比较，末日白天被误判为已结束
 - **「某天属于第几教学周」只有一个口径：`ScheduleConfig.teachingWeek(of:semesterStart:)`**（静态版供校历复用；实例版 `teachingWeek(of:)` 不钳制，`getCurrentWeek` = 它钳到 ≥1），是 `dateForCourseDay` 的逆映射——教务把周日挂到下一个周一所在的周。主页、课表页「本周/当前第 N 周/未开学」、网格今天高亮、校历页「当前第 N 周」（`AcademicCalendarSemester.getCurrentWeek(on:)`，1...totalWeeks 外返回 nil）都用它；小组件不共享代码，`computeTeachingWeek` 是同一公式的复制（改一侧必须同步另一侧）。**不要**再用「距开学天数 / 7 + 1」：周一开学的学期（如 2026 秋 08-31）每个周日会少算一周，周日显示的是另一天的课；周日开学的学期两种算法恰好一致，所以老测试没暴露
-- 学期边界跟着同一映射走：**末日 = 第 totalWeeks 周的周六**（`ScheduleConfig.semesterEndDate(start:totalWeeks:)` = `dateForCourseDay(totalWeeks, 6)`；`semesterEndDate`、`AcademicCalendarSemester.endDate`、小组件 `computeSemesterEndDate` 同一公式），**学期内 ⟺ 教学周在 1...totalWeeks**（`isDateInSemester` = `getCurrentWeek(on:) != nil`，小组件 `isOnBundledAcademicCalendarVacation` 同样按周次判学期内/已结束/未开始）。周日开学时与旧公式「start + 周数×7 − 1」逐日一致；周一开学时末日早一天（2026 秋 = 2027-01-16 周六，与校历考试周结束、01-17 起寒假吻合；旧公式把 01-17 周日算作学期内、按周次却是第 21 周），开学前一天的周日（08-30）属第 1 周、算学期内。主页 `HomeSchedule.status` 直接按 teachingWeek 判断，与这套边界天然一致
-- 课表页放假页（末周之后多一页「放假中」）由 `ScheduleConfig.isOnVacation(on:schedules:)` 判定：当前课表教学周 > totalWeeks（晚于末日），且另有课表在末日之后开学、今天早于其中最早一个的**开学日**（按北京日比较）；没有后续课表不显示。与 Flutter `_computeShowVacationPage`、小组件 `isOnVacation` 同一规则（改一侧同步另一侧）。下学期一端按开学日而非教学周：周一开学时开学前一天的周日仍算放假，与小组件、主页 afterTerm 的开学倒计时（`findNextSemester` 比开学日）一致。放假中冷启动/切表/「回到本周」直接落到放假页（同 Flutter `_indexForToday`），副标题状态「放假中」描述今天、翻回各周照样显示
+- 学期边界跟着同一映射走：**末日 = 第 totalWeeks 周的周六**（`ScheduleConfig.semesterEndDate(start:totalWeeks:)` = `dateForCourseDay(totalWeeks, 6)`；`semesterEndDate`、`AcademicCalendarSemester.endDate`、小组件 `computeSemesterEndDate` 同一公式），**学期内 ⟺ 教学周在 1...totalWeeks**（`isDateInSemester` = `getCurrentWeek(on:) != nil`，小组件 `WidgetAcademicCalendar.isBetweenSemesters` 同样按周次判学期内/已结束/未开始）。周日开学时与旧公式「start + 周数×7 − 1」逐日一致；周一开学时末日早一天（2026 秋 = 2027-01-16 周六，与校历考试周结束、01-17 起寒假吻合；旧公式把 01-17 周日算作学期内、按周次却是第 21 周），开学前一天的周日（08-30）属第 1 周、算学期内。主页 `HomeSchedule.status` 直接按 teachingWeek 判断，与这套边界天然一致
+- 课表页放假页（末周之后多一页「放假中」）由 `ScheduleConfig.isOnVacation(on:schedules:)` 判定：当前课表教学周 > totalWeeks（晚于末日），且另有课表在末日之后开学、今天早于其中最早一个的**开学日**（按北京日比较）；没有后续课表不显示。与 Flutter `_computeShowVacationPage` 同一规则；小组件不用这条，学期外一律按主页口径显示「放假中/未开学」（见 UI 约定「小组件」）。下学期一端按开学日而非教学周：周一开学时开学前一天的周日仍算放假，与小组件、主页 afterTerm 的开学倒计时（`findNextSemester` 比开学日）一致。放假中冷启动/切表/「回到本周」直接落到放假页（同 Flutter `_indexForToday`），副标题状态「放假中」描述今天、翻回各周照样显示
 
 ### 字符串目录（`BugaoshanSwift/Localizable.xcstrings`）
 
@@ -216,6 +216,19 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - 无效原因：实测字段是 `isValidReason`（兼容 `inValidReason`），代码含义取 cg-api 附录 1–17；未收录的代码（如实测的 24）显示上游 `tip` + 「原因码 N」，不猜含义。`checkStatus` 语义未知，只在详情页原样展示「审核状态码」
 - 验证：Debug 启动参数 `-ChingaoMock setup|idle|running`（`ChingaoMockService`，内存数据、不连守护服务器、不发任何请求）截图各状态：`xcrun simctl launch booted io.github.ClapEcho233.BugaoshanSwift -ChingaoMock idle` → 校园 → 校园跑（配置页点右上角齿轮；守护页里的校园跑行也用模拟数据，但守护页本身仍要真实连接才显示功能行），验完不带参数重新启动。**界面验证不要用真实账号开始跑步或上传凭据**；真实联调需用户明确授权，既有单次测试授权均已执行完（见服务端小节）
 - `Text(cond ? "甲" : "乙")` 会推断成 `String` 走 verbatim、不本地化（`TextFunnelLocalizationTests` 会拦）：写成 `cond ? Text("甲") : Text("乙")`
+
+### 小组件（`CourseWidget/`）
+
+- 2026-10-18 用户要求「完善，增加更多小组件」。原先只有移植自 Flutter 的单个课表组件（单文件约 1200 行、满屏调试 print），现拆成多文件、5 个组件（`WidgetBundle.swift`）：**今日课程**（kind 沿用 `CourseWidget`，已添加的不丢；小/中/大 + 锁屏矩形/单行/圆形）、**本周课表**（大/超大，周网格）、**考试倒计时**（小/中/大 + 锁屏三种）、**教学周**（小/中 + 锁屏三种，学期进度 + 最近校历事件）、**电费**（小/中 + 锁屏三种，中尺寸带近 7 天走势线与用量）。视觉沿用主页卡片语言（日期块、课程色竖条、照明橙/空调蓝、考试三天内橙色），强调色跟 App 主题色
+- **数据只来自 App 写进 App Group 的本地数据，小组件不发网络请求**：课表与电费采样直读共享 SQLite（`WidgetDatabase` 只读）；考表、电费房间、校历（展开格式 JSON 文件）、主题色由 App 端 `WidgetUpdateService` 镜像，键名/文件名两侧各一份（小组件 `WidgetShared`，改一侧同步另一侧）。镜像时机：考表 `ExamScheduleStore` 的 `onChange`（AppEnvironment 注入；**测试构造不传**，否则单测会把假考表写进模拟器的共享容器）、房间 `RoomBinding.publishToWidgets`（电费页绑定/解绑）、校历与存量数据在 `bootstrap` 的 `publishWidgetData`、主题色在 RootView `WidgetBridge`。内容不变不重写（JSON `sortedKeys`），变了才 `reloadTimelines(ofKind:)`；电费落库（`ElectricitySampler`、守护 `syncSamples` 有新行）后刷新电费组件
+- **校园卡/网费余额刻意不镜像**：`ProfileLabelsStore` 约定余额只驻内存、不落盘，所以电费组件只有照明/空调
+- 学期外按**主页口径**（`HomeSchedule.status`/`entries`）：只在教学周 1...totalWeeks 内排课，学期前「未开学 · N 天开学」、学期后「放假中」；旧组件把周次钳到 [1, totalWeeks]，假期里会按第 1 周/末周显示不存在的课，已废弃。旧的「只有内置校历判断放假」从未生效过（`academic_calendar.json` 不在扩展 bundle 里），现改读 App 镜像的校历
+- 时间线预排条目，不依赖系统刷新预算：今日课程/本周课表在今天每节课的上课、下课时刻各一条 + 零点（`.atEnd` 后重排）；考试为未来 7 个零点 + 开考/结束时刻；教学周为未来 3 个零点；电费每小时一条只为更新「更新于 N 小时前」（`RelativeDateTimeFormatter` 以**条目时刻**为基准算，WidgetKit 会提前渲染后续条目，不能用当前时间）。「近 7 天用电」与电费页同一窗口（含今天的 7 个北京日 + 相邻降幅累加 + 平台段压缩），实测两边同为 ¥24.45；滚动 168 小时会对不上
+- 今日课程小/中尺寸是主页课程卡的「此刻 + 之后」（2026-10-18 用户反馈小尺寸「太拥挤，字都快到边框外面去了」）：病根是**溢出**——页眉 + 两张三行卡片 + 「还有 N 节课」约需 150pt，小尺寸边距内只有约 126pt（中尺寸约 123pt），超出后整体居中、文字被挤出边距。现为：页眉（小尺寸只写「周一 · 第8周 / 明天 · 第8周」）→ 接下来那节课（课名最多两行 + 时间 + 地点，上课中时间用课程色、下方 `ProgressView(timerInterval:)` 细进度条）→「之后」：小尺寸只写下一节一行，中尺寸右栏每节一行、最多 3 行 + 「还有 N 节课」。被否决：小尺寸列两张卡片。大尺寸仍是全天列表。明天模式只在页眉用橙色「明天」，课名不再整体染橙。**改小组件排版先按行高估算高度预算**，最坏情况（两行课名 + 上课中 + 多节课）用临时 `#Preview(as: .systemSmall) { … } timeline: { … }` 渲染核对（`RenderPreview` 前先 `StopProject`，验完删预览文件、`simctl --set previews shutdown`）
+- 今日课程的三项偏好（课上完后显示明天，默认开 / 配色 / 排版）改为 `AppIntentConfiguration`，长按「编辑小组件」逐个配置。旧 App Group 键 `widget_show_tomorrow/color_style/density` 来自 Flutter，Swift 版 App 从未提供设置入口（`updatePreferences` 无调用方），已删除
+- 点按跳转：`widgetURL(bugaoshan://open/<Dock id>)`（课表→`course`、考试→`exam_plan`、电费→`balance_query`、教学周→`academic_calendar`），Info.plist 登记了 `bugaoshan` scheme，RootView `onOpenURL` 写 `environment.pendingTab`，`MainTabView.open` 对根页面切 tab 并收起快捷入口页、对功能页推入（与 dock 快捷入口同一路径）
+- 小组件字符串目录（`CourseWidget/Localizable.xcstrings`）源语言已改为 zh-Hans、键为中文（同 App 目录）。**源语言也必须显式写 zh-Hans 值**（多参数键用位置说明符）：扩展的 `CFBundleDevelopmentRegion` 由生成的 Info.plist 按工程 `developmentRegion = en` 写死（在 `CourseWidget/Info.plist` 里改无效），只有 en 表时中文设备会被解析成英文；显式 zh-Hans 值才会生成 `zh-Hans.lproj`
+- 模拟器验证：桌面长按空白进编辑态后，左上角按钮要带 ~0.2s 按压时长的 tap 才弹出「添加小组件」菜单（零时长 tap 没反应）；添加面板里的预览走 `getSnapshot`，已有真实数据时显示真实数据，适合逐个截图。锁屏组件在锁屏「自定义 → 添加小组件」里看，看完点「取消」不保存，不要改动用户模拟器的锁屏/墙纸
 
 ### SwiftUI / iOS 27 实测坑
 

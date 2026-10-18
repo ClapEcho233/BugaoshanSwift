@@ -31,7 +31,7 @@ final class AppEnvironment: ObservableObject {
     /// 我的页个人信息标签（图书借阅量/校园卡余额/网费余额；随 fetchUserInfo 刷新）
     let profileLabels = ProfileLabelsStore()
     /// 考表缓存（主页「近期考试」与考表页共用；持久化，登出清空）
-    let examSchedule = ExamScheduleStore()
+    let examSchedule = ExamScheduleStore(onChange: WidgetUpdateService.publishExams)
     /// 电费守护（服务端同步 + 低额推送；未开启时全部行为不变）
     let guardian: GuardianManager
     /// 跨 tab 跳转：推送点击、主页「去导入」等要切换到的 tab（MainTabView 消费后清空）
@@ -136,6 +136,7 @@ final class AppEnvironment: ObservableObject {
         do {
             try await database.open()
             authLogger.i("App", "boot: db opened")
+            publishWidgetData()
             await scuAuth.restoreFromStorage()
             await ccylAuth.restoreFromStorage()
             await zhhqAuth.restoreFromStorage()
@@ -166,6 +167,20 @@ final class AppEnvironment: ObservableObject {
             didBootstrap = false   // 允许降级页重试
             startupError = "启动失败：\(error.localizedDescription)"
             authLogger.e("App", "bootstrap failed: \(error)")
+        }
+    }
+
+    /// 把小组件要用、又不在共享数据库里的数据同步到 App Group（升级前的考表缓存、电费房间
+    /// 从未镜像过；校历取缓存或内置版本）。之后各数据源变化时自行同步，见 WidgetUpdateService
+    private func publishWidgetData() {
+        examSchedule.publishCurrent()
+        RoomBinding.publishToWidgets(RoomBinding.stored())
+        Task.detached(priority: .utility) {
+            // 不走 loadCalendar：那会顺带发一次远程更新请求（主页/校历页加载时已有）
+            let service = AcademicCalendarService()
+            if let calendar = await service.cachedCalendar() ?? AcademicCalendarService.loadBundled() {
+                WidgetUpdateService.publishAcademicCalendar(calendar)
+            }
         }
     }
 

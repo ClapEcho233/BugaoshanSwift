@@ -114,8 +114,8 @@ struct ScheduleConfig: Codable, Equatable, Identifiable, Sendable {
         dateForCourseDay(week: totalWeeks, dayOfWeek: 6, semesterStart: start)
     }
 
-    /// 课表页是否显示放假页（Flutter CoursePageController._computeShowVacationPage；小组件 isOnVacation
-    /// 同一规则，改一侧须同步另一侧）：本学期已结束（day 的教学周超过 totalWeeks，即晚于末周周六
+    /// 课表页是否显示放假页（Flutter CoursePageController._computeShowVacationPage；小组件不用这条，
+    /// 学期外一律按主页口径显示「放假中/未开学」）：本学期已结束（day 的教学周超过 totalWeeks，即晚于末周周六
     /// semesterEndDate，与主页 HomeSchedule.status 的 afterTerm 同一边界），另有课表在本学期末日之后开学，
     /// 且 day 早于其中最早一个的开学日。没有后续课表时不知道假期何时结束，不算放假。
     /// 均按北京日比较（新建课表的开学日带当天时刻，不能直接比较 Date）
