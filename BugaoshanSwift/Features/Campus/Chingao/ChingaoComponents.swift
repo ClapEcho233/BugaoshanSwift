@@ -56,6 +56,41 @@ extension ChingaoRunState {
     }
 }
 
+/// 已连接守护服务器后的加载门：加载中 / 服务器旧镜像没有校园跑 / 加载失败（校园跑页与校园跑设置页共用）
+struct ChingaoAvailabilityOverlay: View {
+    @ObservedObject var model: ChingaoModel
+
+    var body: some View {
+        switch model.availability {
+        case .loading:
+            ProgressView()
+                .stateOverlayBackground()
+        case .unsupported:
+            ContentUnavailableView {
+                Label("服务器未提供校园跑", systemImage: "arrow.up.circle")
+            } description: {
+                Text("请把守护服务器更新到最新镜像后重试。")
+            } actions: {
+                Button("重试") { Task { await model.load() } }
+                    .buttonStyle(.borderedProminent)
+            }
+            .stateOverlayBackground()
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("加载失败", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(verbatim: message)
+            } actions: {
+                Button("重试") { Task { await model.load() } }
+                    .buttonStyle(.borderedProminent)
+            }
+            .stateOverlayBackground()
+        case .ready:
+            EmptyView()
+        }
+    }
+}
+
 /// 状态圆标（实心色底 + 白色符号）
 struct ChingaoStateIcon: View {
     let state: ChingaoRunState

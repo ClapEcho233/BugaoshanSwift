@@ -2671,16 +2671,6 @@
         }
       }
     },
-    "可以手动开始，或开启定时自动跑步" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start manually, or turn on scheduled runs"
-          }
-        }
-      }
-    },
     "可借用" : {
       "localizations" : {
         "en" : {
@@ -2927,6 +2917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Field"
+          }
+        }
+      }
+    },
+    "场地、路线与跑步参数保存在服务器上。在校园页的「校园跑」手动开始，或开启定时由服务器按时自动跑步。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The venue, route and run parameters are stored on the server. Start a run manually from Campus Run on the Campus page, or turn on the schedule to let the server run automatically."
           }
         }
       }
@@ -7147,6 +7147,16 @@
         }
       }
     },
+    "校园跑设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus Run Settings"
+          }
+        }
+      }
+    },
     "样式" : {
       "localizations" : {
         "en" : {
@@ -8103,16 +8113,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录"
-          }
-        }
-      }
-    },
-    "登录凭据" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign-in Credentials"
           }
         }
       }
@@ -9892,6 +9892,16 @@
         }
       }
     },
+    "请在「守护」页重新连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnect on the Guard page."
+          }
+        }
+      }
+    },
     "请填写%@" : {
       "localizations" : {
         "en" : {
@@ -10285,6 +10295,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exceeded the weekly limit of valid runs"
+          }
+        }
+      }
+    },
+    "跑步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
           }
         }
       }

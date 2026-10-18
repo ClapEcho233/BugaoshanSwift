@@ -102,6 +102,19 @@ final class ChingaoModel: ObservableObject {
     func field(id: Int) -> ChingaoField? { fields.first { $0.id == id } }
     func route(id: String) -> ChingaoRoute? { routes.first { $0.id == id } }
 
+    /// 跑步配置摘要「约 3.04 公里 · 场地」：场地未加载时先显示距离驱动模式，场地名缺失时退回路线名
+    func planSummary(_ config: ChingaoConfig) -> String {
+        let target: String
+        if let field = field(id: config.fieldID) {
+            let km = ChingaoFormat.number(ChingaoEstimate.distanceMeters(options: config.options, field: field, conservative: false) / 1000, digits: 2...2)
+            target = String(localized: "约 \(km) 公里")
+        } else {
+            target = String(localized: "按距离结束")
+        }
+        let place = field(id: config.fieldID)?.name ?? route(id: config.routeID)?.name
+        return [target, place].compactMap { $0 }.joined(separator: " · ")
+    }
+
     // MARK: - 场地与路线
 
     func loadFields() async {

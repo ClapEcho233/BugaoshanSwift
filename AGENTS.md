@@ -197,21 +197,24 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 ### 守护设置页（`Features/Profile/GuardianSettingsPage.swift` / `ElectricityGuardianPage.swift`）
 
 - 2026-10-17 用户要求：守护已不止电费一种，设置里配置服务器的入口叫**「守护」**（图标 `shield.lefthalf.filled`），不再叫「电费守护」。「守护」页只管服务器这一层：未连接 = 介绍（各守护功能行 + 密码加密说明）+ 服务器地址 + 当前统一认证账号（本机保存了同学号密码时免输，否则或保存的密码被拒时显示密码框）+ 底部通栏「连接并验证」，被动断开（旧令牌作废/到期/被吊销）时分区首行橙色提示原因；已连接 = 连接状态卡（已连接/正在连接/无法连接；下方地址、学号各占一行并带小图标——挤在一行时地址被中间截断读不出域名，用户反馈过）→「守护功能」→「通知」→「服务器」（已连接设备、断开连接、删除服务器上的全部数据，二次确认）。连接协议与客户端行为（续期、401、退出登录/换学号自动断开）见 `docs/guardian-auth.md`「客户端实现」
-- 「守护功能」每项一行：图标块复用 `DockItemIcon`（电费守护借 `balance_query`、校园跑借 `chingao` 的图标与色）+ 名称 + 第二行状态色点与摘要（电费「运行中 · 最近采样 N 分钟前」等，校园跑「定时已开启 · 下次 …」「正在跑步 · 预计 … 提交」「服务器版本过旧，需更新镜像」），点按进入各自页面。摘要口径与功能页头部一致：电费用 `ElectricityGuardHealth`，校园跑用 `ChingaoOverview`（页面里另持一个 `ChingaoModel.live` 只调 `refresh()`）。`.task` 在每次回到本页时重拉，所以从功能页返回摘要即更新。**新增守护类型**：在 `featuresSection` 加一行、介绍区加一行，并把它的推送写进「通知」分区页脚
+- 「守护功能」每项一行：图标块复用 `DockItemIcon`（电费守护借 `balance_query`、校园跑借 `chingao` 的图标与色）+ 名称 + 第二行状态色点与摘要（电费「运行中 · 最近采样 N 分钟前」等，校园跑「定时已开启 · 下次 …」「正在跑步 · 预计 … 提交」「服务器版本过旧，需更新镜像」），点按进入各自页面。摘要口径与功能页头部一致：电费用 `ElectricityGuardHealth`，校园跑用 `ChingaoOverview`（页面里另持一个 `ChingaoModel.live` 只调 `refresh()`，并传给「校园跑设置」页共用，保存后摘要即更新）。守护页的功能行进的是**配置页**（电费守护 `ElectricityGuardianPage`、校园跑设置 `ChingaoGuardianPage`），不是校园页里的使用页（见「校园跑」小节）。`.task` 在每次回到本页时重拉，所以从功能页返回摘要即更新。**新增守护类型**：在 `featuresSection` 加一行、介绍区加一行，并把它的推送写进「通知」分区页脚
 - 推送权限与服务器断开/删除是服务器级的（服务端电费低额、连续异常、校园跑入库都走同一 APNs 设备令牌），放「守护」页，不放进某个功能页；「电费守护」子页只留概览（健康度 + 最近采样/阈值/周期）→「统一认证」（账号 + 改密码后「更新密码」= 用新密码重新握手，服务器随之吊销其他设备；没有单独的「上传凭据」，密码随连接握手上传）→「房间与提醒」
 - `AppEnvironment` 不转发 `guardian` 的 `objectWillChange`：页面经 `environment.guardian` 读状态不会随之刷新（旧电费守护页的 10 秒延迟刷新因此不上屏）。守护相关页面一律用「外层取 environment → 内层 `@ObservedObject var guardian`」的写法（同 `ChingaoPage`）
 
 ### 校园跑（`Features/Campus/Chingao/`，创高守护前端）
 
 - 入口：校园页「学业」分区的「校园跑」（DockItem `chingao`）。与电费守护共用守护服务器与设备连接凭证（`GuardianManager.chingaoClient`，超时 60 秒——上传账号、开始跑步、核对入库都要服务端同步走完创高上游请求）；未连接时页面引导到「守护」页连接（`GuardianSettingsPage(returnsAfterConnecting: true)`，连接成功自动返回校园跑），不另做连接表单。旧镜像没有 `/v1/chingao/*`（Go ServeMux 纯文本 404）映射为 `GuardianError.unsupported`，页面提示更新服务器镜像
-- 主页只放状态与操作，一屏放下：状态卡（进行中任务的进度/取消；就绪且无进行中任务时**卡内**「开始跑步」胶囊按钮 + 从按钮弹出的二次确认，写明场地/路线/时长）→「设置」三行（创高账号 push 到账号页，清空创高数据也在账号页；「跑步配置」「定时」各开一个 sheet）→「记录」（最近一次、跑步任务、创高成绩）。**用户否决过**：「开始跑步」放底部 safeAreaBar 通栏（「容易误触」）；场地/路线/参数/定时全部平铺在主页长表单 + 底部通栏在「保存配置/开始跑步」之间切换
+- **两个入口两套界面**（2026-10-17 用户要求：「一个是前面的使用，一个是后面的服务器和基本信息配置」；此前校园页磁贴与守护页功能行都推同一个 `ChingaoPage`）：
+  - 使用页 `ChingaoPage`（校园页磁贴 / dock 快捷入口）只放状态与操作，一屏放下：状态卡（进行中任务的进度/取消；就绪且无进行中任务时**卡内**「开始跑步」胶囊按钮 + 从按钮弹出的二次确认，写明场地/路线/时长；未完成设置时同位置「前往设置」；就绪态副标题是配置摘要「约 3.04 公里 · 场地」）→「记录」（最近一次、跑步任务、创高成绩）。右上角齿轮「校园跑设置」进配置页
+  - 配置页 `ChingaoGuardianPage`「校园跑设置」（守护页「守护功能」→ 校园跑，或使用页齿轮）：「创高账号」（就地验证保存/更新密码，分区标题带完成徽标，同电费守护页的步骤写法）→「跑步」（「跑步配置」「定时」各开一个 sheet）→「清空创高数据」。不放状态卡和开始按钮，免得两页又长得一样。模型由调用方传入共用（守护页的摘要模型 / 使用页的页面模型），保存后上级页面立即回显
+  - **用户否决过**：「开始跑步」放底部 safeAreaBar 通栏（「容易误触」）；场地/路线/参数/定时全部平铺在主页长表单 + 底部通栏在「保存配置/开始跑步」之间切换；两个入口共用同一个页面
 - 编辑表单（`ChingaoEditors.swift`）：服务端 `PUT /config` 是整体替换，每个 sheet 从已保存配置复制草稿、只改自己负责的部分，工具栏「取消/保存」（无改动或 `blockingProblem` 非空时保存置灰）；有未保存修改时 `interactiveDismissDisabled`，「取消」先确认放弃。sheet 行在 Form 里是 Button，要手补 chevron；Button 里 `.primary/.secondary` 会解析成主题色，行内文字用 `Color.primary/secondary` 并自己处理禁用变灰（`ChingaoSettingRow`）。定时摘要「19:30 · 周一、周三和周五」时间在前，星期名要给 `BeijingTime.calendar` 补 locale（它没设 locale，`shortWeekdaySymbols` 会是英文）
 - 配置编码只能含服务端已知字段（DisallowUnknownFields）：`options.coordinate_system` 由路线决定、填了会被拒，Swift 模型不编码它；关闭定时且没选星期时整体清空成零值（服务端对「部分填写」的定时报错），关闭但时间/星期齐全则保留以便下次打开
 - **启动幂等键**：`POST /runs` 的 `Idempotency-Key` 只在「没拿到响应」（传输层错误）时保留并在重试时沿用（服务端同键返回原任务、不会再申请运动 ID）；拿到任何明确响应（含 202 的 failed 任务、409）即清除。202 也要看 `state`：准备阶段失败同样返回任务，弹「未能开始跑步」
 - 本地提示与服务端同口径：`ChingaoEstimate` 移植自 `server/internal/chingao/track.go` 的 `targetSpeed` 与 `validate` 最不利里程估算（起步速度 ×(1−0.12·p^1.2)，夹在场地时速内各留 0.2），`ChingaoGeo.wgs84ToGCJ02` 与服务端逐式一致——**改服务端轨迹/坐标算法时同步这两处**；围栏外关键点只做提示，最终以服务端逐段校验为准
 - **不画地图**（用户拍板：「没有地图 SDK 就不要凭空画个地图」，MapKit 路线/围栏预览与全屏地图已删除）。路线只用文字呈现：「2.03 公里 · 往返 · WGS-84 · 41 个点」+ 围栏检查结果行（关键点都在围栏内 / N 个点在围栏外）；路线按上传坐标系转 GCJ-02 后与 GCJ-02 围栏比较
 - 无效原因：实测字段是 `isValidReason`（兼容 `inValidReason`），代码含义取 cg-api 附录 1–17；未收录的代码（如实测的 24）显示上游 `tip` + 「原因码 N」，不猜含义。`checkStatus` 语义未知，只在详情页原样展示「审核状态码」
-- 验证：Debug 启动参数 `-ChingaoMock setup|idle|running`（`ChingaoMockService`，内存数据、不连守护服务器、不发任何请求）截图各状态：`xcrun simctl launch booted io.github.ClapEcho233.BugaoshanSwift -ChingaoMock idle` → 校园 → 校园跑，验完不带参数重新启动。**界面验证不要用真实账号开始跑步或上传凭据**；真实联调需用户明确授权，既有单次测试授权均已执行完（见服务端小节）
+- 验证：Debug 启动参数 `-ChingaoMock setup|idle|running`（`ChingaoMockService`，内存数据、不连守护服务器、不发任何请求）截图各状态：`xcrun simctl launch booted io.github.ClapEcho233.BugaoshanSwift -ChingaoMock idle` → 校园 → 校园跑（配置页点右上角齿轮；守护页里的校园跑行也用模拟数据，但守护页本身仍要真实连接才显示功能行），验完不带参数重新启动。**界面验证不要用真实账号开始跑步或上传凭据**；真实联调需用户明确授权，既有单次测试授权均已执行完（见服务端小节）
 - `Text(cond ? "甲" : "乙")` 会推断成 `String` 走 verbatim、不本地化（`TextFunnelLocalizationTests` 会拦）：写成 `cond ? Text("甲") : Text("乙")`
 
 ### SwiftUI / iOS 27 实测坑

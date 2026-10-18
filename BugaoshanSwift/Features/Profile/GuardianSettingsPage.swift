@@ -41,7 +41,7 @@ private struct GuardianHubContent: View {
     let returnsAfterConnecting: Bool
     let studentId: String?
     let hasSavedPassword: Bool
-    /// 只用来取校园跑状态摘要；校园跑页自己另持一份
+    /// 校园跑状态摘要；也传给「校园跑设置」页共用，保存后摘要立即更新（校园页的校园跑页自己另持一份）
     @StateObject private var chingao: ChingaoModel
 
     @Environment(\.openURL) private var openURL
@@ -296,8 +296,9 @@ private struct GuardianHubContent: View {
                     electricityStatus
                 }
             }
+            // 配置页（账号、跑步配置、定时）；开始跑步与记录在校园页的「校园跑」
             NavigationLink {
-                ChingaoPage()
+                ChingaoGuardianPage(model: chingao)
             } label: {
                 GuardianFeatureRow(dockId: "chingao", title: "校园跑", statusTint: chingaoTint) {
                     chingaoStatus

@@ -1,20 +1,20 @@
 import SwiftUI
 
 /// 校园跑（创高守护）：由自建守护服务器代为跑步并提交创高成绩，与电费守护共用服务器和设备连接凭证。
-/// 主页只放状态与操作：状态卡（进行中任务的进度/取消；就绪时卡内「开始跑步」，二次确认）→
-/// 设置（创高账号 push、跑步配置 / 定时 sheet 编辑）→ 记录（最近一次、跑步任务、创高成绩）。
-/// 「开始跑步」不放底部通栏（用户反馈容易误触），也不在页面上画地图
+/// 本页（校园页入口）只管「使用」：状态卡（进行中任务的进度/取消；就绪时卡内「开始跑步」，二次确认；
+/// 未完成设置时卡内「前往设置」）→ 记录（最近一次、跑步任务、创高成绩）。
+/// 创高账号、跑步配置、定时与清空数据在「校园跑设置」（ChingaoGuardianPage，守护页的校园跑入口），
+/// 本页右上角齿轮也能进入。「开始跑步」不放底部通栏（用户反馈容易误触），也不在页面上画地图
 struct ChingaoPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
     var body: some View {
-        ChingaoPageContent(guardian: environment.guardian, scuUsername: environment.authBus.username)
+        ChingaoPageContent(guardian: environment.guardian)
     }
 }
 
 private struct ChingaoPageContent: View {
     @ObservedObject var guardian: GuardianManager
-    let scuUsername: String?
     @StateObject private var model: ChingaoModel
 
     @State private var pending: Pending?
@@ -22,11 +22,10 @@ private struct ChingaoPageContent: View {
     @State private var failedRun: ChingaoRun?
     @State private var confirmStart = false
     @State private var confirmCancel = false
-    @State private var editor: Editor?
+    @State private var showSettings = false
 
-    init(guardian: GuardianManager, scuUsername: String?) {
+    init(guardian: GuardianManager) {
         self.guardian = guardian
-        self.scuUsername = scuUsername
         _model = StateObject(wrappedValue: ChingaoModel.live(guardian: guardian))
     }
 
@@ -38,13 +37,25 @@ private struct ChingaoPageContent: View {
         Form {
             if connected, model.availability == .ready, let status {
                 statusSection(status)
-                settingsSection(status)
                 historySection(status)
             }
         }
         .overlay { gateOverlay }
         .navigationTitle("校园跑")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if connected, model.availability == .ready {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("校园跑设置", systemImage: "gearshape") {
+                        showSettings = true
+                    }
+                }
+            }
+        }
+        // 与设置页共享同一个模型：保存后返回本页立即回显
+        .navigationDestination(isPresented: $showSettings) {
+            ChingaoGuardianPage(model: model)
+        }
         .refreshable {
             await model.load()
         }
@@ -55,12 +66,6 @@ private struct ChingaoPageContent: View {
         // 有活动任务时轮询，状态变化（准备 → 跑步 → 提交 → 确认）重新计时
         .task(id: activeRun.map { "\($0.id)/\($0.state.rawValue)" }) {
             await model.pollWhileActive()
-        }
-        .sheet(item: $editor) { editor in
-            switch editor {
-            case .config: ChingaoConfigEditor(model: model)
-            case .schedule: ChingaoScheduleEditor(model: model)
-            }
         }
         .alert("操作失败", isPresented: .init(
             get: { actionError != nil },
@@ -96,33 +101,7 @@ private struct ChingaoPageContent: View {
             }
             .stateOverlayBackground()
         } else {
-            switch model.availability {
-            case .loading:
-                ProgressView()
-                    .stateOverlayBackground()
-            case .unsupported:
-                ContentUnavailableView {
-                    Label("服务器未提供校园跑", systemImage: "arrow.up.circle")
-                } description: {
-                    Text("请把守护服务器更新到最新镜像后重试。")
-                } actions: {
-                    Button("重试") { Task { await model.load() } }
-                        .buttonStyle(.borderedProminent)
-                }
-                .stateOverlayBackground()
-            case .failed(let message):
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: message)
-                } actions: {
-                    Button("重试") { Task { await model.load() } }
-                        .buttonStyle(.borderedProminent)
-                }
-                .stateOverlayBackground()
-            case .ready:
-                EmptyView()
-            }
+            ChingaoAvailabilityOverlay(model: model)
         }
     }
 
@@ -168,6 +147,8 @@ private struct ChingaoPageContent: View {
                 }
             } else if status.credentialsSet && status.config.isConfigured {
                 startButton(status)
+            } else {
+                cardButton("前往设置") { showSettings = true }
             }
 
             if let error = model.refreshError {
@@ -180,13 +161,26 @@ private struct ChingaoPageContent: View {
 
     /// 卡内的开始按钮：只在就绪且没有进行中任务时出现，点按后二次确认（不做常驻底部通栏，防误触）
     private func startButton(_ status: ChingaoStatus) -> some View {
-        Button {
+        cardButton("开始跑步", isLoading: pending == .start) {
             confirmStart = true
-        } label: {
+        }
+        .disabled(pending != nil)
+        .confirmationDialog("现在开始跑步？", isPresented: $confirmStart, titleVisibility: .visible) {
+            Button("开始跑步") { start() }
+        } message: {
+            Text(startMessage(status))
+        }
+    }
+
+    /// 状态卡内的通栏胶囊按钮（开始跑步 / 前往设置）
+    private func cardButton(
+        _ title: LocalizedStringKey, isLoading: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
             ZStack {
-                Text("开始跑步")
-                    .opacity(pending == .start ? 0 : 1)
-                if pending == .start {
+                Text(title)
+                    .opacity(isLoading ? 0 : 1)
+                if isLoading {
                     ProgressView()
                 }
             }
@@ -196,13 +190,7 @@ private struct ChingaoPageContent: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
-        .disabled(pending != nil)
         .padding(.vertical, 4)
-        .confirmationDialog("现在开始跑步？", isPresented: $confirmStart, titleVisibility: .visible) {
-            Button("开始跑步") { start() }
-        } message: {
-            Text(startMessage(status))
-        }
     }
 
     /// 跑步进度：已跑/剩余，每秒刷新（结束时刻由服务端给出，按绝对时刻计算）
@@ -254,71 +242,8 @@ private struct ChingaoPageContent: View {
                 Text("下次 \(ChingaoFormat.dateTime(next))")
             }
         case .idle:
-            Text("可以手动开始，或开启定时自动跑步")
+            Text(verbatim: model.planSummary(status.config))
         }
-    }
-
-    // MARK: - 设置
-
-    private func settingsSection(_ status: ChingaoStatus) -> some View {
-        Section("设置") {
-            NavigationLink {
-                ChingaoAccountPage(model: model, scuUsername: scuUsername)
-            } label: {
-                settingLabel("创高账号", systemImage: "person.crop.circle") {
-                    if status.credentialsSet {
-                        Text(verbatim: status.username)
-                    } else {
-                        Text("未上传").foregroundStyle(.orange)
-                    }
-                }
-            }
-            Button {
-                editor = .config
-            } label: {
-                settingLabel("跑步配置", systemImage: "slider.horizontal.3", chevron: true) {
-                    if status.config.isConfigured {
-                        Text(verbatim: configSummary(status.config))
-                    } else {
-                        Text("未设置").foregroundStyle(.orange)
-                    }
-                }
-            }
-            Button {
-                editor = .schedule
-            } label: {
-                settingLabel("定时", systemImage: "alarm", chevron: true) {
-                    if !status.config.isConfigured {
-                        Text("先完成跑步配置")
-                    } else if status.config.schedule.enabled {
-                        Text(verbatim: status.config.schedule.summary)
-                    } else {
-                        Text("未开启")
-                    }
-                }
-            }
-            .disabled(!status.config.isConfigured)
-        }
-    }
-
-    private func settingLabel<Value: View>(
-        _ title: LocalizedStringKey, systemImage: String, chevron: Bool = false,
-        @ViewBuilder value: () -> Value
-    ) -> some View {
-        ChingaoSettingRow(title: title, systemImage: systemImage, chevron: chevron, value: value())
-    }
-
-    /// 预计结束里程 · 场地；场地未加载时先显示距离驱动模式
-    private func configSummary(_ config: ChingaoConfig) -> String {
-        let target: String
-        if let field = model.field(id: config.fieldID) {
-            let km = ChingaoFormat.number(ChingaoEstimate.distanceMeters(options: config.options, field: field, conservative: false) / 1000, digits: 2...2)
-            target = String(localized: "约 \(km) 公里")
-        } else {
-            target = String(localized: "按距离结束")
-        }
-        let place = model.field(id: config.fieldID)?.name ?? model.route(id: config.routeID)?.name
-        return [target, place].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - 记录
@@ -385,47 +310,10 @@ private struct ChingaoPageContent: View {
     }
 }
 
-/// 设置行：图标 + 标题 + 右侧取值（sheet 行手动补 chevron，与 push 行观感一致）。
-/// 用 Color.primary/secondary 而非层级样式：Button 里的 .primary/.secondary 会解析成主题色；
-/// 也因此禁用态要自己变灰
-private struct ChingaoSettingRow<Value: View>: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    let chevron: Bool
-    let value: Value
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 26)
-            Text(title)
-                .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-            Spacer(minLength: 8)
-            value
-                .foregroundStyle(Color.secondary)
-                .lineLimit(1)
-            if chevron {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color(.tertiaryLabel))
-            }
-        }
-        .opacity(isEnabled ? 1 : 0.6)
-        .contentShape(Rectangle())
-    }
-}
-
 // MARK: - 页面状态类型
 
 private enum Pending {
     case start, cancel
-}
-
-private enum Editor: String, Identifiable {
-    case config, schedule
-    var id: String { rawValue }
 }
 
 /// 状态卡头部（「守护」页的校园跑功能行同口径）
