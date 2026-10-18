@@ -8,23 +8,18 @@
 
 ## 0. 部署一台自己的服务器（一次性，约 10 分钟）
 
-需要：一台 VPS（1GB 内存即可，国内云；注意校园网防火墙对机房 IP 不拦 payapp，本仓库已在腾讯云实测）、
-一个域名（¥8/年起，A 记录指到 VPS）。
-
-> ⚠️ **ICP 备案（重要）**：域名指向国内服务器必须完成 ICP 备案，否则腾讯会在检测后
-> 拦截该域名的 80/443 流量（App 表现为「TLS 错误/安全连接失败」，浏览器 80 端口被导向
-> DNSPod webblock 页）。备案审核约 1–2 周；期间可用**非标端口 8443 过渡**（部署配置已内置）：
-> App 服务器地址填 `https://你的域名:8443`。备案通过后 443 自动恢复，地址去掉端口即可。
-
-就一条命令（密钥自动生成，见仓库 `server/README.md`）：
+需要一台可以访问学校接口的服务器，安装 Docker（含 Compose）。完整部署说明见
+[Guardian 服务端 README](../server/README.md)。
 
 ```bash
-# 服务器上（装好 Docker，域名 A 记录已指过来）
-git clone <仓库> && cd BugaoshanSwift/server
-./setup.sh guardian.yourdomain.com 你的学号
+# 将 server/ 放在 ~/docker/guardian
+cd ~/docker/guardian
+./setup.sh 你的学号
+curl -f http://127.0.0.1:1896/v1/health
 ```
 
-脚本最后会打印**服务器地址**（`guardian.yourdomain.com`）和允许连接的学号。这台服务器只接受这一个学号，
+后端默认提供 HTTP 1896，OCR 仅在容器网络内使用。App 接入时使用部署环境提供的 HTTPS 地址，
+例如 `https://guardian.yourdomain.com`。这台服务器只接受部署时指定的学号，
 App 连接时会用该学号的统一认证密码验证身份，不需要再记任何令牌。
 
 ## 1. 绑定电费房间（App 内前置，一次即可）
@@ -38,7 +33,7 @@ App 连接时会用该学号的统一认证密码验证身份，不需要再记�
 
 前提：已在「我的」页登录统一身份认证，且登录的学号就是部署时填的学号。
 
-- 服务器地址：`https://guardian.yourdomain.com`（缺 `https://` 会自动补；未备案期间用 `https://guardian.yourdomain.com:8443`）
+- 服务器地址：`https://guardian.yourdomain.com`（填写实际 HTTPS 地址及端口，缺 `https://` 会自动补）
 - 统一认证账号：自动显示当前登录的学号
 - 统一认证密码：登录时勾选了「记住密码」就不用填；否则在密码框里输入
 - 点「连接并验证」——学号不符、密码不对都会明确报错；成功后「守护」页列出各项守护（电费守护、校园跑），点「电费守护」继续下面的步骤

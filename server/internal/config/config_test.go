@@ -8,6 +8,19 @@ import (
 	"testing"
 )
 
+func TestHTTPListenAddress(t *testing.T) {
+	t.Setenv("GUARDIAN_ADDR", "")
+	cfg, err := FromEnv(false)
+	if err != nil || cfg.Addr != ":1896" {
+		t.Fatalf("默认 HTTP 地址应为 :1896: cfg=%+v, err=%v", cfg, err)
+	}
+	t.Setenv("GUARDIAN_ADDR", "127.0.0.1:9000")
+	cfg, err = FromEnv(false)
+	if err != nil || cfg.Addr != "127.0.0.1:9000" {
+		t.Fatalf("应保留显式监听地址: cfg=%+v, err=%v", cfg, err)
+	}
+}
+
 func TestStudentIDMustBeExplicit(t *testing.T) {
 	t.Setenv("GUARDIAN_STUDENT_ID", "")
 	if _, err := FromEnv(true); err == nil {

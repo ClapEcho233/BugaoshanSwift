@@ -25,7 +25,7 @@
 └──────────────────────┘◄───────┤  ├─ SQLite                           │
                                 │  └─ APNs 推送(p8)                    │
                                 │ ocr-sidecar (Python FastAPI+ddddocr) │
-                                │ caddy (TLS)                          │
+                                │ HTTP API (:1896)                     │
                                 └──────────────────────────────────────┘
 ```
 
@@ -96,7 +96,7 @@ GET    /v1/health             -- 公开探活
 | ~~M0~~ | Go 移植登录+查询链，`cmd/probe` CLI 实测（本机 + VPS） | ✅ 双环境通过；SM2 对拍通过（含真实公钥烟测）；VPS 出口无 483；OCR 首错率约 1/2，3 次预算内自动换码可兜住 |
 | ~~M1~~ | 服务端骨架：用户/信封加密/调度/告警/APNs/存储 | ✅ 全部单测绿 + 真实账号本地冒烟（注册→凭据→守护→ForcePoll→样本入库） |
 | ~~M2~~ | App 端：ServerClient、同步、record 策略、设置页 | ✅ 240/240 单测绿；推送 entitlement 就位 |
-| ~~M3~~ | 加固：审计、备份、监控、AGPL 合规 | ✅ admin audit/backup/healthcheck + compose/caddy/备份脚本/监控文档 |
+| ~~M3~~ | 加固：审计、备份、监控、AGPL 合规 | ✅ admin audit/backup/healthcheck + Docker Compose/备份脚本/监控文档 |
 
 ## 8. 已核对实现事实（移植基准）
 

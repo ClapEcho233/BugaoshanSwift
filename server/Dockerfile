@@ -11,4 +11,5 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/guardian ./cmd/guardian
 FROM alpine:3.20
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/guardian /app/guardian
+EXPOSE 1896
 ENTRYPOINT ["/app/guardian"]

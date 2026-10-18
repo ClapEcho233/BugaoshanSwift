@@ -1,27 +1,21 @@
-# 电费守护服务端（自包含：Caddy 配置内联，镜像走 Docker Hub，无外部配置文件）
-#
-# 首次部署：./setup.sh <域名> <学号>（或编辑 .env 后 docker compose up -d）
-# 数据全在 ./data/（数据库/密钥/样本）与 ./caddy-data/（证书）——备份这两个目录即可整体迁移
-#
-# 服务端发布流程（修改代码后）：见 ../AGENTS.md 服务端小节
+# 守护 HTTP 服务默认监听宿主机 :1896，OCR 仅供容器内部访问。
+# 数据库、密钥和历史样本保存在 ./data，迁移还需保留 .env 中的原 KEK。
 services:
   guardian:
-    image: clapecho233/bugaoshanswift:latest
+    image: ${GUARDIAN_IMAGE:-clapecho233/bugaoshanswift:latest}
     restart: unless-stopped
     command: ["serve"]
     env_file: .env
     environment:
-      GUARDIAN_ADDR: ":8080"
+      GUARDIAN_ADDR: ":1896"
       GUARDIAN_DB: /data/guardian.db
       GUARDIAN_OCR_URL: http://ocr:8000
       GUARDIAN_STUDENT_ID: ${GUARDIAN_STUDENT_ID:?请在 .env 中设置统一认证学号}
     volumes:
-      - ./data:/data # guardian.db / guardian.env（密钥自举）——删容器不丢数据
+      - ./data:/data
       - ${GUARDIAN_APNS_KEY_PATH:-/dev/null}:/secrets/apns.p8:ro
     ports:
-      - "127.0.0.1:8080:8080" # 仅宿主机回环（运维/验证）；公网走 caddy
-    expose:
-      - "8080"
+      - "1896:1896"
     healthcheck:
       test: ["CMD", "/app/guardian", "admin", "healthcheck"]
       interval: 60s
@@ -30,45 +24,7 @@ services:
       start_period: 10s
 
   ocr:
-    build: ./ocr-sidecar # 验证码识别（仅重登时触发；首次 up 时本地构建）
+    build: ./ocr-sidecar
     restart: unless-stopped
     expose:
       - "8000"
-
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "8443:8443" # 未备案域名过渡端口（拦截只针对 80/443）；备案后可删
-    environment:
-      GUARDIAN_DOMAIN: ${GUARDIAN_DOMAIN:-guardian.example.com}
-    configs:
-      - source: caddyfile
-        target: /etc/caddy/Caddyfile
-    volumes:
-      - ./caddy-data:/data # Let's Encrypt 证书（迁移服务器时连同 data/ 一起拷）
-      - ./caddy-config:/config
-    depends_on:
-      - guardian
-
-configs:
-  caddyfile:
-    content: |
-      {$$GUARDIAN_DOMAIN} {
-      	reverse_proxy guardian:8080
-      	header {
-      		Strict-Transport-Security "max-age=31536000"
-      		X-Content-Type-Options "nosniff"
-      		Referrer-Policy "no-referrer"
-      	}
-      }
-      https://{$$GUARDIAN_DOMAIN}:8443 {
-      	reverse_proxy guardian:8080
-      	header {
-      		Strict-Transport-Security "max-age=31536000"
-      		X-Content-Type-Options "nosniff"
-      		Referrer-Policy "no-referrer"
-      	}
-      }

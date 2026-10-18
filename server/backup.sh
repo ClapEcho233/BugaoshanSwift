@@ -1,7 +1,8 @@
 #!/bin/sh
-# 每日备份：VACUUM INTO 一致快照 + 保留 7 天。
+# 每日数据库备份：VACUUM INTO 一致快照 + 保留 7 天。
+# 另需离线保留 .env 与 data/guardian.env（原 KEK），否则无法恢复加密凭据。
 # crontab 示例（服务器上）：
-#   0 4 * * * /opt/guardian/backup.sh >> /var/log/guardian-backup.log 2>&1
+#   0 4 * * * /root/docker/guardian/backup.sh >> /var/log/guardian-backup.log 2>&1
 set -eu
 cd "$(dirname "$0")"
 

@@ -1,3 +1,13 @@
 __pycache__/
 *.pyc
 guardian-linux
+
+# 部署状态与密钥不入库
+.env
+data/
+backups/
+nginx/acme/
+nginx/certs/
+nginx/ech/
+nginx/secrets/
+nginx/.env

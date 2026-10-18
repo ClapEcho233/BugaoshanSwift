@@ -1,0 +1,17 @@
+# 仅在使用独立 NGINX 项目时，从 ~/docker/guardian 加载此覆盖配置：
+# docker compose -f docker-compose.yml -f ../nginx/guardian.override.yml up -d
+# 先创建外部网络 guardian_proxy；也可在守护 .env 中持久设置：
+# COMPOSE_FILE=docker-compose.yml:../nginx/guardian.override.yml
+services:
+  guardian:
+    ports: !reset []
+    expose:
+      - "1896"
+    networks:
+      - default
+      - guardian_proxy
+
+networks:
+  guardian_proxy:
+    name: guardian_proxy
+    external: true

@@ -12,7 +12,7 @@ import (
 )
 
 type Config struct {
-	// Addr HTTP 监听地址（默认 :8080，生产由 caddy 反代）
+	// Addr HTTP 监听地址（默认 :1896，生产由独立 NGINX 反代）
 	Addr string
 	// DBPath SQLite 路径（默认 ./guardian.db；容器内 /data/guardian.db）
 	DBPath string
@@ -40,7 +40,7 @@ type Config struct {
 func FromEnv(strict bool) (*Config, error) {
 	c := &Config{
 		StudentID:        strings.TrimSpace(os.Getenv("GUARDIAN_STUDENT_ID")),
-		Addr:             envOr("GUARDIAN_ADDR", ":8080"),
+		Addr:             envOr("GUARDIAN_ADDR", ":1896"),
 		DBPath:           envOr("GUARDIAN_DB", "guardian.db"),
 		OCRURL:           envOr("GUARDIAN_OCR_URL", "http://127.0.0.1:8000"),
 		APNSKeyPath:      os.Getenv("GUARDIAN_APNS_KEY_PATH"),

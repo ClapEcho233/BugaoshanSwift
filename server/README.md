@@ -30,7 +30,7 @@ server/
 │   ├── guardian/       电费调度引擎（间隔网格对齐 + 指数退避 + 滞回告警）
 │   └── api/            HTTP API v1（首次认证、密钥协商、设备凭证认证）
 ├── ocr-sidecar/        Python FastAPI + ddddocr（验证码识别，py3.10–3.12）
-├── docker-compose.yml  自包含部署（镜像走 Docker Hub，Caddy 配置内联）
+├── docker-compose.yml  守护 HTTP 服务（默认 :1896）与 OCR
 ├── Dockerfile          服务端镜像构建（发布到 clapecho233/bugaoshanswift）
 ├── setup.sh            一键部署入口；backup.sh 每日备份
 └── .env.example        配置样例（学号必填，KEK 可自动生成）
@@ -44,22 +44,32 @@ go run ./cmd/probe                  # M0 探测 CLI（真实账号验证登录/�
 cd ocr-sidecar && uvicorn app:app   # OCR sidecar（先 pip install -r requirements.txt）
 ```
 
-## 部署（VPS，一条命令）
+## 部署（Docker Compose）
 
-前提：装好 Docker（`apt install -y docker.io docker-compose-plugin git`）+ 一个域名 A 记录指到 VPS（80/443/8443 放行）
-+ **NTP 时钟同步**（`apt install -y chrony`——整点轮询与采样时间戳依赖准确时钟，裸机默认无 NTP 会缓慢漂移）。
-`GUARDIAN_STUDENT_ID` 必填；加密主密钥 KEK 可在首启自动生成并持久化到数据卷。
-
-> ⚠️ **ICP 备案**：国内服务器 + 未备案域名，腾讯会在检测后拦截该域名的 80/443（App 报
-> TLS 错误、80 端口 302 到 dnspod webblock 页）。备案完成前用 **8443 过渡端口**（compose
-> 已配置）：App 服务器地址填 `https://<域名>:8443`。备案通过后 443 自动恢复。
+服务器需安装 Docker（含 Compose）和 Git。Guardian 从 Docker Hub 拉取已发布镜像，
+OCR sidecar 首次启动时由 Compose 构建。默认提供 HTTP `:1896`，OCR 仅供容器内部访问。
 
 ```bash
-git clone <本仓库> && cd BugaoshanSwift/server
-./setup.sh guardian.yourdomain.com 你的学号     # 拉镜像 + 起服务 + 配置允许的学号
+git clone https://github.com/ClapEcho233/BugaoshanSwift.git
+mkdir -p ~/docker/guardian
+cp -R BugaoshanSwift/server/. ~/docker/guardian/
+cd ~/docker/guardian
+./setup.sh 你的学号
+
+# 验证 HTTP 连接
+curl -f http://127.0.0.1:1896/v1/health
 ```
 
-App 端：我的 → 设置 → 服务 → 守护 → 填服务器地址 →「连接并验证」（学号检查 → 用本机保存的统一认证密码或手输密码握手 → 协商本机凭证）。
+脚本创建 `.env`、写入允许连接的学号、启动服务并检查健康状态；已有 `.env` 和数据会保留。
+加密主密钥未配置时，首次启动自动生成并保存到 `data/guardian.env`。
+也可手动复制 `.env.example` 为 `.env`，填写 `GUARDIAN_STUDENT_ID` 后运行
+`docker compose pull guardian && docker compose up -d --build`。
+
+健康接口返回 `{"ok":true,...}` 即部署成功；其他机器可用 `http://服务器IP:1896/v1/health` 检查连通性，
+按需在防火墙允许 TCP 1896。HTTP 不加密传输，涉及密码和设备凭证的请求应在可信网络中使用。
+
+常用配置见 `.env.example`：`GUARDIAN_STUDENT_ID` 必填；`GUARDIAN_IMAGE` 可固定镜像版本，
+`GUARDIAN_POLL_INTERVAL` 调整采样间隔。持久化数据位于 `data/`，升级时保留该目录和 `.env`。
 
 ### 服务端发布流程（修改代码后）
 
@@ -72,10 +82,8 @@ docker buildx build --platform linux/amd64 -f Dockerfile \
   -t clapecho233/bugaoshanswift:latest -t clapecho233/bugaoshanswift:<版本号> --push .
 
 # 服务器
-cd /opt/guardian && docker compose pull && docker compose up -d
+cd ~/docker/guardian && docker compose pull guardian && docker compose up -d
 ```
-
-另：国内网络给服务器 Docker 配镜像加速（/etc/docker/daemon.json 加 registry-mirrors，如腾讯云 mirror.ccs.tencentyun.com）；Docker Hub 拉取慢时给镜像地址加国内加速前缀。
 
 ### App 端接入
 
@@ -95,14 +103,19 @@ cd /opt/guardian && docker compose pull && docker compose up -d
 ```bash
 # 每日备份（VACUUM INTO 一致快照，无需停服；保留 7 天）
 ./backup.sh
-# crontab: 0 4 * * * cd /opt/guardian && ./backup.sh
+# crontab: 0 4 * * * cd /root/docker/guardian && ./backup.sh
 
 # 恢复：
 docker compose down
-docker compose run --rm -v "$(pwd)/backups/guardian-XXXX.db:/restore.db" guardian \
-  sh -c 'cp /restore.db /data/guardian.db'
+cp backups/guardian-XXXX.db data/guardian.db
+rm -f data/guardian.db-wal data/guardian.db-shm
 docker compose up -d
 ```
+
+数据库快照不包含密钥：必须另存 `.env` 和 `data/guardian.env` 中的原 KEK。
+完整迁移时先停止旧实例，再整体复制 `data/`、`.env` 和必要的 APNs 文件；
+核对归档 SHA-256、SQLite `integrity_check`、各表行数及原密钥后，才能在新机启动并清理旧服务。
+不要同时启动两台守护调度器。启动前核对创高配置的定时开关与未结束任务，避免迁移触发真实运动提交。
 
 ### 监控
 
