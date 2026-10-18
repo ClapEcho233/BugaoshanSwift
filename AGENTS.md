@@ -228,6 +228,7 @@ CourseWidget/             # WidgetKit 小组件：App Group 直读 SQLite，4 �
 - `safeAreaBar` 这类按内容定高的顶栏里不要放裸 `Color.clear` 占位：它纵向可伸展，会把顶栏撑满整屏、内容全被压到屏幕底（校历星期表头踩过）
 - 判断 App 是否钉选语言要读 App 偏好域（`persistentDomain(forName: bundleId)?["AppleLanguages"]`，见 `AppLanguageOverride`）：`UserDefaults.standard.stringArray(forKey: "AppleLanguages")` 是合并查找，未覆盖时会落到全局域的系统语言列表（如 `zh-Hans-US`），把「跟随系统」误判成钉选；系统每-App 语言设置写的是带地区标识，回显前要归一到 Picker tag。语言页曾因此 + onChange 把 onAppear 的初始化赋值当成用户选择，一进页面就写覆盖并弹「需要重启」——会写存储的 Picker 用自定义 Binding 在 set 里处理，不用 onChange
 - WKWebView 不是 KVC 合规的：绝不能 `setValue(_:forKey:)` 自造属性（通知页曾因此必崩）；`estimatedProgress` 用 `NSKeyValueObservation` 回调直接更新 `@State`
+- **选文件不用 SwiftUI `.fileImporter`，用 `.documentPicker(isPresented:contentTypes:onPick:)`**（`App/DocumentPicker.swift`，UIKit `UIDocumentPickerViewController` + `asCopy: true`，回调拿到临时副本、返回后即删）。2026-10-18 用户反馈真机上校园跑导入路线时 .gpx/.kml 高亮却点不中；同一 `.fileImporter` 在 27.0 模拟器「我的 iPhone」里能选，未能本机复现，开发者论坛有同款「只有真 iPhone 点了无反应、回调不触发，换 UIKit 选择器即好」的报告，所以综测附件也一并换掉。另外 iOS 没有系统声明的 GPX/KML 类型，`UTType(filenameExtension:)` 得到的是 `dyn.…` 动态类型（选择器里显示「?」图标），iCloud 云盘等来源对动态类型不可靠：`Info.plist` 以 `UTImportedTypeDeclarations` 补了 `com.topografix.gpx` / `com.google.earth.kml`（其他 GPX 类 App 通用的标识），代码再并上扩展名实际解析到的类型（别的 App 以其他标识抢先声明扩展名时文件按它的类型标记）。新增需要的文件类型照此登记；改动这条链路要真机验证
 
 ## 权威参考文档
 

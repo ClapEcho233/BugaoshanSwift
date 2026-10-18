@@ -974,15 +974,11 @@ struct QeSignPage: View {
             }
             .ignoresSafeArea()
         }
-        .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.data]) { result in
-            if case .success(let url) = result {
-                let secured = url.startAccessingSecurityScopedResource()
-                defer { if secured { url.stopAccessingSecurityScopedResource() } }
-                if let data = try? Data(contentsOf: url) {
-                    attachmentName = url.lastPathComponent
-                    attachmentData = data
-                    Task { await uploadAttachment(data, name: url.lastPathComponent) }
-                }
+        .documentPicker(isPresented: $showFileImporter, contentTypes: [.data]) { url in
+            if let data = try? Data(contentsOf: url) {
+                attachmentName = url.lastPathComponent
+                attachmentData = data
+                Task { await uploadAttachment(data, name: url.lastPathComponent) }
             }
         }
     }

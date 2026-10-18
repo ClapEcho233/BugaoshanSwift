@@ -49,8 +49,8 @@ struct ChingaoRoutesPage: View {
         .listRefreshable {
             await model.loadRoutes()
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: Self.trackTypes) { result in
-            pick(result)
+        .documentPicker(isPresented: $importing, contentTypes: Self.trackTypes) { url in
+            pick(url)
         }
         .sheet(item: $pendingFile) { file in
             ChingaoRouteUploadSheet(model: model, file: file) { route in
@@ -119,28 +119,28 @@ struct ChingaoRoutesPage: View {
 
     // MARK: - 导入
 
-    /// KML / GPX 多为动态 UTI，按扩展名构造
+    /// iOS 没有系统声明的 GPX/KML 类型，Info.plist 以 UTImportedTypeDeclarations 补了
+    /// `com.topografix.gpx` / `com.google.earth.kml`（其他 GPX 类 App 的通用标识）。另一个 App 以别的
+    /// 标识抢先声明了扩展名时，系统按它的类型标记文件，所以再并上扩展名实际解析到的类型
     private static let trackTypes: [UTType] = {
-        let types = ["kml", "gpx"].compactMap { UTType(filenameExtension: $0) }
-        return types.isEmpty ? [.xml] : types
+        var types = [UTType(importedAs: "com.topografix.gpx"), UTType(importedAs: "com.google.earth.kml")]
+        for ext in ["gpx", "kml"] {
+            if let type = UTType(filenameExtension: ext), !types.contains(type) {
+                types.append(type)
+            }
+        }
+        return types
     }()
 
-    private func pick(_ result: Result<URL, Error>) {
-        switch result {
-        case .success(let url):
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                guard data.count <= 8 << 20 else {
-                    actionError = String(localized: "路线文件不能超过 8 MB")
-                    return
-                }
-                pendingFile = ChingaoPickedFile(name: url.lastPathComponent, data: data)
-            } catch {
-                actionError = error.localizedDescription
+    private func pick(_ url: URL) {
+        do {
+            let data = try Data(contentsOf: url)
+            guard data.count <= 8 << 20 else {
+                actionError = String(localized: "路线文件不能超过 8 MB")
+                return
             }
-        case .failure(let error):
+            pendingFile = ChingaoPickedFile(name: url.lastPathComponent, data: data)
+        } catch {
             actionError = error.localizedDescription
         }
     }
