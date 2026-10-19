@@ -177,7 +177,7 @@ func TestClientLoginAndLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(loggedIn, account) {
+	if loggedIn.Token != account.Token || loggedIn.Info != account.Info {
 		t.Error("account did not preserve login profile")
 	}
 	fields, err := client.Fields(ctx, loggedIn)
@@ -290,6 +290,7 @@ func TestLoginErrorsOnlyRejectConfirmedAuthenticationFailures(t *testing.T) {
 		{"parameters", 200, 400, false},
 		{"authentication", 200, 401, true},
 		{"permission", 200, 403, true},
+		{"expired session", 200, 2001, true},
 		{"rate limit", 200, 429, false},
 		{"server failure", 200, 500, false},
 		{"gateway failure", 200, 502, false},
@@ -322,6 +323,88 @@ func TestLoginErrorsOnlyRejectConfirmedAuthenticationFailures(t *testing.T) {
 				t.Fatalf("login error disclosed upstream secrets: %v", err)
 			}
 		})
+	}
+}
+
+func TestExpiredSessionCodeIsAuthenticationFailure(t *testing.T) {
+	for _, code := range []string{`2001`, `"2001"`} {
+		t.Run(code, func(t *testing.T) {
+			now := time.Now()
+			server := newFixtureServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprintf(w, `{"code":%s,"message":"token=%s password=test-password","data":null}`, code, testSecret)
+			}))
+			client := NewClientWithHTTP(server.URL, server.URL, server.Client())
+			_, err := client.Records(context.Background(), fixtureAccount(now))
+			var apiErr *APIError
+			if !errors.Is(err, ErrAuth) || !errors.As(err, &apiErr) || apiErr.Code != 2001 {
+				t.Fatalf("2001 应保留错误码并触发登录恢复: %v", err)
+			}
+			if strings.Contains(err.Error(), testSecret) || strings.Contains(err.Error(), "test-password") {
+				t.Fatal("错误信息不能回显上游凭据")
+			}
+		})
+	}
+}
+
+func TestLoginCookiesAreRetainedRotatedAndIsolated(t *testing.T) {
+	now := time.Now()
+	logins, reads := 0, 0
+	server := newFixtureServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/cgapp/api/school":
+			if len(r.Cookies()) != 0 {
+				t.Error("学校查询不能携带其他登录会话的 Cookie")
+			}
+			fmt.Fprint(w, `{"code":200,"data":[{"code":"SCU","provinceCode":"51","randomCode":"22"}]}`)
+		case "/cgapp-server/api/f/v6/login":
+			if len(r.Cookies()) != 0 {
+				t.Error("重新登录不能复用旧会话的 Cookie")
+			}
+			logins++
+			http.SetCookie(w, &http.Cookie{Name: "SESSION", Value: fmt.Sprint(logins), Path: "/cgapp-server/", HttpOnly: true, Secure: true})
+			raw, _ := json.Marshal(fixtureAccount(now))
+			fmt.Fprintf(w, `{"code":200,"data":%s}`, raw)
+		case "/cgapp-server/api/l/v7/sportlist":
+			reads++
+			want := []string{"1", "rotated", "2", "rotated"}[reads-1]
+			cookie, err := r.Cookie("SESSION")
+			if err != nil || cookie.Value != want {
+				t.Errorf("第 %d 次查询丢失对应会话的 Cookie", reads)
+			}
+			if reads == 1 {
+				http.SetCookie(w, &http.Cookie{Name: "SESSION", Value: "rotated", Path: "/cgapp-server/", HttpOnly: true, Secure: true})
+			}
+			fmt.Fprint(w, `{"code":200,"data":[]}`)
+		default:
+			t.Fatalf("意外请求: %s", r.URL.Path)
+		}
+	}))
+	client := NewClientWithHTTP(server.URL+"/cgapp-server/", server.URL+"/cgapp/", server.Client())
+	ctx := context.Background()
+	first, err := client.Login(ctx, "student", "test-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := client.Records(ctx, first); err != nil {
+			t.Fatal(err)
+		}
+	}
+	second, err := client.Login(ctx, "student", "new-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range []*Account{second, first} {
+		if _, err := client.Records(ctx, account); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if logins != 2 || reads != 4 {
+		t.Fatalf("请求次数错误: 登录 %d / 查询 %d", logins, reads)
+	}
+	encoded, err := json.Marshal(first)
+	if err != nil || strings.Contains(string(encoded), "SESSION") || strings.Contains(string(encoded), "rotated") {
+		t.Fatal("Cookie 不得参与账号序列化")
 	}
 }
 

@@ -53,6 +53,9 @@ type Engine struct {
 	chooseDistance func(chingao.Field, float64) (float64, error)
 }
 
+// 请求前留出一次上游请求的时间，避免携带即将到期的 token。
+const sessionRefreshLeeway = 30 * time.Second
+
 func New(st *store.Store, client Client, kek []byte, log httpclient.Logger, push guardian.Pusher) *Engine {
 	return &Engine{store: st, client: client, kek: kek, log: log, push: push, now: time.Now, chooseDistance: naturalDistanceTarget}
 }
@@ -107,13 +110,18 @@ func (e *Engine) SetCredentials(ctx context.Context, username, password string) 
 }
 
 func (e *Engine) session(ctx context.Context) (*chingao.Account, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	c, err := e.store.GetChingaoCredentials()
 	if err != nil {
 		return nil, err
 	}
-	if e.account != nil && e.account.Valid(e.now()) && principal(e.account) == c.Principal {
+	if e.account != nil && e.account.Valid(e.now().Add(sessionRefreshLeeway)) && principal(e.account) == c.Principal {
 		return e.account, nil
 	}
+	// 失效、即将到期或身份不符的会话不能在重登失败后继续留在缓存。
+	e.account = nil
 	password, err := cryptoutil.OpenEnvelope(&cryptoutil.Envelope{EncDEK: c.EncDEK, Body: c.Body}, e.kek)
 	if err != nil {
 		return nil, errors.New("创高凭据解密失败，请重新上传")
@@ -132,19 +140,38 @@ func (e *Engine) session(ctx context.Context) (*chingao.Account, error) {
 
 // read 仅对读取请求做一次失效重登；申请 ID、提交成绩均不在这里重试。
 func (e *Engine) read(ctx context.Context, fn func(*chingao.Account) (json.RawMessage, error)) (json.RawMessage, error) {
-	a, err := e.session(ctx)
+	var raw json.RawMessage
+	err := e.readSession(ctx, func(a *chingao.Account) error {
+		var err error
+		raw, err = fn(a)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	raw, err := fn(a)
-	if errors.Is(err, chingao.ErrAuth) {
-		e.account = nil
+	return raw, nil
+}
+
+// readSession 也供时段检查、预判等无提交副作用的请求使用；调用方须持有 mu。
+func (e *Engine) readSession(ctx context.Context, fn func(*chingao.Account) error) error {
+	a, err := e.session(ctx)
+	if err != nil {
+		return err
+	}
+	for attempt := 0; ; attempt++ {
+		err := fn(a)
+		if !errors.Is(err, chingao.ErrAuth) {
+			return err
+		}
+		e.account = nil // 重试也被拒绝时，同样不能缓存该会话。
+		if attempt == 1 {
+			return err
+		}
 		a, err = e.session(ctx)
-		if err == nil {
-			raw, err = fn(a)
+		if err != nil {
+			return err
 		}
 	}
-	return raw, err
 }
 
 func (e *Engine) Query(ctx context.Context, kind, id, term string) (json.RawMessage, error) {
@@ -314,11 +341,12 @@ func (e *Engine) prepare(ctx context.Context, run *store.ChingaoRun, c Config, r
 	if field.ID == 0 {
 		return invalid("所选跑步场地不存在或不可用")
 	}
-	a, err := e.session(ctx)
-	if err != nil {
+	var allowed bool
+	err = e.readSession(ctx, func(a *chingao.Account) error {
+		var err error
+		allowed, err = e.client.InSportTime(ctx, a, field.ID)
 		return err
-	}
-	allowed, err := e.client.InSportTime(ctx, a, field.ID)
+	})
 	if err != nil {
 		return err
 	}
@@ -353,10 +381,17 @@ func (e *Engine) prepare(ctx context.Context, run *store.ChingaoRun, c Config, r
 	if err != nil {
 		return err
 	}
+	a, err := e.session(ctx)
+	if err != nil {
+		return err
+	}
 	diagnostics.SportsIDRequestedAt = e.now().UnixMilli()
 	run.SportID, err = e.client.SportsID(ctx, a)
 	diagnostics.SportsIDReceivedAt = e.now().UnixMilli()
 	if err != nil {
+		if errors.Is(err, chingao.ErrAuth) {
+			e.account = nil
+		}
 		return err
 	}
 	begin := e.now().Truncate(time.Second)

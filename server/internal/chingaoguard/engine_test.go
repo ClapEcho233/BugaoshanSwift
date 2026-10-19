@@ -38,7 +38,11 @@ type fakeClient struct {
 	logins, fieldCalls, ids, saves, sensors int
 	judgment, records                       json.RawMessage
 	saveError, loginError, sensorError      error
+	fieldError, idError                     error
 	allowed, randomPoints, authOnce         bool
+	timeAuthOnce, prejudgeAuthOnce          bool
+	timeChecks, prejudges                   int
+	idAccount, prejudgeAccount, saveAccount *chingao.Account
 	panicSave, panicPrejudge                bool
 	xh                                      string
 }
@@ -61,6 +65,9 @@ func (f *fakeClient) Fields(context.Context, *chingao.Account) ([]chingao.Field,
 		f.authOnce = false
 		return nil, chingao.ErrAuth
 	}
+	if f.fieldError != nil {
+		return nil, f.fieldError
+	}
 	if f.field != nil {
 		return []chingao.Field{*f.field}, nil
 	}
@@ -68,23 +75,36 @@ func (f *fakeClient) Fields(context.Context, *chingao.Account) ([]chingao.Field,
 }
 
 func (f *fakeClient) InSportTime(context.Context, *chingao.Account, int) (bool, error) {
+	f.timeChecks++
+	if f.timeAuthOnce {
+		f.timeAuthOnce = false
+		return false, chingao.ErrAuth
+	}
 	return f.allowed, nil
 }
 
-func (f *fakeClient) SportsID(context.Context, *chingao.Account) (string, error) {
+func (f *fakeClient) SportsID(_ context.Context, account *chingao.Account) (string, error) {
 	f.ids++
-	return fmt.Sprintf("remote-%d", f.ids), nil
+	f.idAccount = account
+	return fmt.Sprintf("remote-%d", f.ids), f.idError
 }
 
-func (f *fakeClient) Prejudge(_ context.Context, _ *chingao.Account, payload json.RawMessage) (json.RawMessage, error) {
+func (f *fakeClient) Prejudge(_ context.Context, account *chingao.Account, payload json.RawMessage) (json.RawMessage, error) {
+	f.prejudges++
+	f.prejudgeAccount = account
 	f.prejudgePayload = append(json.RawMessage(nil), payload...)
+	if f.prejudgeAuthOnce {
+		f.prejudgeAuthOnce = false
+		return nil, chingao.ErrAuth
+	}
 	if f.panicPrejudge {
 		panic("模拟预判内部异常")
 	}
 	return f.judgment, nil
 }
 
-func (f *fakeClient) Save(_ context.Context, _ *chingao.Account, payload json.RawMessage) (json.RawMessage, error) {
+func (f *fakeClient) Save(_ context.Context, account *chingao.Account, payload json.RawMessage) (json.RawMessage, error) {
+	f.saveAccount = account
 	f.savePayload = append(json.RawMessage(nil), payload...)
 	f.saves++
 	if f.panicSave {
@@ -478,6 +498,163 @@ func TestReadAuthRetryAndPrincipalBinding(t *testing.T) {
 	}
 	if _, err := e.Reconcile(context.Background(), run.ID); !errors.Is(err, store.ErrConflict) {
 		t.Fatal("运行中不能确认尚未提交的任务")
+	}
+}
+
+func TestRejectedFreshSessionIsNotCached(t *testing.T) {
+	e, f, _, _ := setup(t)
+	f.fieldError = chingao.ErrAuth
+	if _, err := e.Query(context.Background(), "fields", "", ""); !errors.Is(err, chingao.ErrAuth) {
+		t.Fatalf("重登后仍失效应返回认证错误: %v", err)
+	}
+	if f.logins != 2 || f.fieldCalls != 2 || e.account != nil {
+		t.Fatalf("单次查询最多重登一次，且不能缓存被拒的新会话: 登录 %d / 查询 %d", f.logins, f.fieldCalls)
+	}
+	f.fieldError = nil
+	if _, err := e.Query(context.Background(), "fields", "", ""); err != nil || f.logins != 3 {
+		t.Fatalf("下一次查询应重新建立会话: %v", err)
+	}
+}
+
+func TestSessionRefreshesBeforeExpiryAndAfterRestart(t *testing.T) {
+	for _, state := range []string{"near expiry", "expired", "restart"} {
+		t.Run(state, func(t *testing.T) {
+			e, f, now, _ := setup(t)
+			switch state {
+			case "near expiry":
+				*now = now.Add(time.Hour - 15*time.Second)
+			case "expired":
+				*now = now.Add(time.Hour)
+			case "restart":
+				e = New(e.store, f, e.kek, quietLog{}, nil)
+				e.now = f.now
+			}
+			if _, err := e.Query(context.Background(), "fields", "", ""); err != nil || f.logins != 2 || f.fieldCalls != 1 {
+				t.Fatalf("查询前应使用加密保存的凭据建立新会话: %v / 登录 %d / 查询 %d", err, f.logins, f.fieldCalls)
+			}
+			if _, err := e.Query(context.Background(), "fields", "", ""); err != nil || f.logins != 2 {
+				t.Fatalf("有效会话应复用: %v", err)
+			}
+		})
+	}
+}
+
+func TestConcurrentQueriesShareSessionRecovery(t *testing.T) {
+	e, f, _, _ := setup(t)
+	f.authOnce = true
+	const count = 8
+	results := make(chan error, count)
+	for range count {
+		go func() {
+			_, err := e.Query(context.Background(), "fields", "", "")
+			results <- err
+		}()
+	}
+	for range count {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.logins != 2 || f.fieldCalls != count+1 {
+		t.Fatalf("并发查询应复用一次重登结果: 登录 %d / 查询 %d", f.logins, f.fieldCalls)
+	}
+}
+
+func TestFailedSessionRefreshDoesNotRetainOldAccount(t *testing.T) {
+	for _, failure := range []string{"login", "principal"} {
+		t.Run(failure, func(t *testing.T) {
+			e, f, now, _ := setup(t)
+			*now = now.Add(time.Hour)
+			if failure == "login" {
+				f.loginError = chingao.ErrAuth
+			} else {
+				f.xh = "other-student"
+			}
+			if _, err := e.Query(context.Background(), "fields", "", ""); err == nil || e.account != nil || f.fieldCalls != 0 {
+				t.Fatalf("重登失败或身份不符时不能保留旧会话或继续查询: %v", err)
+			}
+		})
+	}
+}
+
+func TestRunChecksRecoverAuthenticationAndUseFreshSession(t *testing.T) {
+	for _, stage := range []string{"time check", "prejudge"} {
+		t.Run(stage, func(t *testing.T) {
+			e, f, now, _ := setup(t)
+			old := e.account
+			f.timeAuthOnce = stage == "time check"
+			f.prejudgeAuthOnce = stage == "prejudge"
+			run, err := e.Start(context.Background(), "recover-check")
+			if err != nil || run.State != "running" {
+				t.Fatalf("只读检查失效后应恢复任务: %+v / %v", run, err)
+			}
+			*now = now.Add(2 * time.Minute)
+			if err := e.tick(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			mustState(t, e, run.ID, "completed")
+			if f.logins != 2 || f.ids != 1 || f.saves != 1 || f.saveAccount == old || f.saveAccount != f.prejudgeAccount {
+				t.Fatalf("重登后须用新会话完成预判和一次保存: 登录 %d / ID %d / 保存 %d", f.logins, f.ids, f.saves)
+			}
+			if stage == "time check" && (f.timeChecks != 2 || f.idAccount == old) {
+				t.Fatal("时段检查重登后，申请 ID 必须使用新会话")
+			}
+			if stage == "prejudge" && f.prejudges != 2 {
+				t.Fatal("预判失效后应只重试一次")
+			}
+		})
+	}
+}
+
+func TestRunDoesNotRepeatMutationsAfterAuthenticationFailure(t *testing.T) {
+	for _, stage := range []string{"ID", "save"} {
+		t.Run(stage, func(t *testing.T) {
+			e, f, now, _ := setup(t)
+			if stage == "ID" {
+				f.idError = chingao.ErrAuth
+			} else {
+				f.saveError = chingao.ErrAuth
+			}
+			run, err := e.Start(context.Background(), "auth-mutation")
+			if err != nil {
+				t.Fatal(err)
+			}
+			*now = now.Add(2 * time.Minute)
+			for range 2 {
+				if err := e.tick(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mustState(t, e, run.ID, "failed")
+			wantSaves := 0
+			if stage == "save" {
+				wantSaves = 1
+			}
+			if f.logins != 1 || f.ids != 1 || f.saves != wantSaves || e.account != nil {
+				t.Fatal("写操作被拒只能清缓存，不能自动重登重发")
+			}
+			if _, err := e.Query(context.Background(), "fields", "", ""); err != nil || f.logins != 2 {
+				t.Fatalf("后续查询应重登恢复: %v", err)
+			}
+		})
+	}
+}
+
+func TestReadDoesNotReloginForOtherFailures(t *testing.T) {
+	for _, failure := range []error{
+		errors.New("模拟网络中断"), context.Canceled,
+		&chingao.APIError{Code: 429, Message: "请求限流"},
+		&chingao.APIError{Code: -300, Message: "签名错误"},
+		&chingao.APIError{Code: 500, Message: "上游故障"},
+	} {
+		t.Run(failure.Error(), func(t *testing.T) {
+			e, f, _, _ := setup(t)
+			old := e.account
+			f.fieldError = failure
+			if _, err := e.Query(context.Background(), "fields", "", ""); !errors.Is(err, failure) || f.logins != 1 || f.fieldCalls != 1 || e.account != old {
+				t.Fatalf("其他错误不应触发重登或清理有效会话: %v", err)
+			}
+		})
 	}
 }
 

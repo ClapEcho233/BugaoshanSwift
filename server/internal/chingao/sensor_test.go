@@ -270,6 +270,7 @@ func TestUploadSensor(t *testing.T) {
 		{"gzip file", "zip", 200, 0, 1},
 		{"form fallback", "form", 500, 200, 2},
 		{"both rejected", "", 500, 500, 2},
+		{"session expired", "", 2001, 200, 1},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			calls := 0

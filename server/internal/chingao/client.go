@@ -14,11 +14,14 @@ import (
 	"math"
 	"mime/multipart"
 	"net/http"
+	"net/http/cookiejar"
 	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 const (
@@ -76,6 +79,8 @@ func (info *UserInfo) UnmarshalJSON(data []byte) error {
 type Account struct {
 	Token string   `json:"token"`
 	Info  UserInfo `json:"info"`
+	// Cookie 与本次登录的 token 绑定，仅留内存；失败的新登录不会污染旧会话。
+	cookies http.CookieJar
 }
 
 func (account *Account) Valid(now time.Time) bool {
@@ -285,7 +290,11 @@ func (client *Client) Login(ctx context.Context, username, password string) (*Ac
 	if strings.TrimSpace(username) == "" || password == "" {
 		return nil, ErrAuth
 	}
-	province, schoolRandom, err := client.school(ctx)
+	cookies, err := cookiejar.New(&cookiejar.Options{PublicSuffixList: publicsuffix.List})
+	if err != nil {
+		return nil, err
+	}
+	province, schoolRandom, err := client.school(ctx, cookies)
 	if err != nil {
 		return nil, err
 	}
@@ -304,10 +313,10 @@ func (client *Client) Login(ctx context.Context, username, password string) (*Ac
 	form.Set("app_key", appKey)
 	form.Set("timestamp", timestamp)
 	headers := http.Header{"App-Key": {appKey}, "Timestamp": {timestamp}, "Sign": {sign}}
-	data, err := client.request(ctx, client.base, http.MethodPost, path, nil, []byte(form.Encode()), formContentType, headers)
+	data, err := client.request(ctx, client.base, http.MethodPost, path, nil, []byte(form.Encode()), formContentType, headers, cookies)
 	if err != nil {
 		var apiErr *APIError
-		if errors.As(err, &apiErr) && (apiErr.Code == 401 || apiErr.Code == 403) {
+		if errors.As(err, &apiErr) && errors.Is(err, ErrAuth) {
 			apiErr.Message = "创高用户名或密码错误，或登录凭证已失效"
 		}
 		return nil, err
@@ -316,17 +325,18 @@ func (client *Client) Login(ctx context.Context, username, password string) (*Ac
 	if err = json.Unmarshal(data, &account); err != nil || !account.Valid(client.now()) {
 		return nil, errors.New("创高返回的登录信息无效")
 	}
+	account.cookies = cookies
 	return &account, nil
 }
 
-func (client *Client) school(ctx context.Context) (province, schoolRandom string, err error) {
+func (client *Client) school(ctx context.Context, cookies http.CookieJar) (province, schoolRandom string, err error) {
 	path := "/api/school"
 	timestamp := strconv.FormatInt(client.now().UnixMilli(), 10)
 	query := url.Values{
 		"page": {"-1"}, "app_key": {"cgsoft"}, "timestamp": {timestamp},
 		"sign": {legacySign(mainSecret, path, "page-1", timestamp)},
 	}
-	data, err := client.request(ctx, client.official, http.MethodGet, path, query, nil, "", nil)
+	data, err := client.request(ctx, client.official, http.MethodGet, path, query, nil, "", nil, cookies)
 	if err != nil {
 		return "", "", err
 	}
@@ -442,6 +452,9 @@ func (client *Client) UploadSensor(ctx context.Context, account *Account, sportI
 	if err = client.uploadSensorZip(ctx, account, sportID, samples); err == nil {
 		return "zip", nil
 	}
+	if errors.Is(err, ErrAuth) {
+		return "", err // 会话已失效，换上传格式也无法恢复认证。
+	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
@@ -529,10 +542,10 @@ func (client *Client) signed(ctx context.Context, account *Account, method, path
 		"App-Key": {appKey}, "Cgauthorization": {authorization}, "Timestamp": {timestamp},
 		"Sign": {sign}, "V1": {md5Hex(strconv.FormatInt(now.UnixMilli(), 10))}, "Client": {encryptedClient},
 	}
-	return client.request(ctx, client.base, method, path, query, body, contentType, headers)
+	return client.request(ctx, client.base, method, path, query, body, contentType, headers, account.cookies)
 }
 
-func (client *Client) request(ctx context.Context, base *url.URL, method, path string, query url.Values, body []byte, contentType string, headers http.Header) (json.RawMessage, error) {
+func (client *Client) request(ctx context.Context, base *url.URL, method, path string, query url.Values, body []byte, contentType string, headers http.Header, cookies http.CookieJar) (json.RawMessage, error) {
 	if client.configErr != nil {
 		return nil, client.configErr
 	}
@@ -555,7 +568,10 @@ func (client *Client) request(ctx context.Context, base *url.URL, method, path s
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
-	response, err := client.http.Do(request)
+	// 使用本次账号的 CookieJar，接收上游轮换、删除和过期 Cookie；不共享调用方的 Jar。
+	httpClient := *client.http
+	httpClient.Jar = cookies
+	response, err := httpClient.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -595,7 +611,8 @@ func (client *Client) request(ctx context.Context, base *url.URL, method, path s
 
 func upstreamError(code int) *APIError {
 	message := fmt.Sprintf("创高请求失败，错误码 %d", code)
-	auth := code == 401 || code == 403
+	// 创高会在 HTTP 200 的业务响应中以 2001 表示登录态失效，不能只检查 HTTP 状态。
+	auth := code == 401 || code == 403 || code == 2001
 	if auth {
 		message = ErrAuth.Error()
 	} else if code == -100 || code == -201 || code == -300 || code == -302 {

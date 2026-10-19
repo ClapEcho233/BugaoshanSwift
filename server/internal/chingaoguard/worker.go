@@ -144,7 +144,12 @@ func (e *Engine) submit(ctx context.Context, run *store.ChingaoRun) error {
 	if err := e.transition(run, "running", ""); err != nil {
 		return err
 	}
-	judgment, err := e.client.Prejudge(ctx, a, run.Payload)
+	judgment, err := e.read(ctx, func(current *chingao.Account) (json.RawMessage, error) {
+		if principal(current) != run.Principal {
+			return nil, invalid("任务账号与当前登录身份不一致")
+		}
+		return e.client.Prejudge(ctx, current, run.Payload)
+	})
 	diagnostics.PrejudgeFinishedAt = e.now().UnixMilli()
 	diagnostics.PrejudgeResult = judgment
 	if err != nil {
@@ -155,6 +160,7 @@ func (e *Engine) submit(ctx context.Context, run *store.ChingaoRun) error {
 		run.Result = judgment
 		return e.transition(run, "failed", err.Error())
 	}
+	a = e.account // 预判可能重登，保存及传感器必须使用更新后的同一会话。
 	if err := ensureSensorPayload(run); err != nil {
 		return e.transition(run, "failed", err.Error())
 	}
@@ -170,6 +176,10 @@ func (e *Engine) submit(ctx context.Context, run *store.ChingaoRun) error {
 	diagnostics.SaveResult = result
 	if err != nil {
 		diagnostics.SaveError = err.Error()
+		if errors.Is(err, chingao.ErrAuth) {
+			e.account = nil
+			return e.transition(run, "failed", err.Error()) // 明确被拒，不重发保存。
+		}
 		var apiError *chingao.APIError
 		if errors.As(err, &apiError) && apiError.Code < 500 && apiError.Code != 408 && apiError.Code != 429 {
 			return e.transition(run, "failed", err.Error())
@@ -230,6 +240,9 @@ func (e *Engine) uploadSensor(ctx context.Context, a *chingao.Account, run *stor
 	diagnostics.SensorFinishedAt = e.now().UnixMilli()
 	diagnostics.SensorError = ""
 	if err != nil {
+		if errors.Is(err, chingao.ErrAuth) {
+			e.account = nil
+		}
 		run.SensorState, diagnostics.SensorError = "failed", err.Error()
 	} else {
 		run.SensorState = mode
