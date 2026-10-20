@@ -261,6 +261,7 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 - 单人项目：用户说「提交推送」时直接在 `main` 上提交并 `git push origin main`，**不开分支、不走 PR**
 - 提交信息用中文；只 `git add` 本次改动的文件，不要 `git add -A`（`.pi/`、`.claude/` 等本地目录不提交）
 - 会有多个 agent 并行开发同一仓库：提交前 `git status` / `git diff --staged` 确认只含自己的改动；推送被拒时 `git pull --rebase` 后再推，不要强推
+- 发布版本（1.3 起）：先把 8 处 `MARKETING_VERSION` 改成新版本号、`CURRENT_PROJECT_VERSION` 加 1，提交「发布 X.Y：版本号 X.Y (N)」，打同名轻量标签（不带 v）并推送，再 `gh release create X.Y --title "不高山下 X.Y" --notes-file …`（说明按新功能/改进/修复/升级须知/说明分节）。发布后 `.github/workflows/release-ipa.yml` 自动在 GitHub 的 `xcode-27` 镜像（部署目标 iOS 27 需要 Xcode 27，`macos-26` 镜像只有 Xcode 26）上编不签名的 Release 归档，ad-hoc 签名内嵌 App Group entitlements 后打包 `BugaoshanSwift-X.Y.ipa` 传到该 Release。App 版本号与标签不一致时工作流直接失败：App 内检查更新拿最新 Release 标签比本机版本号，对不上会一直提示有新版。补传/重传：`gh workflow run release-ipa.yml --ref main -f tag=X.Y`。仓库是私有的，macOS 运行器按 10 倍分钟计费
 
 ## 服务端（server/，Go）
 
