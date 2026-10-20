@@ -26,6 +26,8 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 - 要看依赖服务端数据才出现的界面（如主页考试卡片），可临时改模拟器里 App 的本地缓存再启动：`xcrun simctl spawn booted defaults write <App 数据容器>/Library/Preferences/io.github.ClapEcho233.BugaoshanSwift <key> -data <hex>`——domain 必须写容器 plist 的路径（容器用 `xcrun simctl get_app_container booted <bundle id> data` 取），只写 bundle id 会落到模拟器共享域、App 读不到；验完写回原值
 - 模拟器里常驻用户本人的真实登录态与真实守护服务器配对：验证时不要点断开/删除数据/上传凭据等会改服务端或清令牌的操作；要测其他状态换一台干净模拟器（需用户授权访问）或用 `#Preview`。守护改为设备密钥协商后（2026-10-17），新版 App 首次启动会删除 Keychain 里作废的旧 `guardian_token` 并显示「原配对令牌已失效」——主模拟器装新版前先征得用户同意（服务器未升级时装上即断开旧连接）
 
+- 导出 IPA 给用户自签（2026-10-18 实测）：`BuildProject` 用 scheme Run 动作的配置（默认 Debug），要 Release 就临时把 `xcshareddata/xcschemes/BugaoshanSwift.xcscheme` 里 `LaunchAction` 的 `buildConfiguration` 改成 `Release`（先备份）。Xcode 重载 scheme 时会把运行目标重置回模拟器，所以改完再 `XcodeSwitchRunDestination("Any iOS Device (arm64)")`、再编译。冷编 Release 时依赖包做全模块优化，会撞上 MCP 请求超时、构建被取消，但已编好的部分有缓存，重试一两次就能编完。产物在 DerivedData `Build/Products/Release-iphoneos/BugaoshanSwift.app`，复制到 `Payload/` 后 `zip -qry X.ipa Payload`，放在 `build/`（未入库）。完成后恢复 scheme 文件与 iPhone 18 Pro 运行目标。签名是免费团队的开发证书（含 `get-task-allow`），用户会自己重签。重签工具若改 App Group，主 App 会退回到 Application Support 存库（`DatabaseService.databaseURL`），不会崩，但小组件读不到数据
+
 前提：Xcode 需已打开本项目；未打开时先 `xcode_XcodeOpenWorkspace` 打开 `BugaoshanSwift.xcodeproj`。
 
 Targets：`BugaoshanSwift`（主 App）、`CourseWidgetExtension`（WidgetKit 小组件）、`BugaoshanSwiftTests`、`BugaoshanSwiftUITests`。
