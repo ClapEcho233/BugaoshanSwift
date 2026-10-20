@@ -179,9 +179,9 @@ final class ClassroomStore: ObservableObject {
 
     private static func describe(_ error: Error) -> (message: String, needsLogin: Bool) {
         if let error = error as? SCUError {
-            if error.isUnauthenticated { return ("登录已过期，请重新登录", true) }
-            if case .rateLimited = error { return ("请勿频繁刷新，请稍后再试", false) }
-            return (error.errorDescription ?? "加载失败", false)
+            if error.isUnauthenticated { return (String(localized: "登录已过期，请重新登录"), true) }
+            if case .rateLimited = error { return (String(localized: "请勿频繁刷新，请稍后再试"), false) }
+            return (error.errorDescription ?? String(localized: "加载失败"), false)
         }
         return (error.localizedDescription, false)
     }

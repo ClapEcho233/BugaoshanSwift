@@ -91,7 +91,7 @@ struct CourseEditPage: View {
             Section("时间") {
                 Picker("星期", selection: $dayOfWeek) {
                     ForEach([7, 1, 2, 3, 4, 5, 6], id: \.self) { day in
-                        Text(weekdayName(day)).tag(day)
+                        Text(LocalizedStringKey(weekdayName(day))).tag(day)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -197,7 +197,7 @@ struct CourseEditPage: View {
     private func populate() {
         if let original {
             if mode == .copy {
-                name = original.name + "（副本）"
+                name = String(localized: "\(original.name)（副本）")
             } else {
                 name = original.name
             }
@@ -225,7 +225,7 @@ struct CourseEditPage: View {
         let fitsAfternoon = startSection == morningEnd + 1 && endSection <= afternoonEnd
         let fitsEvening = startSection == afternoonEnd + 1 && endSection <= config.sectionsPerDay
         if !(fitsMorning || fitsAfternoon || fitsEvening) {
-            errorMessage = "课程不能跨时段（上午 / 下午 / 晚上）"
+            errorMessage = String(localized: "课程不能跨时段（上午 / 下午 / 晚上）")
             return
         }
 
@@ -250,7 +250,7 @@ struct CourseEditPage: View {
         // 冲突校验（编辑模式排除自身）
         let excludeId = (mode == .edit) ? original!.id : nil
         if await provider.hasConflict(course, excludeId: excludeId) {
-            errorMessage = "与已有课程时间冲突"
+            errorMessage = String(localized: "与已有课程时间冲突")
             return
         }
 
@@ -264,7 +264,7 @@ struct CourseEditPage: View {
         if ok {
             dismiss()
         } else {
-            errorMessage = provider.loadError ?? "保存失败"
+            errorMessage = provider.loadError ?? String(localized: "保存失败")
         }
     }
 }
@@ -365,7 +365,7 @@ struct ImportScheduleSheet: View {
                 var config = parsed.suggestedConfig
                 config.id = String(Int(Date().timeIntervalSince1970 * 1000))
                 let now = BeijingTime.calendar.dateComponents([.month, .day], from: Date())
-                config.semesterName = "导入的课表 \(now.month!)月\(now.day!)日"
+                config.semesterName = String(localized: "导入的课表 \(now.month!)月\(now.day!)日")
                 try JwxtParser.validate(config: config, courses: parsed.courses)
                 await provider.importSchedule(config: &config, courses: parsed.courses) { _ in
                     .addWithSuffix
@@ -383,7 +383,7 @@ struct ImportScheduleSheet: View {
         }
 
         guard let (config, courses) = CourseProvider.parseShareImport(trimmed) else {
-            importError = "JSON 解析失败：请确认粘贴完整的分享文件或教务导出内容"
+            importError = String(localized: "JSON 解析失败：请确认粘贴完整的分享文件或教务导出内容")
             return
         }
         var mutableConfig = config
@@ -489,7 +489,7 @@ struct OnlineImportPage: View {
             ready = await environment.scuAuth.isReady
         }
         guard ready else {
-            errorMessage = "请先登录统一身份认证"
+            errorMessage = String(localized: "请先登录统一身份认证")
             return
         }
         phase = .loadingSemesters

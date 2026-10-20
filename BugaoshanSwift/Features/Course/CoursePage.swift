@@ -52,7 +52,7 @@ struct CoursePage: View {
                     onManage: { showManagement = true },
                     onCreate: {
                         Task {
-                            await provider.createSchedule(name: "默认课表")
+                            await provider.createSchedule(name: String(localized: "默认课表"))
                         }
                     }
                 )
@@ -405,7 +405,7 @@ struct CoursePage: View {
     private var exportSheet: CalendarExportSheet? {
         guard let config = provider.config else { return nil }
         return CalendarExportSheet(
-            title: "导出课表",
+            title: String(localized: "导出课表"),
             icsContent: IcsBuilder.courseScheduleIcs(config: config, courses: provider.courses),
             icsFileName: IcsBuilder.calendarFileName(semesterName: config.semesterName),
             events: CalendarEventBuilder.courseEvents(config: config, courses: provider.courses),

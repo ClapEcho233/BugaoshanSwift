@@ -65,7 +65,7 @@ struct ExamPlanPage: View {
             }
             .sheet(isPresented: $showExportSheet) {
                 IcsPreviewSheet(
-                    title: "考表日历",
+                    title: String(localized: "考表日历"),
                     fileName: "SCU_Exams.ics",
                     content: icsContent
                 )
@@ -223,7 +223,7 @@ struct IcsPreviewSheet: View {
             try await importService.requestWriteAccess()
             let list = importService.writableCalendars()
             guard !list.isEmpty else {
-                importMessage = "没有可写的日历"
+                importMessage = String(localized: "没有可写的日历")
                 return
             }
             calendars = list

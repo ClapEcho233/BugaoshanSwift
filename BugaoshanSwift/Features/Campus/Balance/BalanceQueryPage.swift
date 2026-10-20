@@ -792,7 +792,7 @@ private struct BindRoomDialog: View {
                     }
                     .disabled(state.regCode.isEmpty)
                 } else {
-                    LabeledContent("单元", value: "未划分")
+                    LabeledContent("单元", value: String(localized: "未划分"))
                 }
                 TextField("房间号", text: $state.roomNo)
                     .keyboardType(.numbersAndPunctuation)
@@ -862,11 +862,11 @@ private struct BindRoomDialog: View {
 
     private func verify() async {
         guard !accountNumber.isEmpty else {
-            errorMessage = "未获取到学号，请稍后重试或重新登录"
+            errorMessage = String(localized: "未获取到学号，请稍后重试或重新登录")
             return
         }
         guard !accountRealname.isEmpty else {
-            errorMessage = "未获取到姓名，请稍后重试或重新登录"
+            errorMessage = String(localized: "未获取到姓名，请稍后重试或重新登录")
             return
         }
         isLoading = true
@@ -880,7 +880,7 @@ private struct BindRoomDialog: View {
                 unitCode: state.unitCode, roomNo: state.roomNo
             )
             guard ok else {
-                errorMessage = "房间验证失败：请核对位置与房间号"
+                errorMessage = String(localized: "房间验证失败：请核对位置与房间号")
                 return
             }
             var bound = state

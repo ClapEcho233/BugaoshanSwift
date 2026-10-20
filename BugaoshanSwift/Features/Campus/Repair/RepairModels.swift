@@ -12,7 +12,7 @@ struct RepairAddress: Identifiable, Equatable, Sendable {
     var userId: String
 
     var displayName: String {
-        isCommon ? "\(areaName) / \(addressDetail)（默认）" : "\(areaName) / \(addressDetail)"
+        isCommon ? String(localized: "\(areaName) / \(addressDetail)（默认）") : "\(areaName) / \(addressDetail)"
     }
 
     static func fromJson(_ json: [String: Any]) -> RepairAddress {

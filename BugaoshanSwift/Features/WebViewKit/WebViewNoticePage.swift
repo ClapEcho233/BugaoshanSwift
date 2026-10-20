@@ -43,7 +43,7 @@ struct WebViewNoticePage: View {
                 attachmentDir: attachmentDir ?? DownloadDirs.notice,
                 referer: downloadReferer ?? "https://\(captchaTarget.host ?? "")"
             ) { filePath in
-                downloadMessage = "已下载：\((filePath as NSString).lastPathComponent)"
+                downloadMessage = String(localized: "已下载：\((filePath as NSString).lastPathComponent)")
             }
         }
         .alert("下载", isPresented: Binding(
@@ -83,7 +83,7 @@ struct WebViewNoticePage: View {
                 fileName: fileName,
                 referer: downloadReferer ?? "https://\(target.host ?? "")"
             )
-            downloadMessage = "已下载：\((path as NSString).lastPathComponent)"
+            downloadMessage = String(localized: "已下载：\((path as NSString).lastPathComponent)")
         } catch let error as DownloadError {
             if case .captchaRequired = error {
                 // 服务器返回验证码页 → 弹 WebView 让用户在原站完成验证，
@@ -93,7 +93,7 @@ struct WebViewNoticePage: View {
                 downloadMessage = error.localizedDescription
             }
         } catch {
-            downloadMessage = (error as? LocalizedError)?.errorDescription ?? "下载失败"
+            downloadMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "下载失败")
         }
     }
 

@@ -231,7 +231,7 @@ final class RepairSubmitModel: ObservableObject {
                 payload["resourcesVOS"] = uploadedPaths.map { ["fileUrl": $0] }
             }
             try await api.submitTicket(payload: payload)
-            successMessage = "提交成功"
+            successMessage = String(localized: "提交成功")
             faultDescription = ""
             uploadedPaths = []
             pickedItems = []

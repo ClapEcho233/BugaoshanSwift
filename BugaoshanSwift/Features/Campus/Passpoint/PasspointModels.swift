@@ -72,10 +72,10 @@ struct PasspointExit: Equatable, Identifiable, Sendable {
     var value: String
 
     static let all: [PasspointExit] = [
-        PasspointExit(label: "校园网", value: ""),
-        PasspointExit(label: "中国电信", value: "中国电信"),
-        PasspointExit(label: "中国移动", value: "中国移动"),
-        PasspointExit(label: "中国联通", value: "中国联通"),
+        PasspointExit(label: String(localized: "校园网"), value: ""),
+        PasspointExit(label: String(localized: "中国电信"), value: "中国电信"),
+        PasspointExit(label: String(localized: "中国移动"), value: "中国移动"),
+        PasspointExit(label: String(localized: "中国联通"), value: "中国联通"),
     ]
 
     /// 显示用：按 value 反查 label

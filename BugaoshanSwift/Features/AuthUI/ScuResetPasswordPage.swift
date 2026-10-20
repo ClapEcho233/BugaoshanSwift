@@ -168,7 +168,7 @@ struct ScuResetPasswordPage: View {
                 username: username, captchaText: captchaText, captchaCode: captchaCode
             )
             guard !result.sToken.isEmpty else {
-                errorMessage = "身份校验未返回有效凭证"
+                errorMessage = String(localized: "身份校验未返回有效凭证")
                 await reloadCaptcha()
                 return
             }
@@ -185,7 +185,7 @@ struct ScuResetPasswordPage: View {
                 errorMessage = error.errorDescription
             }
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "校验失败"
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "校验失败")
         }
     }
 
@@ -249,7 +249,7 @@ struct ScuResetPasswordPage: View {
             try await service.obtainCode(username: username, type: channel, sToken: verifyResult.sToken)
             codeSent = true
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "发送失败"
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "发送失败")
         }
     }
 
@@ -264,7 +264,7 @@ struct ScuResetPasswordPage: View {
             )
             step = 3
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "验证码校验失败"
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "验证码校验失败")
         }
     }
 

@@ -171,8 +171,8 @@ struct CalendarImportService {
 
         var errorDescription: String? {
             switch self {
-            case .noWritableCalendars: return "没有可写的日历"
-            case .accessDenied: return "日历访问被拒绝，请在系统设置中授权"
+            case .noWritableCalendars: return String(localized: "没有可写的日历")
+            case .accessDenied: return String(localized: "日历访问被拒绝，请在系统设置中授权")
             }
         }
     }
@@ -498,7 +498,7 @@ struct CalendarExportSheet: View {
             try await service.requestWriteAccess()
             let list = service.writableCalendars()
             guard !list.isEmpty else {
-                importMessage = "没有可写的日历"
+                importMessage = String(localized: "没有可写的日历")
                 return
             }
             calendars = list

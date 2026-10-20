@@ -86,7 +86,7 @@ struct AcademicCalendarPage: View {
         .sheet(isPresented: $showExportSheet) {
             if let semester = currentSemester {
                 CalendarExportSheet(
-                    title: "校历导出",
+                    title: String(localized: "校历导出"),
                     icsContent: IcsBuilder.academicCalendarIcs(semester: semester),
                     icsFileName: IcsBuilder.calendarFileName(semesterName: semester.name),
                     events: CalendarEventBuilder.academicEvents(semester: semester)

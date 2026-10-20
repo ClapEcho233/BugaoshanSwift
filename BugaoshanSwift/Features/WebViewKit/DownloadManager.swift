@@ -138,9 +138,9 @@ enum DownloadError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .captchaRequired:
-            return "下载需要验证码，请在原页面重试"
+            return String(localized: "下载需要验证码，请在原页面重试")
         case .http(let code):
-            return "下载失败: HTTP \(code)"
+            return String(localized: "下载失败: HTTP \(code)")
         }
     }
 }

@@ -39,7 +39,7 @@ private func leaveDateOrderValidator(_ c: ServiceFormController) -> ServiceValid
         return ServiceValidationIssue(
             fieldKey: ServiceFormFields.returnDateKey,
             kind: .custom,
-            message: "返校时间必须晚于离校时间"
+            message: String(localized: "返校时间必须晚于离校时间")
         )
     }
     return nil

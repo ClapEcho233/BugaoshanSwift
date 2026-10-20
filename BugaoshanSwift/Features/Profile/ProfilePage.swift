@@ -80,7 +80,7 @@ struct CampusPage: View {
             WebViewNoticePage(
                 url: URL(string: "https://zysc.scyol.com/fzysc/#/pages/tabbar/index")!,
                 beautifyJSFileName: "volunteer_sichuan",
-                title: "志愿四川"
+                title: String(localized: "志愿四川")
             )
         default:
             PlaceholderFeaturePage(dockId: id)

@@ -688,21 +688,21 @@ struct UpdateCheckSection: View {
         do {
             let latest = try await UpdateChecker.fetchLatestVersion()
             if UpdateChecker.hasUpdate(currentVersion: currentVersion, latestVersion: latest) {
-                resultMessage = "发现新版本 \(latest)"
+                resultMessage = String(localized: "发现新版本 \(latest)")
                 updateURL = URL(string: "https://github.com/\(UpdateChecker.githubRepo)/releases/latest")
                 return
             }
             if config.includePrerelease {
                 if let pre = try await UpdateChecker.fetchLatestPrerelease(),
                    UpdateChecker.isNewerPrerelease(pre, currentVersion: currentVersion, gitTag: "v\(currentVersion)") {
-                    resultMessage = "发现预发布版 \(pre)"
+                    resultMessage = String(localized: "发现预发布版 \(pre)")
                     updateURL = URL(string: "https://github.com/\(UpdateChecker.githubRepo)/releases")
                     return
                 }
             }
-            resultMessage = "已是最新版本（\(currentVersion)）"
+            resultMessage = String(localized: "已是最新版本（\(currentVersion)）")
         } catch {
-            resultMessage = "检查失败：\(error.localizedDescription)"
+            resultMessage = String(localized: "检查失败：\(error.localizedDescription)")
         }
     }
 }

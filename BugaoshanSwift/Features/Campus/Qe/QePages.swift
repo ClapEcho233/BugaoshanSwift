@@ -337,7 +337,7 @@ struct QeActivitiesPage: View {
     /// 列表分区标题：当前筛选 + 总数
     private var filterSummary: String {
         var parts: [String] = []
-        if let fiveEdu { parts.append(fiveEdu.label) }
+        if let fiveEdu { parts.append(String(localized: String.LocalizationValue(fiveEdu.label))) }
         if let year = yearOptions.first(where: { $0.value == yearTime }) { parts.append(year.text) }
         parts.append(String(localized: "共 \(totalItems) 项"))
         return parts.joined(separator: " · ")
@@ -722,7 +722,7 @@ struct QeActivityDetailPage: View {
         defer { isSubmitting = false }
         do {
             let result = try await api.saveApplyActivity(actionId: id, userRole: userRole)
-            actionResult = result.isSuccess ? (result.errmsg.isEmpty ? "报名成功" : result.errmsg) : result.errmsg
+            actionResult = result.isSuccess ? (result.errmsg.isEmpty ? String(localized: "报名成功") : result.errmsg) : result.errmsg
             await load()
         } catch {
             actionResult = (error as? LocalizedError)?.errorDescription ?? "\(error)"
@@ -735,7 +735,7 @@ struct QeActivityDetailPage: View {
         defer { isSubmitting = false }
         do {
             let result = try await api.cancelApply(actionId: id)
-            actionResult = result.isSuccess ? (result.errmsg.isEmpty ? "已取消报名" : result.errmsg) : result.errmsg
+            actionResult = result.isSuccess ? (result.errmsg.isEmpty ? String(localized: "已取消报名") : result.errmsg) : result.errmsg
             await load()
         } catch {
             actionResult = (error as? LocalizedError)?.errorDescription ?? "\(error)"
@@ -1160,7 +1160,7 @@ struct QeSignPage: View {
 
     private func uploadPhoto(_ image: UIImage) async {
         guard let info, !info.serviceUploadUrl.isEmpty else {
-            resultMessage = "上传端点缺失（ServiceUploadUrl）"
+            resultMessage = String(localized: "上传端点缺失（ServiceUploadUrl）")
             return
         }
         // 与 H5 一致：压到 ~1280px、JPEG 0.5，data URL 提交
@@ -1174,13 +1174,13 @@ struct QeSignPage: View {
             self.info?.appendFile(address: address)
             uploadedCount += 1
         } catch {
-            resultMessage = (error as? LocalizedError)?.errorDescription ?? "上传失败"
+            resultMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "上传失败")
         }
     }
 
     private func uploadAttachment(_ data: Data, name: String) async {
         guard let info, !info.serviceUploadUrl.isEmpty else {
-            resultMessage = "上传端点缺失（ServiceUploadUrl）"
+            resultMessage = String(localized: "上传端点缺失（ServiceUploadUrl）")
             return
         }
         let ext = (name as NSString).pathExtension.lowercased()
@@ -1193,7 +1193,7 @@ struct QeSignPage: View {
             self.info?.appendFile(address: address)
             uploadedCount += 1
         } catch {
-            resultMessage = (error as? LocalizedError)?.errorDescription ?? "上传失败"
+            resultMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "上传失败")
         }
     }
 
@@ -1208,7 +1208,7 @@ struct QeSignPage: View {
             info.setLocation(lat: fixed.lat, lng: fixed.lng, place: fixed.addr)
             self.info = info
         } catch {
-            resultMessage = (error as? LocalizedError)?.errorDescription ?? "定位失败"
+            resultMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "定位失败")
         }
     }
 
@@ -1220,7 +1220,7 @@ struct QeSignPage: View {
         if needsScan { info.content = qrContent }
         do {
             let result = try await api.saveStuActivitySign(info: info)
-            resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? "提交成功" : "提交失败") : result.errmsg
+            resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? String(localized: "提交成功") : String(localized: "提交失败")) : result.errmsg
         } catch {
             resultMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
@@ -1580,7 +1580,7 @@ struct QeReportConfirmPage: View {
                 confirmed = true
                 onConfirmed?()
             }
-            resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? "已确认" : "确认失败") : result.errmsg
+            resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? String(localized: "已确认") : String(localized: "确认失败")) : result.errmsg
         } catch {
             resultMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
@@ -1920,7 +1920,7 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
             case .notDetermined:
                 self.manager.requestWhenInUseAuthorization()
             case .denied, .restricted:
-                continuation.resume(throwing: SCUError.service("定位权限被拒绝，请到系统设置中开启"))
+                continuation.resume(throwing: SCUError.service(String(localized: "定位权限被拒绝，请到系统设置中开启")))
                 self.continuation = nil
                 return
             default:
@@ -1932,7 +1932,7 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
                 try? await Task.sleep(for: .seconds(10))
                 if let cont = self.continuation {
                     self.continuation = nil
-                    cont.resume(throwing: SCUError.service("定位超时，请重试"))
+                    cont.resume(throwing: SCUError.service(String(localized: "定位超时，请重试")))
                 }
             }
         }
@@ -1946,7 +1946,7 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
             case .denied, .restricted:
                 if let cont = self.continuation {
                     self.continuation = nil
-                    cont.resume(throwing: SCUError.service("定位权限被拒绝，请到系统设置中开启"))
+                    cont.resume(throwing: SCUError.service(String(localized: "定位权限被拒绝，请到系统设置中开启")))
                 }
             default:
                 break
@@ -1968,7 +1968,7 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in
             if let cont = self.continuation {
                 self.continuation = nil
-                cont.resume(throwing: SCUError.service("定位失败: \(error.localizedDescription)"))
+                cont.resume(throwing: SCUError.service(String(localized: "定位失败: \(error.localizedDescription)")))
             }
         }
     }

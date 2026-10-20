@@ -182,7 +182,7 @@ final class CourseProvider: ObservableObject {
             case .cancel:
                 return
             case .addWithSuffix:
-                config.semesterName += "（新）"
+                config.semesterName += String(localized: "（新）")
             case .updateExisting(let id):
                 targetId = id
             }

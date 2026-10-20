@@ -165,7 +165,7 @@ final class AppEnvironment: ObservableObject {
             }
         } catch {
             didBootstrap = false   // 允许降级页重试
-            startupError = "启动失败：\(error.localizedDescription)"
+            startupError = String(localized: "启动失败：\(error.localizedDescription)")
             authLogger.e("App", "bootstrap failed: \(error)")
         }
     }

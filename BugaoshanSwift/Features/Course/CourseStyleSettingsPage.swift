@@ -26,7 +26,7 @@ struct CourseStyleSettingsPage: View {
                         HStack {
                             Text("行高")
                             Spacer()
-                            Text(verbatim: config.courseRowHeight > 0 ? "\(Int(config.courseRowHeight))" : "自动")
+                            config.courseRowHeight > 0 ? Text(verbatim: "\(Int(config.courseRowHeight))") : Text("自动")
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }

@@ -436,10 +436,10 @@ struct QeSignItem: Identifiable, Sendable {
 
     var statusText: String {
         switch isSIgn {
-        case "1": return "可签到/签退"
-        case "2": return "已签到"
-        case "3": return "已签退"
-        default: return "不在时间范围内"
+        case "1": return String(localized: "可签到/签退")
+        case "2": return String(localized: "已签到")
+        case "3": return String(localized: "已签退")
+        default: return String(localized: "不在时间范围内")
         }
     }
     var canSign: Bool { isSIgn == "1" }

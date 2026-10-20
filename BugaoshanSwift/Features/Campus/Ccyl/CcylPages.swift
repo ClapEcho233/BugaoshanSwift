@@ -116,7 +116,7 @@ struct CcylBindPage: View {
         defer { isLoading = false }
         let oauth = await CcylOAuthService.getOAuthCode(scuAuth: scuAuth)
         guard let code = oauth.code else {
-            errorMessage = oauth.diagnostic ?? "获取授权码失败"
+            errorMessage = oauth.diagnostic ?? String(localized: "获取授权码失败")
             return
         }
         do {
@@ -124,7 +124,7 @@ struct CcylBindPage: View {
             onBound()
             dismiss()
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "绑定失败"
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "绑定失败")
         }
     }
 }
@@ -495,7 +495,7 @@ struct CcylActivityCard: View {
     }
 
     private var hourText: String {
-        String(format: "%.1f 学时", activity.classHour)
+        String(format: String(localized: "%.1f 学时"), activity.classHour)
     }
 
     /// "startTime ~ endTime"（两侧全空则不显示）
