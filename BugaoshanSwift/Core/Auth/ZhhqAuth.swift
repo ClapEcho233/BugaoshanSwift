@@ -63,7 +63,7 @@ actor ZhhqAuth: SubsystemAuth {
     /// 快路径：tokenKey 存在时返回全新无 cookie client（zhhq 业务请求不带 cookie）
     func getClientFast() async throws -> CookieClient {
         guard let tokenKey else {
-            throw SCUError.unauthenticated("zhhq 未登录")
+            throw SCUError.unauthenticated(String(localized: "zhhq 未登录"))
         }
         _ = tokenKey
         return cookieClientFactory()
@@ -117,7 +117,7 @@ actor ZhhqAuth: SubsystemAuth {
             throw SCUError.unauthenticated()
         }
         if response.statusCode < 200 || response.statusCode >= 400 {
-            throw SCUError.service("zhhq SSO 中继失败", statusCode: response.statusCode)
+            throw SCUError.service(String(localized: "zhhq SSO 中继失败"), statusCode: response.statusCode)
         }
 
         // 回跳 URL 携带 userinfo（日志只记录长度，不打印 URL/内容）
@@ -126,7 +126,7 @@ actor ZhhqAuth: SubsystemAuth {
         log.i("ZHhq", "SSO 回跳: path=\(finalUrl.path) hasUserinfo=\(!userinfo.isEmpty) userinfoLen=\(userinfo.count)")
         guard !userinfo.isEmpty else {
             log.e("ZHhq", "SSO 回跳缺少 userinfo")
-            throw SCUError.unauthenticated("zhhq 认证回跳缺少 userinfo")
+            throw SCUError.unauthenticated(String(localized: "zhhq 认证回跳缺少 userinfo"))
         }
 
         let key = try await exchangeTokenKey(client, userinfo: userinfo)
@@ -171,18 +171,18 @@ actor ZhhqAuth: SubsystemAuth {
         }
         guard let json = ZhhqCrypto.zhhqDecodeResponse(resp.bodyString) else {
             log.e("ZHhq", "login/auto 响应解密失败")
-            throw SCUError.unauthenticated("zhhq tokenKey 获取失败")
+            throw SCUError.unauthenticated(String(localized: "zhhq tokenKey 获取失败"))
         }
         let code = json["errorCode"].map { SafeJSON.string($0) } ?? ""
         let status = json["status"].map { SafeJSON.string($0) } ?? ""
         if code != "0" && !code.isEmpty && status == "error" {
             log.e("ZHhq", "login/auto 失败: \(SafeJSON.string(json["message"] ?? nil))")
-            throw SCUError.unauthenticated("zhhq 登录失败: \(SafeJSON.string(json["message"] ?? nil))")
+            throw SCUError.unauthenticated(String(localized: "zhhq 登录失败: \(SafeJSON.string(json["message"] ?? nil))"))
         }
         let tokenKey = SafeJSON.string(json["data"] ?? nil)
         guard tokenKey.count >= 16 else {
             log.e("ZHhq", "login/auto 未返回有效 tokenKey")
-            throw SCUError.unauthenticated("zhhq tokenKey 获取失败")
+            throw SCUError.unauthenticated(String(localized: "zhhq tokenKey 获取失败"))
         }
         log.i("ZHhq", "tokenKey acquired")
         return tokenKey

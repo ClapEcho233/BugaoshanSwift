@@ -18,8 +18,8 @@ enum JwxtParser {
 
         var errorDescription: String? {
             switch self {
-            case .invalidJson(let reason): return "教务数据解析失败：\(reason)"
-            case .invalidCourseRange(let name): return "课程范围非法：\(name)"
+            case .invalidJson(let reason): return String(localized: "教务数据解析失败：\(reason)")
+            case .invalidCourseRange(let name): return String(localized: "课程范围非法：\(name)")
             case .invalidConfig: return "Invalid schedule config"
             }
         }
@@ -30,7 +30,7 @@ enum JwxtParser {
         guard let data = jsonString.data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let xkxx = root["xkxx"] as? [[String: Any]] else {
-            throw ParseError.invalidJson("缺少 xkxx 数组")
+            throw ParseError.invalidJson(String(localized: "缺少 xkxx 数组"))
         }
 
         var courses: [Course] = []

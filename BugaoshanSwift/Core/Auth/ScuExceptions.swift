@@ -4,7 +4,7 @@ import Foundation
 /// `localizedDescription` 供 UI 直接展示。
 enum SCUError: Error, LocalizedError, Equatable {
     /// 认证丢失。L1 包装器精确重放一次；随后冒泡到 Provider → UI「前往登录」。
-    case unauthenticated(String = "未登录或登录已过期")
+    case unauthenticated(String = String(localized: "未登录或登录已过期"))
     /// 网络/解析/非 200/业务错误。不做认证自动重试。
     case service(String, statusCode: Int? = nil)
     /// 服务端限流（zhjw「请勿频繁刷新」）。不做自动重试。
@@ -20,7 +20,7 @@ enum SCUError: Error, LocalizedError, Equatable {
              .login(let message), .forgotPassword(let message, _):
             return message
         case .rateLimited:
-            return "rateLimited"
+            return String(localized: "请勿频繁刷新，请稍后再试")
         }
     }
 
@@ -49,7 +49,7 @@ enum CcylError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .general(let message): return message
-        case .authExpired: return "青春川大登录已过期"
+        case .authExpired: return String(localized: "青春川大登录已过期")
         }
     }
 }
@@ -62,7 +62,7 @@ enum BalanceQueryError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .general(let message): return message
-        case .auth: return "电费查询登录已失效"
+        case .auth: return String(localized: "电费查询登录已失效")
         }
     }
 }

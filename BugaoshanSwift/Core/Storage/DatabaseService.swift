@@ -60,7 +60,7 @@ actor DatabaseService {
     func open() throws {
         guard dbQueue == nil else { return }
         guard let url = Self.databaseURL() else {
-            throw SCUError.service("无法定位数据库目录")
+            throw SCUError.service(String(localized: "无法定位数据库目录"))
         }
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

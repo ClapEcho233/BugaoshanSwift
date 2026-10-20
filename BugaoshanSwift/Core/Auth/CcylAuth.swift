@@ -43,25 +43,25 @@ struct CcylService {
         do {
             resp = try await transport.request(request)
         } catch {
-            throw CcylError.general("[loginByUc] 网络请求失败: \(error.localizedDescription)")
+            throw CcylError.general(String(localized: "[loginByUc] 网络请求失败: \(error.localizedDescription)"))
         }
         guard resp.statusCode == 200 else {
-            throw CcylError.general("[loginByUc] HTTP 错误: \(resp.statusCode)")
+            throw CcylError.general(String(localized: "[loginByUc] HTTP 错误: \(resp.statusCode)"))
         }
         let json = try? SafeJSON.parseObject(resp.bodyString, api: "loginByUc")
         guard let json else {
-            throw CcylError.general("[loginByUc] 响应解析失败")
+            throw CcylError.general(String(localized: "[loginByUc] 响应解析失败"))
         }
         let code2 = SafeJSON.int(json["code"])
         if code2 == 401 {
             throw CcylError.authExpired
         }
         guard code2 == 0 else {
-            throw CcylError.general(SafeJSON.string(json["msg"], fallback: "登录失败"))
+            throw CcylError.general(SafeJSON.string(json["msg"], fallback: String(localized: "登录失败")))
         }
         let token = SafeJSON.string(json["token"])
         guard !token.isEmpty else {
-            throw CcylError.general("登录响应缺少 token")
+            throw CcylError.general(String(localized: "登录响应缺少 token"))
         }
         let userMap = json["user"] as? [String: Any]
         let user = CcylUser(
@@ -103,7 +103,7 @@ struct CcylOAuthService {
             )
             if resp.statusCode == 483 {
                 log.w("CcylAuth", "sp_logged: 防火墙拦截 (483)")
-                return (nil, "被防火墙拦截（HTTP 483）：请断开代理/VPN，用校园网或移动数据重试")
+                return (nil, String(localized: "被防火墙拦截（HTTP 483）：请断开代理/VPN，用校园网或移动数据重试"))
             }
             // (a) 最终 URL 的 code= 参数
             if let code = resp.queryItems["code"], !code.isEmpty {
@@ -125,7 +125,7 @@ struct CcylOAuthService {
             }
             let snippet = body.count > 1500 ? String(body.prefix(1500)) : body
             log.w("CcylAuth", "sp_logged: 无授权码 status=\(resp.statusCode) url=\(resp.finalURL) body=\(snippet)")
-            return (nil, "统一认证未返回授权码（HTTP \(resp.statusCode)）：\(resp.finalURL)")
+            return (nil, String(localized: "统一认证未返回授权码（HTTP \(resp.statusCode)）：\(resp.finalURL.absoluteString)"))
         } catch {
             log.w("CcylAuth", "sp_logged: 异常 \(error)")
             return (nil, (error as? LocalizedError)?.errorDescription ?? "\(error)")
@@ -227,7 +227,7 @@ actor CcylAuth: SubsystemAuth {
         let generation = authGeneration
         let principal = await scuAuth.principal
         guard let principal else {
-            throw SCUError.unauthenticated("无法确认当前校园账号，请重新登录")
+            throw SCUError.unauthenticated(String(localized: "无法确认当前校园账号，请重新登录"))
         }
         let result = try await CcylService.login(code: code, transport: transport)
         try await commit(result: result, generation: generation, principal: principal)
@@ -260,10 +260,10 @@ actor CcylAuth: SubsystemAuth {
     private func doReLogin(generation: Int) async throws {
         let principal = await scuAuth.principal
         guard let principal else {
-            throw SCUError.unauthenticated("无法确认当前校园账号，请重新登录")
+            throw SCUError.unauthenticated(String(localized: "无法确认当前校园账号，请重新登录"))
         }
         guard let code = await oauthCodeProvider() else {
-            throw SCUError.unauthenticated("第二课堂授权失败")
+            throw SCUError.unauthenticated(String(localized: "第二课堂授权失败"))
         }
         let result = try await CcylService.login(code: code, transport: transport)
         try await commit(result: result, generation: generation, principal: principal)
@@ -325,7 +325,7 @@ actor CcylAuth: SubsystemAuth {
         do {
             try await reLogin()
         } catch {
-            throw SCUError.unauthenticated("第二课堂未登录")
+            throw SCUError.unauthenticated(String(localized: "第二课堂未登录"))
         }
     }
 

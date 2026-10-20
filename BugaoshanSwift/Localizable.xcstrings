@@ -106,6 +106,16 @@
         }
       }
     },
+    "%@ SSO 中继失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ SSO relay failed"
+          }
+        }
+      }
+    },
     "%@ km/h" : {
       "localizations" : {
         "en" : {
@@ -179,7 +189,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ km · %@"
+            "value" : "%1$@ km · %2$@"
           }
         },
         "zh-Hans" : {
@@ -246,6 +256,16 @@
         }
       }
     },
+    "%@ 被校园网防火墙拦截（483）。请断开代理/VPN，使用校园网或移动数据后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was blocked by the campus network firewall (483). Turn off your proxy/VPN and try again on the campus network or mobile data."
+          }
+        }
+      }
+    },
     "%@学分" : {
       "localizations" : {
         "en" : {
@@ -291,7 +311,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ (reason code %@)"
+            "value" : "%1$@ (reason code %2$@)"
           }
         },
         "zh-Hans" : {
@@ -307,7 +327,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: at least %@ km and %@ min, speed %@–%@ km/h."
+            "value" : "%1$@: at least %2$@ km and %3$@ min, speed %4$@–%5$@ km/h."
           }
         },
         "zh-Hans" : {
@@ -323,7 +343,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: at least %@ km, speed %@–%@ km/h."
+            "value" : "%1$@: at least %2$@ km, speed %3$@–%4$@ km/h."
           }
         },
         "zh-Hans" : {
@@ -766,6 +786,16 @@
         }
       }
     },
+    "OCR 识别失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OCR recognition failed"
+          }
+        }
+      }
+    },
     "QQ邮箱" : {
       "localizations" : {
         "en" : {
@@ -782,12 +812,164 @@
         }
       }
     },
+    "SM2 公钥字段缺失" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SM2 public key field is missing"
+          }
+        }
+      }
+    },
+    "SM2 公钥接口返回异常" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SM2 public key API returned an unexpected response"
+          }
+        }
+      }
+    },
+    "SSO 重定向地址无法解析: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't parse SSO redirect URL: %@"
+          }
+        }
+      }
+    },
+    "SSO 重定向链超过上限" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many SSO redirects"
+          }
+        }
+      }
+    },
+    "Token 字段缺失" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token field is missing"
+          }
+        }
+      }
+    },
     "W 警告" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "W Warning"
+          }
+        }
+      }
+    },
+    "[%@] HTTP 错误: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%1$@] HTTP error: %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "[%1$@] HTTP 错误: %2$lld"
+          }
+        }
+      }
+    },
+    "[%@] JSON 解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%@] Failed to parse JSON"
+          }
+        }
+      }
+    },
+    "[%@] zhhq 响应解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%@] Failed to parse zhhq response"
+          }
+        }
+      }
+    },
+    "[%@] 响应解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%@] Failed to parse response"
+          }
+        }
+      }
+    },
+    "[%@] 网络请求失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%1$@] Network request failed: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "[%1$@] 网络请求失败: %2$@"
+          }
+        }
+      }
+    },
+    "[get-info] 响应缺少 d.base" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[get-info] Response is missing d.base"
+          }
+        }
+      }
+    },
+    "[loginByUc] HTTP 错误: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[loginByUc] HTTP error: %lld"
+          }
+        }
+      }
+    },
+    "[loginByUc] 响应解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[loginByUc] Failed to parse response"
+          }
+        }
+      }
+    },
+    "[loginByUc] 网络请求失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[loginByUc] Network request failed: %@"
           }
         }
       }
@@ -808,6 +990,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "km/h"
+          }
+        }
+      }
+    },
+    "newservice 登录已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "newservice session expired"
+          }
+        }
+      }
+    },
+    "session/save 失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session/save failed: %@"
+          }
+        }
+      }
+    },
+    "session/save 请求失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session/save request failed"
+          }
+        }
+      }
+    },
+    "zhhq AES 加密失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zhhq AES encryption failed"
+          }
+        }
+      }
+    },
+    "zhhq SSO 中继失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zhhq SSO relay failed"
+          }
+        }
+      }
+    },
+    "zhhq tokenKey 获取失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to get zhhq tokenKey"
+          }
+        }
+      }
+    },
+    "zhhq 会话已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zhhq session expired"
+          }
+        }
+      }
+    },
+    "zhhq 未登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in to zhhq"
+          }
+        }
+      }
+    },
+    "zhhq 登录失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zhhq sign-in failed: %@"
+          }
+        }
+      }
+    },
+    "zhhq 认证回跳缺少 userinfo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zhhq auth callback is missing userinfo"
           }
         }
       }
@@ -906,6 +1188,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upload your Chingao account and save a run setup to get started"
+          }
+        }
+      }
+    },
+    "上传响应缺少文件地址" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload response is missing the file URL"
           }
         }
       }
@@ -1088,6 +1380,16 @@
         }
       }
     },
+    "下线失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to take the device offline"
+          }
+        }
+      }
+    },
     "下线设备？" : {
       "localizations" : {
         "en" : {
@@ -1218,6 +1520,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不高山下"
+          }
+        }
+      }
+    },
+    "与守护服务器协商连接密钥失败，请重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't negotiate a connection key with the guard server. Please try again."
           }
         }
       }
@@ -1650,6 +1962,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "体测"
+          }
+        }
+      }
+    },
+    "体测服务请求失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness service request failed"
           }
         }
       }
@@ -2330,6 +2652,16 @@
         }
       }
     },
+    "办事大厅会话已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service Hall session expired"
+          }
+        }
+      }
+    },
     "功能一览" : {
       "localizations" : {
         "en" : {
@@ -2756,6 +3088,16 @@
         }
       }
     },
+    "取消报名失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to cancel sign-up"
+          }
+        }
+      }
+    },
     "取消报名成功" : {
       "localizations" : {
         "en" : {
@@ -2834,6 +3176,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消预约"
+          }
+        }
+      }
+    },
+    "取消预约失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to cancel the reservation"
           }
         }
       }
@@ -3111,6 +3463,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Captcha"
+          }
+        }
+      }
+    },
+    "图片上传失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image upload failed"
           }
         }
       }
@@ -3533,6 +3895,16 @@
         }
       }
     },
+    "学期列表解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to parse the semester list"
+          }
+        }
+      }
+    },
     "学生信息" : {
       "localizations" : {
         "en" : {
@@ -3615,12 +3987,52 @@
         }
       }
     },
+    "守护服务响应异常" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unexpected response from the guard server"
+          }
+        }
+      }
+    },
+    "守护服务器版本过旧，不支持该功能，请更新服务器镜像" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The guard server is too old to support this feature. Update the server image."
+          }
+        }
+      }
+    },
+    "守护服务错误 (HTTP %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard server error (HTTP %lld)"
+          }
+        }
+      }
+    },
     "守护运行中" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guard Running"
+          }
+        }
+      }
+    },
+    "守护连接已失效，请重新连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The guard connection is no longer valid. Please reconnect."
           }
         }
       }
@@ -4137,6 +4549,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ticket Details"
+          }
+        }
+      }
+    },
+    "工单详情解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to parse ticket details"
           }
         }
       }
@@ -4815,6 +5237,16 @@
         }
       }
     },
+    "当前登录学号与服务器配置的学号不一致" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The signed-in student ID doesn't match the one configured on the server"
+          }
+        }
+      }
+    },
     "当前空闲（第 %lld 节）" : {
       "localizations" : {
         "en" : {
@@ -4871,6 +5303,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pending"
+          }
+        }
+      }
+    },
+    "微服务 session 未建立" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro-service session not established"
+          }
+        }
+      }
+    },
+    "微服务登录已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro-service session expired"
+          }
+        }
+      }
+    },
+    "微服务预热失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro-service warm-up failed"
           }
         }
       }
@@ -5104,6 +5566,16 @@
         }
       }
     },
+    "成绩单已发送至邮箱" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The credit list has been sent to your email"
+          }
+        }
+      }
+    },
     "成绩类型" : {
       "localizations" : {
         "en" : {
@@ -5245,6 +5717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Room & Alerts"
+          }
+        }
+      }
+    },
+    "房间信息解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to parse room info"
           }
         }
       }
@@ -5446,6 +5928,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "报名"
+          }
+        }
+      }
+    },
+    "报名失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-up failed"
           }
         }
       }
@@ -5671,6 +6163,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提交报修"
+          }
+        }
+      }
+    },
+    "提交数据组装失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to assemble the submission data"
           }
         }
       }
@@ -5923,6 +6425,36 @@
         }
       }
     },
+    "教务 SSO 登录失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Academic system SSO sign-in failed"
+          }
+        }
+      }
+    },
+    "教务数据解析失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to parse academic system data: %@"
+          }
+        }
+      }
+    },
+    "教务课表数据异常（缺少 xkxx）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unexpected schedule data from the academic system (missing xkxx)"
+          }
+        }
+      }
+    },
     "教学周" : {
       "localizations" : {
         "en" : {
@@ -5989,6 +6521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "File"
+          }
+        }
+      }
+    },
+    "文件上传失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File upload failed"
           }
         }
       }
@@ -6187,6 +6729,16 @@
         }
       }
     },
+    "无效的 URL: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid URL: %@"
+          }
+        }
+      }
+    },
     "无法从背景图提取颜色，请重新设置背景图。" : {
       "localizations" : {
         "en" : {
@@ -6203,12 +6755,82 @@
         }
       }
     },
+    "无法从页面提取 %@ callback URL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't extract the %@ callback URL from the page"
+          }
+        }
+      }
+    },
+    "无法定位数据库目录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't locate the database directory"
+          }
+        }
+      }
+    },
+    "无法确认当前校园账号，请重新登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't confirm the current campus account. Please sign in again."
+          }
+        }
+      }
+    },
+    "无法获取当前周数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't get the current week"
+          }
+        }
+      }
+    },
+    "无法获取当前周数（解析失败）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't get the current week (parsing failed)"
+          }
+        }
+      }
+    },
     "无法获取状态" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Status unavailable"
+          }
+        }
+      }
+    },
+    "无法解析教学楼列表" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't parse the building list"
+          }
+        }
+      }
+    },
+    "无法解析校区列表" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't parse the campus list"
           }
         }
       }
@@ -7063,6 +7685,16 @@
         }
       }
     },
+    "服务暂不可用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service temporarily unavailable"
+          }
+        }
+      }
+    },
     "期间用量" : {
       "localizations" : {
         "en" : {
@@ -7211,6 +7843,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未登录"
+          }
+        }
+      }
+    },
+    "未登录或登录已过期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in, or your session has expired"
           }
         }
       }
@@ -7377,6 +8019,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未通过"
+          }
+        }
+      }
+    },
+    "未配置守护服务器地址" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No guard server address configured"
           }
         }
       }
@@ -7591,6 +8243,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Query Failed"
+          }
+        }
+      }
+    },
+    "查询失败(%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Query failed (%@)"
           }
         }
       }
@@ -8220,6 +8882,16 @@
         }
       }
     },
+    "活动数据缺失" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity data is missing"
+          }
+        }
+      }
+    },
     "活动时间" : {
       "localizations" : {
         "en" : {
@@ -8258,6 +8930,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "活动系列"
+          }
+        }
+      }
+    },
+    "活动系列数据缺失" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity series data is missing"
           }
         }
       }
@@ -8756,6 +9438,16 @@
         }
       }
     },
+    "电费查询登录已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electricity query session expired"
+          }
+        }
+      }
+    },
     "电费读数更新于 %lld 天前" : {
       "localizations" : {
         "en" : {
@@ -8845,6 +9537,26 @@
         }
       }
     },
+    "登录响应缺少 token" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login response is missing the token"
+          }
+        }
+      }
+    },
+    "登录失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login failed"
+          }
+        }
+      }
+    },
     "登录已过期，请重新登录" : {
       "localizations" : {
         "en" : {
@@ -8861,6 +9573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Session expired. Please log in again and retry"
+          }
+        }
+      }
+    },
+    "登录请求失败(HTTP %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login request failed (HTTP %lld)"
           }
         }
       }
@@ -9341,6 +10063,36 @@
         }
       }
     },
+    "第二课堂 token 过期，重新登录失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Second Classroom token expired, and signing in again failed"
+          }
+        }
+      }
+    },
+    "第二课堂授权失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Second Classroom authorization failed"
+          }
+        }
+      }
+    },
+    "第二课堂未登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in to Second Classroom"
+          }
+        }
+      }
+    },
     "等待入库确认" : {
       "localizations" : {
         "en" : {
@@ -9403,6 +10155,26 @@
         }
       }
     },
+    "签到失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in failed"
+          }
+        }
+      }
+    },
+    "签到成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked in"
+          }
+        }
+      }
+    },
     "签到结果" : {
       "localizations" : {
         "en" : {
@@ -9435,6 +10207,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "签退"
+          }
+        }
+      }
+    },
+    "签退失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-out failed"
+          }
+        }
+      }
+    },
+    "签退成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked out"
           }
         }
       }
@@ -9736,6 +10528,16 @@
         }
       }
     },
+    "统一认证 token 已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSO token has expired"
+          }
+        }
+      }
+    },
     "统一认证与创高密码加密保存在你自己的服务器上。" : {
       "localizations" : {
         "en" : {
@@ -9762,6 +10564,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Incorrect SSO password"
+          }
+        }
+      }
+    },
+    "统一认证密码未通过验证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSO password verification failed"
+          }
+        }
+      }
+    },
+    "统一认证未返回授权码（HTTP %lld）：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSO returned no authorization code (HTTP %1$lld): %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "统一认证未返回授权码（HTTP %1$lld）：%2$@"
           }
         }
       }
@@ -9899,6 +10727,46 @@
         }
       }
     },
+    "综测 SSO 入口为空" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Assessment SSO entry available"
+          }
+        }
+      }
+    },
+    "综测 SSO 登录失败（HTTP %lld）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment SSO sign-in failed (HTTP %lld)"
+          }
+        }
+      }
+    },
+    "综测 SSO 登录被拒（HTTP %lld）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment SSO sign-in rejected (HTTP %lld)"
+          }
+        }
+      }
+    },
+    "综测 SSO 落到了登录页：统一认证会话已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment SSO landed on the login page: SSO session expired"
+          }
+        }
+      }
+    },
     "综测成绩" : {
       "localizations" : {
         "en" : {
@@ -9915,6 +10783,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Assessment report awaiting confirmation"
+          }
+        }
+      }
+    },
+    "综测未登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in to Assessment"
+          }
+        }
+      }
+    },
+    "综测登录已取消" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment sign-in cancelled"
+          }
+        }
+      }
+    },
+    "综测登录已过期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment session expired"
+          }
+        }
+      }
+    },
+    "综测登录已过期，重新登录失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment session expired, and signing in again failed"
+          }
+        }
+      }
+    },
+    "综测登录页解析失败：未找到 token（%@）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't parse the Assessment login page: token not found (%@)"
+          }
+        }
+      }
+    },
+    "综测被校园网防火墙拦截（483）。请断开代理/VPN，使用校园网或移动数据后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment was blocked by the campus network firewall (483). Turn off your proxy/VPN and try again on the campus network or mobile data."
+          }
+        }
+      }
+    },
+    "综测：无法确认当前校园账号，请先登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment: couldn't confirm the current campus account. Please sign in first."
           }
         }
       }
@@ -9939,12 +10877,32 @@
         }
       }
     },
+    "缴费平台登录状态已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment platform session expired"
+          }
+        }
+      }
+    },
     "缴费账户" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Payment Account"
+          }
+        }
+      }
+    },
+    "缺少 xkxx 数组" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "missing xkxx array"
           }
         }
       }
@@ -9961,6 +10919,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网格"
+          }
+        }
+      }
+    },
+    "网络请求失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network request failed: %@"
           }
         }
       }
@@ -10318,12 +11286,122 @@
         }
       }
     },
+    "获取成绩单失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load the credit list"
+          }
+        }
+      }
+    },
+    "获取我参与的活动失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load your activities"
+          }
+        }
+      }
+    },
     "获取授权码失败" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to get authorization code"
+          }
+        }
+      }
+    },
+    "获取活动列表失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load activities"
+          }
+        }
+      }
+    },
+    "获取活动系列详情失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load activity series details"
+          }
+        }
+      }
+    },
+    "获取活动详情失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load activity details"
+          }
+        }
+      }
+    },
+    "获取流程信息失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load workflow info"
+          }
+        }
+      }
+    },
+    "获取组织列表失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load organizations"
+          }
+        }
+      }
+    },
+    "获取能力类型失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load ability types"
+          }
+        }
+      }
+    },
+    "获取表单定义失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load the form definition"
+          }
+        }
+      }
+    },
+    "获取表单插件失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load form plugins"
+          }
+        }
+      }
+    },
+    "获取预约的活动失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load reserved activities"
           }
         }
       }
@@ -10366,6 +11444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "表单加载失败，请稍后重试"
+          }
+        }
+      }
+    },
+    "被防火墙拦截（HTTP 483）：请断开代理/VPN，用校园网或移动数据重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked by the firewall (HTTP 483). Turn off your proxy/VPN and retry on the campus network or mobile data."
           }
         }
       }
@@ -10863,6 +11951,16 @@
         }
       }
     },
+    "请求失败(HTTP %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request failed (HTTP %lld)"
+          }
+        }
+      }
+    },
     "请获取位置" : {
       "localizations" : {
         "en" : {
@@ -11039,6 +12137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "课程样式"
+          }
+        }
+      }
+    },
+    "课程范围非法：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid course range: %@"
           }
         }
       }
@@ -11225,7 +12333,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starting speed must be within the field's %@–%@ km/h"
+            "value" : "Starting speed must be within the field's %1$@–%2$@ km/h"
           }
         },
         "zh-Hans" : {
@@ -11801,6 +12909,56 @@
         }
       }
     },
+    "连接守护服务器失败（安全连接被拒）。请检查：①设备是否开启代理/VPN（需为该域名配直连）；②域名是否完成 ICP 备案（未备案会被拦截 80/443，可尝试带 8443 端口的地址）；③换蜂窝网络重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect to the guard server (secure connection rejected). Check: ① whether a proxy/VPN is on (route this domain directly); ② whether the domain has an ICP filing (unfiled domains are blocked on ports 80/443; try an address with port 8443); ③ retry on cellular data."
+          }
+        }
+      }
+    },
+    "连接守护服务器失败（无法建立连接）。请检查网络与服务器端口是否可达" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect to the guard server (connection failed). Check your network and that the server port is reachable."
+          }
+        }
+      }
+    },
+    "连接守护服务器失败（无法解析域名）。请检查服务器地址拼写与网络" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect to the guard server (domain not found). Check the server address spelling and your network."
+          }
+        }
+      }
+    },
+    "连接守护服务器失败（超时）。请检查网络或稍后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect to the guard server (timed out). Check your network or try again later."
+          }
+        }
+      }
+    },
+    "连接守护服务器失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect to the guard server: %@"
+          }
+        }
+      }
+    },
     "连接并验证" : {
       "localizations" : {
         "en" : {
@@ -12165,6 +13323,16 @@
         }
       }
     },
+    "重置令牌获取失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to get the reset token"
+          }
+        }
+      }
+    },
     "重置失败" : {
       "localizations" : {
         "en" : {
@@ -12307,6 +13475,26 @@
         }
       }
     },
+    "青春川大登录已过期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Second Classroom session expired"
+          }
+        }
+      }
+    },
+    "非 HTTP 响应: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non-HTTP response: %@"
+          }
+        }
+      }
+    },
     "面向专业" : {
       "localizations" : {
         "en" : {
@@ -12420,6 +13608,16 @@
         }
       }
     },
+    "预约活动失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to reserve the activity"
+          }
+        }
+      }
+    },
     "预约的活动" : {
       "localizations" : {
         "en" : {
@@ -12520,6 +13718,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to load captcha"
+          }
+        }
+      }
+    },
+    "验证码图片解码失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to decode the captcha image"
+          }
+        }
+      }
+    },
+    "验证码字段解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to parse captcha fields"
+          }
+        }
+      }
+    },
+    "验证码接口请求失败(HTTP %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captcha request failed (HTTP %lld)"
+          }
+        }
+      }
+    },
+    "验证码接口返回异常，缺少 data 字段" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unexpected captcha response (missing data field)"
           }
         }
       }

@@ -50,7 +50,7 @@ struct ForgotPasswordService {
                 return value
             }
         }
-        return "操作失败"
+        return String(localized: "操作失败")
     }
 
     private static func businessCode(_ body: [String: Any]) -> Int? {
@@ -65,13 +65,13 @@ struct ForgotPasswordService {
         let url = URL(string: "\(Self.base.absoluteString)\(Self.captchaPath)?_enterprise_id=\(Self.enterpriseId)&time=\(time)")!
         let resp = try await transport.request(HTTPRequest(method: "GET", url: url, headers: headers))
         let body = try SafeJSON.parseObject(resp.bodyString, api: "forgot-captcha") { _ in
-            SCUError.forgotPassword("验证码接口请求失败(HTTP \(resp.statusCode))")
+            SCUError.forgotPassword(String(localized: "验证码接口请求失败(HTTP \(resp.statusCode))"))
         }
         let data = try Self.parseResponse(body)
         let image = SafeJSON.string(data["captcha"] ?? data["image"] ?? data["img"] ?? data["captchaImage"])
         let code = SafeJSON.string(data["code"])
         guard !image.isEmpty, !code.isEmpty else {
-            throw SCUError.forgotPassword("验证码字段解析失败")
+            throw SCUError.forgotPassword(String(localized: "验证码字段解析失败"))
         }
         return (image, code)
     }
@@ -113,7 +113,7 @@ struct ForgotPasswordService {
         ])
         let token = SafeJSON.string(body["token"])
         guard !token.isEmpty else {
-            throw SCUError.forgotPassword("重置令牌获取失败")
+            throw SCUError.forgotPassword(String(localized: "重置令牌获取失败"))
         }
         return token
     }
@@ -136,7 +136,7 @@ struct ForgotPasswordService {
             body: try JSONSerialization.data(withJSONObject: body)
         ))
         let json = try SafeJSON.parseObject(resp.bodyString, api: "forgot-\(path)") { _ in
-            SCUError.forgotPassword("请求失败(HTTP \(resp.statusCode))")
+            SCUError.forgotPassword(String(localized: "请求失败(HTTP \(resp.statusCode))"))
         }
         return try Self.parseResponse(json)
     }

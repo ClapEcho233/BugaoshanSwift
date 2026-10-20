@@ -87,7 +87,7 @@ struct ZhhqApiService {
         _ = try await client.send(HTTPRequest(method: "GET", url: URL(string: "https://zhhq.scu.edu.cn/")!,
                                               headers: ["User-Agent": Constants.userAgent]))
         guard let tokenKey = await auth.currentTokenKey() else {
-            throw SCUError.unauthenticated("zhhq 未登录")
+            throw SCUError.unauthenticated(String(localized: "zhhq 未登录"))
         }
         return tokenKey
     }
@@ -143,17 +143,17 @@ struct ZhhqApiService {
             throw SCUError.unauthenticated()
         }
         guard let json = ZhhqCrypto.zhhqDecodeResponse(body) else {
-            throw SCUError.service("[\(api)] zhhq 响应解析失败", statusCode: resp.statusCode)
+            throw SCUError.service(String(localized: "[\(api)] zhhq 响应解析失败"), statusCode: resp.statusCode)
         }
         // errorCode 4010–4017 → token 失效
         if let code = Int(SafeJSON.string(json["errorCode"])), (4010...4017).contains(code) {
-            throw SCUError.unauthenticated("zhhq 会话已失效")
+            throw SCUError.unauthenticated(String(localized: "zhhq 会话已失效"))
         }
         // 业务错误：status 非 success 或 errorCode 非空且非 '0'
         let status = SafeJSON.string(json["status"])
         let errorCode = SafeJSON.string(json["errorCode"])
         if (!status.isEmpty && status != "success") || (!errorCode.isEmpty && errorCode != "0") {
-            let message = SafeJSON.string(json["message"], fallback: "操作失败")
+            let message = SafeJSON.string(json["message"], fallback: String(localized: "操作失败"))
             throw SCUError.service(message)
         }
         return json
@@ -230,7 +230,7 @@ struct ZhhqApiService {
     func fetchTicketDetail(id: String) async throws -> RepairTicketDetail {
         let json = try await request(path: "repair/repairInfo/get", form: ["id": id])
         guard let data = json["data"] as? [String: Any] else {
-            throw SCUError.service("工单详情解析失败")
+            throw SCUError.service(String(localized: "工单详情解析失败"))
         }
         return RepairTicketDetail.fromJson(data)
     }
@@ -322,7 +322,7 @@ struct ZhhqApiService {
         }
         guard let json = try? SafeJSON.parseObject(resp.bodyString, api: "upload"),
               let path = (json["data"] as? [String: Any])?["path"] as? String, !path.isEmpty else {
-            throw SCUError.service("图片上传失败")
+            throw SCUError.service(String(localized: "图片上传失败"))
         }
         return path
     }

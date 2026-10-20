@@ -263,13 +263,13 @@ struct FitnessApiService {
 
     private static func decode(_ resp: HTTPResponse, api: String) throws -> [String: Any] {
         guard let json = try? SafeJSON.parseObject(resp.bodyString, api: api) else {
-            throw SCUError.service("[\(api)] JSON 解析失败")
+            throw SCUError.service(String(localized: "[\(api)] JSON 解析失败"))
         }
         let status = SafeJSON.string(json["status"])
         if status == "1" {
             return json
         }
-        let message = SafeJSON.string(json["info"], fallback: "体测服务请求失败")
+        let message = SafeJSON.string(json["info"], fallback: String(localized: "体测服务请求失败"))
         if message.contains("登录信息失效") || message.contains("请重新登录") {
             throw SCUError.unauthenticated(message)
         }

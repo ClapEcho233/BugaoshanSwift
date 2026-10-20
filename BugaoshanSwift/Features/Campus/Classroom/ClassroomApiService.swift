@@ -70,10 +70,10 @@ extension ZhjwApiService {
     /// index 页 HTML → 校区/教学楼列表
     static func parseClassroomIndex(html: String) throws -> ClassroomIndex {
         guard let campuses = hiddenInputJSONArray(html, id: "xqList") else {
-            throw SCUError.service("无法解析校区列表")
+            throw SCUError.service(String(localized: "无法解析校区列表"))
         }
         guard let buildings = hiddenInputJSONArray(html, id: "jxlList") else {
-            throw SCUError.service("无法解析教学楼列表")
+            throw SCUError.service(String(localized: "无法解析教学楼列表"))
         }
         return ClassroomIndex(
             campuses: campuses.map(ClassroomCampus.fromJson),

@@ -163,17 +163,17 @@ actor ScuAuth {
         } catch {
             // 网关 5xx/维护页等非 JSON 响应，抛简洁错误并附状态码
             log.w("ScuAuth", "fetchCaptcha: HTTP \(resp.statusCode), 非 JSON 响应")
-            throw SCUError.login("验证码接口请求失败(HTTP \(resp.statusCode))")
+            throw SCUError.login(String(localized: "验证码接口请求失败(HTTP \(resp.statusCode))"))
         }
         guard let data = body["data"] as? [String: Any] else {
             log.w("ScuAuth", "fetchCaptcha: missing data field")
-            throw SCUError.login("验证码接口返回异常，缺少 data 字段")
+            throw SCUError.login(String(localized: "验证码接口返回异常，缺少 data 字段"))
         }
         let captchaImg = (data["captcha"] ?? data["image"] ?? data["img"] ?? data["captchaImage"]).map { SafeJSON.string($0) }
         let code = data["code"].map { SafeJSON.string($0) }
         guard let captchaImg, let code else {
             log.w("ScuAuth", "fetchCaptcha: missing captcha/code fields")
-            throw SCUError.login("验证码字段解析失败")
+            throw SCUError.login(String(localized: "验证码字段解析失败"))
         }
         log.d("ScuAuth", "fetchCaptcha: ok (\(captchaImg.count)B)")
         return CaptchaResult(code: code, captchaBase64: captchaImg)
@@ -210,12 +210,12 @@ actor ScuAuth {
         }
         guard let sm2Data else {
             log.w("ScuAuth", "login: sm2_key failed after 3 attempts")
-            throw SCUError.login("SM2 公钥接口返回异常")
+            throw SCUError.login(String(localized: "SM2 公钥接口返回异常"))
         }
         guard let publicKey = sm2Data["publicKey"].map({ SafeJSON.string($0) }),
               let sm2Code = sm2Data["code"].map({ SafeJSON.string($0) }) else {
             log.w("ScuAuth", "login: sm2_key missing publicKey/code fields")
-            throw SCUError.login("SM2 公钥字段缺失")
+            throw SCUError.login(String(localized: "SM2 公钥字段缺失"))
         }
         log.d("ScuAuth", "login: sm2 key acquired")
 
@@ -248,19 +248,19 @@ actor ScuAuth {
             if let detail {
                 throw SCUError.login(detail)
             }
-            throw SCUError.login("登录请求失败(HTTP \(tokenResp.statusCode))")
+            throw SCUError.login(String(localized: "登录请求失败(HTTP \(tokenResp.statusCode))"))
         }
 
         let result = try SafeJSON.parseObject(tokenResp.bodyString, api: "rest_token") { SCUError.login($0) }
         if result["success"] as? Bool != true {
-            let msg = result["message"].map { SafeJSON.string($0) } ?? result["msg"].map { SafeJSON.string($0) } ?? "登录失败"
+            let msg = result["message"].map { SafeJSON.string($0) } ?? result["msg"].map { SafeJSON.string($0) } ?? String(localized: "登录失败")
             log.w("ScuAuth", "login: rejected: \(msg)")
             throw SCUError.login(msg)
         }
         guard let tokenData = result["data"] as? [String: Any],
               let token = tokenData["access_token"].map({ SafeJSON.string($0) }) else {
             log.w("ScuAuth", "login: missing access_token in response")
-            throw SCUError.login("Token 字段缺失")
+            throw SCUError.login(String(localized: "Token 字段缺失"))
         }
 
         // 登录成功
@@ -306,7 +306,7 @@ actor ScuAuth {
 
     func bindSession() async throws -> CookieClient {
         guard accessToken != nil else {
-            throw SCUError.unauthenticated("未登录")
+            throw SCUError.unauthenticated(String(localized: "未登录"))
         }
         if let cached = cachedClient {
             log.d("ScuAuth", "bindSession: cache hit")
@@ -345,20 +345,20 @@ actor ScuAuth {
         let resp = try await client.send(request)
         if resp.statusCode == 401 || resp.statusCode == 403 {
             log.w("ScuAuth", "bindSession: token rejected (\(resp.statusCode))")
-            throw SCUError.unauthenticated("统一认证 token 已失效")
+            throw SCUError.unauthenticated(String(localized: "统一认证 token 已失效"))
         }
         if !(200..<300).contains(resp.statusCode) {
             log.w("ScuAuth", "bindSession: session/save HTTP \(resp.statusCode)")
-            throw SCUError.service("session/save 请求失败", statusCode: resp.statusCode)
+            throw SCUError.service(String(localized: "session/save 请求失败"), statusCode: resp.statusCode)
         }
         let result = try SafeJSON.parseObject(resp.bodyString, api: "session/save")
         if (result["error"] as? String)?.lowercased() == "invalid_token" {
             log.w("ScuAuth", "bindSession: invalid_token response")
-            throw SCUError.unauthenticated("统一认证 token 已失效")
+            throw SCUError.unauthenticated(String(localized: "统一认证 token 已失效"))
         }
         if result["success"] as? Bool != true {
             log.w("ScuAuth", "bindSession: session/save rejected")
-            throw SCUError.service("session/save 失败: \(resp.bodyString)", statusCode: resp.statusCode)
+            throw SCUError.service(String(localized: "session/save 失败: \(resp.bodyString)"), statusCode: resp.statusCode)
         }
 
         await client.markReusable()
@@ -390,7 +390,7 @@ actor ScuAuth {
         }
 
         guard accessToken != nil else {
-            throw SCUError.unauthenticated("未登录")
+            throw SCUError.unauthenticated(String(localized: "未登录"))
         }
 
         do {
@@ -419,7 +419,7 @@ actor ScuAuth {
             }
         }
         guard let accessToken else {
-            throw SCUError.unauthenticated("未登录")
+            throw SCUError.unauthenticated(String(localized: "未登录"))
         }
         return accessToken
     }
@@ -592,10 +592,10 @@ actor ScuAuth {
                         stripped = base64
                     }
                     guard let imageBytes = Data(base64Encoded: stripped) else {
-                        throw SCUError.login("验证码图片解码失败")
+                        throw SCUError.login(String(localized: "验证码图片解码失败"))
                     }
                     guard let text = await ocr([UInt8](imageBytes)) else {
-                        throw SCUError.login("OCR 识别失败")
+                        throw SCUError.login(String(localized: "OCR 识别失败"))
                     }
                     captchaText = text
                 } catch {

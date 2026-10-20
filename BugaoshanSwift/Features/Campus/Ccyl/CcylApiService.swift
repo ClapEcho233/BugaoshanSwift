@@ -38,16 +38,16 @@ extension CcylService {
         do {
             resp = try await transport.request(request)
         } catch {
-            throw CcylError.general("[\(api)] 网络请求失败: \(error.localizedDescription)")
+            throw CcylError.general(String(localized: "[\(api)] 网络请求失败: \(error.localizedDescription)"))
         }
         guard resp.statusCode == 200 else {
-            throw CcylError.general("[\(api)] HTTP 错误: \(resp.statusCode)")
+            throw CcylError.general(String(localized: "[\(api)] HTTP 错误: \(resp.statusCode)"))
         }
         let json: [String: Any]
         if let parsed = try? SafeJSON.parseObject(resp.bodyString, api: api) {
             json = parsed
         } else {
-            throw CcylError.general("[\(api)] 响应解析失败")
+            throw CcylError.general(String(localized: "[\(api)] 响应解析失败"))
         }
         // HTTP 200 + 业务码 401 = token 失效
         if SafeJSON.string(json["code"]) == "401" || SafeJSON.int(json["code"]) == 401 {
@@ -81,7 +81,7 @@ extension CcylService {
                 "org": org, "order": order, "status": status, "quality": quality,
             ]
         )
-        try checkCode(json, "获取活动列表失败")
+        try checkCode(json, String(localized: "获取活动列表失败"))
         return SafeJSON.objectList(json["list"] as? [Any] ?? []).map(CyclActivity.fromJson)
     }
 
@@ -94,7 +94,7 @@ extension CcylService {
                 "ps": pageSize,
             ]
         )
-        try checkCode(json, "获取我参与的活动失败")
+        try checkCode(json, String(localized: "获取我参与的活动失败"))
         return SafeJSON.objectList(json["content"] as? [Any] ?? []).map(CyclActivity.fromJson)
     }
 
@@ -110,13 +110,13 @@ extension CcylService {
                 "name": name,
             ]
         )
-        try checkCode(json, "获取预约的活动失败")
+        try checkCode(json, String(localized: "获取预约的活动失败"))
         return SafeJSON.objectList(json["list"] as? [Any] ?? []).map(CyclActivity.fromJson)
     }
 
     static func getAllOrgs(token: String) async throws -> [CyclOrg] {
         let json = try await httpPost("list-all", path: "/app/org/list-all", token: token, body: [:])
-        try checkCode(json, "获取组织列表失败")
+        try checkCode(json, String(localized: "获取组织列表失败"))
         return SafeJSON.objectList(json["list"] as? [Any] ?? []).map(CyclOrg.fromJson)
     }
 
@@ -132,9 +132,9 @@ extension CcylService {
             path: "/app/activity/get-lib-detail/\(activityLibraryId)",
             token: token
         )
-        try checkCode(json, "获取活动系列详情失败")
+        try checkCode(json, String(localized: "获取活动系列详情失败"))
         guard let libJson = json["activityLib"] as? [String: Any] else {
-            throw CcylError.general("活动系列数据缺失")
+            throw CcylError.general(String(localized: "活动系列数据缺失"))
         }
         return LibDetail(
             activityLib: CyclActivityLib.fromJson(libJson),
@@ -149,7 +149,7 @@ extension CcylService {
             path: "/app/activity/subscribe-act/\(activityLibraryId)",
             token: token, body: [:]
         )
-        try checkCode(json, "预约活动失败")
+        try checkCode(json, String(localized: "预约活动失败"))
     }
 
     static func cancelSubscribe(token: String, activityLibraryId: String) async throws {
@@ -158,7 +158,7 @@ extension CcylService {
             path: "/app/activity/cancel-subscribe/\(activityLibraryId)",
             token: token, body: [:]
         )
-        try checkCode(json, "取消预约失败")
+        try checkCode(json, String(localized: "取消预约失败"))
     }
 
     static func getActivityScoreTypes(token: String, activityLibraryId: String) async throws -> [CyclScoreType] {
@@ -167,7 +167,7 @@ extension CcylService {
             path: "/app/activity/list-activity-score/\(activityLibraryId)",
             token: token, body: [:]
         )
-        try checkCode(json, "获取能力类型失败")
+        try checkCode(json, String(localized: "获取能力类型失败"))
         return SafeJSON.objectList(json["list"] as? [Any] ?? []).map(CyclScoreType.fromJson)
     }
 
@@ -176,7 +176,7 @@ extension CcylService {
             "sign-up-act", path: "/app/activity/sign-up-act", token: token,
             body: ["activityId": activityId, "scoreType": scoreType]
         )
-        try checkCode(json, "报名失败")
+        try checkCode(json, String(localized: "报名失败"))
     }
 
     static func cancelSignUp(token: String, activityId: String, userId: String) async throws {
@@ -184,7 +184,7 @@ extension CcylService {
             "cancel", path: "/app/activity/cancel", token: token,
             body: ["activityId": activityId, "userId": userId]
         )
-        try checkCode(json, "取消报名失败")
+        try checkCode(json, String(localized: "取消报名失败"))
     }
 
     // MARK: 签到/签退（docs/notes/ccyl-signing.md：H5 signing 页逆向）
@@ -197,8 +197,8 @@ extension CcylService {
             "sign-in-act", path: "/app/activity/sign-in-act", token: token,
             body: ["id": activityId, "lon": lon, "lat": lat]
         )
-        try checkCode(json, "签到失败")
-        return SafeJSON.string(json["msg"], fallback: "签到成功")
+        try checkCode(json, String(localized: "签到失败"))
+        return SafeJSON.string(json["msg"], fallback: String(localized: "签到成功"))
     }
 
     static func signOutActivity(token: String, activityId: String, lon: Double, lat: Double) async throws -> String {
@@ -206,8 +206,8 @@ extension CcylService {
             "sign-out-act", path: "/app/activity/sign-out-act", token: token,
             body: ["id": activityId, "lon": lon, "lat": lat]
         )
-        try checkCode(json, "签退失败")
-        return SafeJSON.string(json["msg"], fallback: "签退成功")
+        try checkCode(json, String(localized: "签退失败"))
+        return SafeJSON.string(json["msg"], fallback: String(localized: "签退成功"))
     }
 
     struct ActivityDetail {
@@ -222,9 +222,9 @@ extension CcylService {
             "get-detail", path: "/app/activity/get-detail", token: token,
             body: ["activityId": activityId]
         )
-        try checkCode(json, "获取活动详情失败")
+        try checkCode(json, String(localized: "获取活动详情失败"))
         guard let activityJson = json["activity"] as? [String: Any] else {
-            throw CcylError.general("活动数据缺失")
+            throw CcylError.general(String(localized: "活动数据缺失"))
         }
         return ActivityDetail(
             activity: CyclActivity.fromJson(activityJson),
@@ -239,7 +239,7 @@ extension CcylService {
             "list-credit", path: "/app/credit/list", token: token,
             body: ["pn": pageNum, "ps": pageSize]
         )
-        try checkCode(json, "获取成绩单失败")
+        try checkCode(json, String(localized: "获取成绩单失败"))
         return SafeJSON.objectList(json["list"] as? [Any] ?? []).map(CyclCredit.fromJson)
     }
 
@@ -248,8 +248,8 @@ extension CcylService {
             "export-pdf", path: "/app/credit/exportPdfV2", token: token,
             body: ["creditIds": creditIds.joined(separator: ","), "qqEmail": email]
         )
-        try checkCode(json, "导出失败")
-        return SafeJSON.string(json["msg"], fallback: "成绩单已发送至邮箱")
+        try checkCode(json, String(localized: "导出失败"))
+        return SafeJSON.string(json["msg"], fallback: String(localized: "成绩单已发送至邮箱"))
     }
 
     /// 逐 groupCode 拉字典；单个失败吞掉（authExpired 除外）
@@ -287,17 +287,17 @@ struct CcylApiService {
     private func run<T: Sendable>(_ fn: @Sendable (_ token: String) async throws -> T) async throws -> T {
         try await auth.ensureAuthenticated()
         guard let token = await auth.tokenIfBound() else {
-            throw SCUError.unauthenticated("第二课堂未登录")
+            throw SCUError.unauthenticated(String(localized: "第二课堂未登录"))
         }
         do {
             return try await fn(token)
         } catch CcylError.authExpired {
             let ok = await auth.recoverExpiredSession()
             guard ok else {
-                throw SCUError.unauthenticated("第二课堂 token 过期，重新登录失败")
+                throw SCUError.unauthenticated(String(localized: "第二课堂 token 过期，重新登录失败"))
             }
             guard let newToken = await auth.tokenIfBound() else {
-                throw SCUError.unauthenticated("第二课堂未登录")
+                throw SCUError.unauthenticated(String(localized: "第二课堂未登录"))
             }
             return try await fn(newToken)
         }

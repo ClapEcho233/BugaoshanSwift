@@ -51,7 +51,7 @@ struct PayAppApiService {
             if resolved.contains("payapp.scu.edu.cn"),
                ["/elefees/index.html", "/elefees/oauth/airwarrant", "/elefees/oauth/lightwarrant"]
                 .contains(where: { resolved.contains($0) }) {
-                throw SCUError.unauthenticated("缴费平台登录状态已失效")
+                throw SCUError.unauthenticated(String(localized: "缴费平台登录状态已失效"))
             }
         }
         // 2. 登录超时 HTML 页
@@ -60,14 +60,14 @@ struct PayAppApiService {
         let looksHtml = contentType.contains("text/html") || lower.contains("<html") || lower.contains("<!doctype html")
         if looksHtml && body.contains("登录超时")
             && (lower.contains("/elefees/oauth/airwarrant") || lower.contains("/elefees/oauth/lightwarrant")) {
-            throw SCUError.unauthenticated("缴费平台登录状态已失效")
+            throw SCUError.unauthenticated(String(localized: "缴费平台登录状态已失效"))
         }
         guard let json = try? SafeJSON.parseObject(body, api: api) else {
-            throw SCUError.service("[\(api)] 响应解析失败", statusCode: resp.statusCode)
+            throw SCUError.service(String(localized: "[\(api)] 响应解析失败"), statusCode: resp.statusCode)
         }
         let respCode = SafeJSON.string(json["respCode"])
         guard respCode == "00" else {
-            throw BalanceQueryError.general(SafeJSON.string(json["respDesc"], fallback: "查询失败(\(respCode))"))
+            throw BalanceQueryError.general(SafeJSON.string(json["respDesc"], fallback: String(localized: "查询失败(\(respCode))")))
         }
         return json
     }
@@ -125,7 +125,7 @@ struct PayAppApiService {
             body: ["cusNo": cusNo, "type": type, "cusName": cusName]
         )
         guard let data = json["data"] as? [String: Any] else {
-            throw BalanceQueryError.general("房间信息解析失败")
+            throw BalanceQueryError.general(String(localized: "房间信息解析失败"))
         }
         return RoomInfo(
             type: SafeJSON.int(data["type"]),

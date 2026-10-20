@@ -128,15 +128,15 @@ struct GuardianClient: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .invalidResponse: "守护服务响应异常"
+            case .invalidResponse: String(localized: "守护服务响应异常")
             case .server(let msg): msg
-            case .unauthorized: "守护连接已失效，请重新连接"
-            case .notConfigured: "未配置守护服务器地址"
+            case .unauthorized: String(localized: "守护连接已失效，请重新连接")
+            case .notConfigured: String(localized: "未配置守护服务器地址")
             case .transport(let msg): msg
-            case .unsupported: "守护服务器版本过旧，不支持该功能，请更新服务器镜像"
-            case .studentMismatch: "当前登录学号与服务器配置的学号不一致"
-            case .passwordRejected: "统一认证密码未通过验证"
-            case .keyAgreementFailed: "与守护服务器协商连接密钥失败，请重试"
+            case .unsupported: String(localized: "守护服务器版本过旧，不支持该功能，请更新服务器镜像")
+            case .studentMismatch: String(localized: "当前登录学号与服务器配置的学号不一致")
+            case .passwordRejected: String(localized: "统一认证密码未通过验证")
+            case .keyAgreementFailed: String(localized: "与守护服务器协商连接密钥失败，请重试")
             }
         }
     }
@@ -241,18 +241,17 @@ struct GuardianClient: Sendable {
     /// TLS 失败最常见根因：设备代理/VPN 拦截与自建服务器的连接，或国内服务器
     /// 域名未备案被运营商/云厂商拦截 80/443（过渡方案：非标端口 8443）。
     static func transportHint(_ error: URLError) -> String {
-        let base = "连接守护服务器失败"
         switch error.code {
         case .secureConnectionFailed, .serverCertificateUntrusted, .clientCertificateRejected:
-            return base + "（安全连接被拒）。请检查：①设备是否开启代理/VPN（需为该域名配直连）；②域名是否完成 ICP 备案（未备案会被拦截 80/443，可尝试带 8443 端口的地址）；③换蜂窝网络重试"
+            return String(localized: "连接守护服务器失败（安全连接被拒）。请检查：①设备是否开启代理/VPN（需为该域名配直连）；②域名是否完成 ICP 备案（未备案会被拦截 80/443，可尝试带 8443 端口的地址）；③换蜂窝网络重试")
         case .cannotFindHost:
-            return base + "（无法解析域名）。请检查服务器地址拼写与网络"
+            return String(localized: "连接守护服务器失败（无法解析域名）。请检查服务器地址拼写与网络")
         case .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet:
-            return base + "（无法建立连接）。请检查网络与服务器端口是否可达"
+            return String(localized: "连接守护服务器失败（无法建立连接）。请检查网络与服务器端口是否可达")
         case .timedOut:
-            return base + "（超时）。请检查网络或稍后重试"
+            return String(localized: "连接守护服务器失败（超时）。请检查网络或稍后重试")
         default:
-            return base + "：" + error.localizedDescription
+            return String(localized: "连接守护服务器失败：\(error.localizedDescription)")
         }
     }
 
@@ -314,7 +313,7 @@ struct GuardianClient: Sendable {
             }
             // 路由未注册时 Go ServeMux 回纯文本 404：旧镜像没有该功能
             if http.statusCode == 404 { throw GuardianError.unsupported }
-            throw GuardianError.server("守护服务错误 (HTTP \(http.statusCode))")
+            throw GuardianError.server(String(localized: "守护服务错误 (HTTP \(http.statusCode))"))
         }
         return data
     }

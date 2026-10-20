@@ -134,7 +134,7 @@ actor XscQeAuth: SubsystemAuth {
     private func doLogin(generation: Int) async throws -> String {
         let principal = await scuAuth.principal
         guard let principal else {
-            throw SCUError.unauthenticated("综测：无法确认当前校园账号，请先登录")
+            throw SCUError.unauthenticated(String(localized: "综测：无法确认当前校园账号，请先登录"))
         }
         let scuClient = try await scuAuth.getClient()
         // 根 client 更换（登出/换号/刷新重建）→ 作废本地 token
@@ -152,7 +152,7 @@ actor XscQeAuth: SubsystemAuth {
             ("candidate[\(i)]", i == 1 ? URL(string: url.absoluteString + bearer)! : url)
         }
 
-        var lastError: Error = SCUError.service("综测 SSO 入口为空")
+        var lastError: Error = SCUError.service(String(localized: "综测 SSO 入口为空"))
         for (name, candidate) in candidates {
             let resp: HTTPResponse
             do {
@@ -171,19 +171,19 @@ actor XscQeAuth: SubsystemAuth {
             }
             if resp.statusCode == 483 {
                 throw SCUError.service(
-                    "综测被校园网防火墙拦截（483）。请断开代理/VPN，使用校园网或移动数据后重试",
+                    String(localized: "综测被校园网防火墙拦截（483）。请断开代理/VPN，使用校园网或移动数据后重试"),
                     statusCode: 483)
             }
             if resp.statusCode == 401 || resp.statusCode == 403 {
                 let snippet = String(resp.bodyString.prefix(200)).replacingOccurrences(of: "\n", with: " ")
                 log.w("QE", "SSO \(name) rejected (\(resp.statusCode)) body=\(snippet)")
-                lastError = SCUError.unauthenticated("综测 SSO 登录被拒（HTTP \(resp.statusCode)）")
+                lastError = SCUError.unauthenticated(String(localized: "综测 SSO 登录被拒（HTTP \(resp.statusCode)）"))
                 continue
             }
             if !(200..<300).contains(resp.statusCode) {
                 log.w("QE", "SSO \(name) HTTP \(resp.statusCode), final=\(resp.finalURL)")
                 lastError = SCUError.service(
-                    "综测 SSO 登录失败（HTTP \(resp.statusCode)）", statusCode: resp.statusCode)
+                    String(localized: "综测 SSO 登录失败（HTTP \(resp.statusCode)）"), statusCode: resp.statusCode)
                 continue
             }
 
@@ -191,13 +191,13 @@ actor XscQeAuth: SubsystemAuth {
             // 落回登录页 = 根会话失效（所有候选都会失败，直接终止链）
             if LoginPageDetector.looksLikeLoginPage(body) {
                 log.w("QE", "SSO \(name) landed on login page, final=\(resp.finalURL)")
-                throw SCUError.unauthenticated("综测 SSO 落到了登录页：统一认证会话已失效")
+                throw SCUError.unauthenticated(String(localized: "综测 SSO 落到了登录页：统一认证会话已失效"))
             }
             guard let token = Self.extractMatch(Self.reToken, in: body), !token.isEmpty else {
                 let snippet = String(body.prefix(300)).replacingOccurrences(of: "\n", with: " ")
                 log.w("QE", "SSO \(name) token not found, final=\(resp.finalURL) body=\(snippet)")
                 lastError = SCUError.service(
-                    "综测登录页解析失败：未找到 token（\(resp.finalURL)）")
+                    String(localized: "综测登录页解析失败：未找到 token（\(resp.finalURL.absoluteString)）"))
                 continue
             }
             let refreshToken = Self.extractMatch(Self.reRefreshToken, in: body) ?? ""
@@ -205,7 +205,7 @@ actor XscQeAuth: SubsystemAuth {
             // 代次校验：invalidate/recover 期间不提交（防登出竞态复活会话）
             guard authGeneration == generation else {
                 log.w("QE", "commit skipped: generation changed")
-                throw SCUError.unauthenticated("综测登录已取消")
+                throw SCUError.unauthenticated(String(localized: "综测登录已取消"))
             }
             tokenStorage = token
             refreshTokenStorage = refreshToken

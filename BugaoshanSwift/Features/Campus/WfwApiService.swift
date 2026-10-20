@@ -27,7 +27,7 @@ struct WfwApiService {
         }
         let json = try SafeJSON.parseObject(body, api: api)
         if SafeJSON.int(json["e"]) == 10013 {
-            throw SCUError.unauthenticated("微服务登录已失效")
+            throw SCUError.unauthenticated(String(localized: "微服务登录已失效"))
         }
         return json
     }
@@ -55,7 +55,7 @@ struct WfwApiService {
             let json = try Self.decodeResponse(resp, api: "get-info")
             guard let data = json["d"] as? [String: Any],
                   let base = data["base"] as? [String: Any] else {
-                throw SCUError.service("[get-info] 响应缺少 d.base")
+                throw SCUError.service(String(localized: "[get-info] 响应缺少 d.base"))
             }
             let role = base["role"] as? [String: Any]
             return UserProfile(
@@ -165,7 +165,7 @@ struct WfwApiService {
             ))
             let json = try Self.decodeResponse(resp, api: "netclient-offline")
             guard Self.isSuccess(json) else {
-                throw SCUError.service(SafeJSON.string(json["m"], fallback: "下线失败"))
+                throw SCUError.service(SafeJSON.string(json["m"], fallback: String(localized: "下线失败")))
             }
         }
     }

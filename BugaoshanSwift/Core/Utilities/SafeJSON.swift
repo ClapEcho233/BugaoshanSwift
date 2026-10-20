@@ -53,7 +53,7 @@ enum SafeJSON {
     ) throws -> [String: Any] {
         guard let data = body.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw exception("[\(api)] 响应解析失败")
+            throw exception(String(localized: "[\(api)] 响应解析失败"))
         }
         return object
     }
@@ -65,14 +65,14 @@ enum SafeJSON {
     ) throws -> [[String: Any]] {
         guard let data = body.data(using: .utf8),
               let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-            throw exception("[\(api)] 响应解析失败")
+            throw exception(String(localized: "[\(api)] 响应解析失败"))
         }
         return list
     }
 
     static func parseObject(_ data: Data, api: String) throws -> [String: Any] {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw SCUError.service("[\(api)] 响应解析失败")
+            throw SCUError.service(String(localized: "[\(api)] 响应解析失败"))
         }
         return object
     }
@@ -81,7 +81,7 @@ enum SafeJSON {
     static func parseAnyArray(_ body: String, api: String) throws -> [Any] {
         guard let data = body.data(using: .utf8),
               let list = try? JSONSerialization.jsonObject(with: data) as? [Any] else {
-            throw SCUError.service("[\(api)] 响应解析失败")
+            throw SCUError.service(String(localized: "[\(api)] 响应解析失败"))
         }
         return list
     }

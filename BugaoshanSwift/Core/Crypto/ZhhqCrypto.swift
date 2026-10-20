@@ -63,7 +63,7 @@ enum ZhhqCrypto {
             key: Array(key.utf8),
             iv: Array(iv.utf8)
         ) else {
-            throw SCUError.service("zhhq AES 加密失败")
+            throw SCUError.service(String(localized: "zhhq AES 加密失败"))
         }
         return Data(out).base64EncodedString()
     }

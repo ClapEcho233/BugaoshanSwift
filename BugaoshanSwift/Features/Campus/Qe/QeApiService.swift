@@ -43,17 +43,17 @@ struct QeService {
         do {
             resp = try await transport.request(request)
         } catch {
-            throw SCUError.service("[\(api)] 网络请求失败: \(error.localizedDescription)")
+            throw SCUError.service(String(localized: "[\(api)] 网络请求失败: \(error.localizedDescription)"))
         }
         // 综测 token 过期：HTTP 401（SPA 侧即清 token 重新登录）
         if resp.statusCode == 401 {
-            throw SCUError.unauthenticated("综测登录已过期")
+            throw SCUError.unauthenticated(String(localized: "综测登录已过期"))
         }
         guard (200..<300).contains(resp.statusCode) else {
-            throw SCUError.service("[\(api)] HTTP 错误: \(resp.statusCode)", statusCode: resp.statusCode)
+            throw SCUError.service(String(localized: "[\(api)] HTTP 错误: \(resp.statusCode)"), statusCode: resp.statusCode)
         }
         guard let json = try? SafeJSON.parseObject(resp.bodyString, api: api) else {
-            throw SCUError.service("[\(api)] 响应解析失败")
+            throw SCUError.service(String(localized: "[\(api)] 响应解析失败"))
         }
         return json
     }
@@ -221,12 +221,12 @@ struct QeService {
         )
         let json = try await execute("upload-sign-file", request)
         guard SafeJSON.int(json["et"]) == 1 else {
-            throw SCUError.service(SafeJSON.string(json["em"], fallback: "文件上传失败"))
+            throw SCUError.service(SafeJSON.string(json["em"], fallback: String(localized: "文件上传失败")))
         }
         let data = SafeJSON.string(json["data"])
         let address = data.split(separator: "|").first.map(String.init) ?? data
         guard !address.isEmpty else {
-            throw SCUError.service("上传响应缺少文件地址")
+            throw SCUError.service(String(localized: "上传响应缺少文件地址"))
         }
         return address
     }
@@ -331,7 +331,7 @@ struct QeApiService {
     private func run<T: Sendable>(_ fn: @Sendable (_ token: String) async throws -> T) async throws -> T {
         try await auth.ensureAuthenticated()
         guard let token = await auth.tokenIfBound() else {
-            throw SCUError.unauthenticated("综测未登录")
+            throw SCUError.unauthenticated(String(localized: "综测未登录"))
         }
         do {
             return try await fn(token)
@@ -339,10 +339,10 @@ struct QeApiService {
             // token 过期：静默重走 SSO 后重放一次
             let ok = await auth.recoverExpiredSession()
             guard ok else {
-                throw SCUError.unauthenticated("综测登录已过期，重新登录失败")
+                throw SCUError.unauthenticated(String(localized: "综测登录已过期，重新登录失败"))
             }
             guard let newToken = await auth.tokenIfBound() else {
-                throw SCUError.unauthenticated("综测未登录")
+                throw SCUError.unauthenticated(String(localized: "综测未登录"))
             }
             return try await fn(newToken)
         }

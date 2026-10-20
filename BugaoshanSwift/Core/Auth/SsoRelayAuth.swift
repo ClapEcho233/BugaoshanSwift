@@ -37,7 +37,7 @@ actor SsoRelayAuth: SubsystemAuth {
         self.ssoUrl = ssoUrl
         self.dependencies = dependencies
         self.scuAuth = scuAuth
-        self.failureMessage = failureMessage ?? "\(moduleId) SSO 中继失败"
+        self.failureMessage = failureMessage ?? String(localized: "\(moduleId) SSO 中继失败")
         self.log = log
         self.bus = bus
     }
@@ -94,7 +94,7 @@ actor SsoRelayAuth: SubsystemAuth {
             if resp.statusCode == 483 {
                 // 创宇盾按出口 IP 拦截（代理/VPN 网络常见）；换网络即可，非登录态问题
                 throw SCUError.service(
-                    "\(moduleId) 被校园网防火墙拦截（483）。请断开代理/VPN，使用校园网或移动数据后重试",
+                    String(localized: "\(moduleId) 被校园网防火墙拦截（483）。请断开代理/VPN，使用校园网或移动数据后重试"),
                     statusCode: 483)
             }
             throw SCUError.service(failureMessage, statusCode: resp.statusCode)
@@ -140,7 +140,7 @@ enum SubsystemAuthFactory {
             moduleId: "zhjw",
             ssoUrl: URL(string: "https://id.scu.edu.cn/enduser/sp/sso/scdxplugin_jwt23?enterpriseId=scdx&target_url=index")!,
             scuAuth: scuAuth,
-            failureMessage: "教务 SSO 登录失败",
+            failureMessage: String(localized: "教务 SSO 登录失败"),
             log: log, bus: bus
         )
     }

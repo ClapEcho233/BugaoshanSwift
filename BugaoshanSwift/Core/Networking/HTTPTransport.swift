@@ -28,10 +28,10 @@ struct URLSessionTransport: HTTPTransport {
         do {
             (data, urlResponse) = try await Self.session.data(for: urlRequest)
         } catch let error as URLError {
-            throw SCUError.service("网络请求失败: \(error.localizedDescription)")
+            throw SCUError.service(String(localized: "网络请求失败: \(error.localizedDescription)"))
         }
         guard let http = urlResponse as? HTTPURLResponse else {
-            throw SCUError.service("非 HTTP 响应: \(request.url)")
+            throw SCUError.service(String(localized: "非 HTTP 响应: \(request.url.absoluteString)"))
         }
         var headers: [String: String] = [:]
         for (key, value) in http.allHeaderFields {

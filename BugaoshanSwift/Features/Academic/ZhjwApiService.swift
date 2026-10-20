@@ -56,12 +56,12 @@ struct ZhjwApiService {
                 return nil
             }
             guard let match = body.range(of: #"第(\d+)周"#, options: .regularExpression) else {
-                throw SCUError.service("无法获取当前周数", statusCode: resp.statusCode)
+                throw SCUError.service(String(localized: "无法获取当前周数"), statusCode: resp.statusCode)
             }
             let weekString = body[match].replacingOccurrences(of: "第", with: "")
                 .replacingOccurrences(of: "周", with: "")
             guard let week = Int(weekString), week >= 1 else {
-                throw SCUError.service("无法获取当前周数（解析失败）")
+                throw SCUError.service(String(localized: "无法获取当前周数（解析失败）"))
             }
             return week
         }
@@ -91,7 +91,7 @@ struct ZhjwApiService {
                 }
             }
             guard !result.isEmpty else {
-                throw SCUError.service("学期列表解析失败", statusCode: resp.statusCode)
+                throw SCUError.service(String(localized: "学期列表解析失败"), statusCode: resp.statusCode)
             }
             return result
         }
@@ -123,7 +123,7 @@ struct ZhjwApiService {
             let body = resp.bodyString
             try Self.checkSessionExpiry(body: body, statusCode: resp.statusCode)
             guard body.contains("xkxx") else {
-                throw SCUError.service("教务课表数据异常（缺少 xkxx）", statusCode: resp.statusCode)
+                throw SCUError.service(String(localized: "教务课表数据异常（缺少 xkxx）"), statusCode: resp.statusCode)
             }
             return body
         }
@@ -146,7 +146,7 @@ struct ZhjwApiService {
             try Self.checkSessionExpiry(body: indexBody, statusCode: indexResp.statusCode)
 
             guard let match = indexBody.range(of: callbackPattern, options: .regularExpression) else {
-                throw SCUError.service("无法从页面提取 \(kind.rawValue) callback URL")
+                throw SCUError.service(String(localized: "无法从页面提取 \(kind.rawValue) callback URL"))
             }
             let callbackPath = indexBody[match]
                 .replacingOccurrences(of: #"var\s+url\s*=\s*""#, with: "", options: .regularExpression)

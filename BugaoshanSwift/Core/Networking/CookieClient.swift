@@ -16,7 +16,7 @@ struct HTTPRequest {
 
     init(method: String, urlString: String, headers: [String: String] = [:], body: Data? = nil) throws {
         guard let url = URL(string: urlString) else {
-            throw SCUError.service("无效的 URL: \(urlString)")
+            throw SCUError.service(String(localized: "无效的 URL: \(urlString)"))
         }
         self.init(method: method, url: url, headers: headers, body: body)
     }
@@ -124,7 +124,7 @@ actor CookieClient {
                 }
                 log.d("CookieClient", "redirect hop=\(i) \(response.statusCode) \(current.host ?? "?") -> \(location)")
                 guard let next = URL(string: location, relativeTo: current)?.absoluteURL else {
-                    throw SCUError.service("SSO 重定向地址无法解析: \(location)")
+                    throw SCUError.service(String(localized: "SSO 重定向地址无法解析: \(location)"))
                 }
                 current = next
                 lastResponse = response
@@ -134,7 +134,7 @@ actor CookieClient {
             }
         }
         log.e("CookieClient", "followRedirects: max redirects exceeded, last url=\(current)")
-        throw SCUError.service("SSO 重定向链超过上限", statusCode: lastResponse?.statusCode)
+        throw SCUError.service(String(localized: "SSO 重定向链超过上限"), statusCode: lastResponse?.statusCode)
     }
 
     // MARK: - 生命周期
@@ -291,12 +291,12 @@ actor CookieClient {
         do {
             (data, urlResponse) = try await session!.data(for: request)
         } catch let error as URLError {
-            throw SCUError.service("网络请求失败: \(error.localizedDescription)")
+            throw SCUError.service(String(localized: "网络请求失败: \(error.localizedDescription)"))
         } catch {
-            throw SCUError.service("网络请求失败: \(error.localizedDescription)")
+            throw SCUError.service(String(localized: "网络请求失败: \(error.localizedDescription)"))
         }
         guard let http = urlResponse as? HTTPURLResponse else {
-            throw SCUError.service("非 HTTP 响应: \(url)")
+            throw SCUError.service(String(localized: "非 HTTP 响应: \(url.absoluteString)"))
         }
         var responseHeaders: [String: String] = [:]
         for (key, value) in http.allHeaderFields {

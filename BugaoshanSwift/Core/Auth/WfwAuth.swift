@@ -74,16 +74,16 @@ actor WfwAuth: SubsystemAuth {
         )
         if resp.statusCode == 401 || resp.statusCode == 403 {
             log.w("WfwAuth", "warm-up rejected (\(resp.statusCode))")
-            throw SCUError.unauthenticated("微服务登录已失效")
+            throw SCUError.unauthenticated(String(localized: "微服务登录已失效"))
         }
         if !(200..<300).contains(resp.statusCode) {
             log.w("WfwAuth", "warm-up HTTP \(resp.statusCode)")
-            throw SCUError.service("微服务预热失败", statusCode: resp.statusCode)
+            throw SCUError.service(String(localized: "微服务预热失败"), statusCode: resp.statusCode)
         }
         guard let json = try? SafeJSON.parseObject(resp.bodyString, api: "wfw-warmup"),
               SafeJSON.int(json["e"]) == 0 else {
             log.w("WfwAuth", "warm-up: session not bound (non-JSON or e != 0)")
-            throw SCUError.unauthenticated("微服务 session 未建立")
+            throw SCUError.unauthenticated(String(localized: "微服务 session 未建立"))
         }
         ready = true
         if let bus {

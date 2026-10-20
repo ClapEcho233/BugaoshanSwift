@@ -62,10 +62,10 @@ struct NewServiceApiService {
         let code = SafeJSON.string(json["e"])
         guard code == "OK" else {
             if code == "UN_AUTH" {
-                throw SCUError.unauthenticated("newservice 登录已失效")
+                throw SCUError.unauthenticated(String(localized: "newservice 登录已失效"))
             }
             let message = SafeJSON.string(json["m"])
-            throw SCUError.service(message.isEmpty ? "服务暂不可用" : message)
+            throw SCUError.service(message.isEmpty ? String(localized: "服务暂不可用") : message)
         }
         return json
     }
@@ -76,7 +76,7 @@ struct NewServiceApiService {
         let errorCode = SafeJSON.string(d["errorCode"])
         if !errorCode.isEmpty && errorCode != "0" {
             var message = SafeJSON.string(d["errorMessage"])
-            if message.isEmpty { message = "操作失败" }
+            if message.isEmpty { message = String(localized: "操作失败") }
             log.w("NEWSERVICE", "passpoint 业务错误 errorCode=\(errorCode): \(message)")
             throw SCUError.service(message)
         }

@@ -78,7 +78,7 @@ struct ServiceApiService {
         let code = ServiceFormDefinition.anyToString(json["e"] ?? "")
         // e:10042 = vjuid 缺失/失效，交给认证层重试
         if code == "10042" {
-            throw SCUError.unauthenticated("办事大厅会话已失效")
+            throw SCUError.unauthenticated(String(localized: "办事大厅会话已失效"))
         }
         if code != "0" {
             log.w("SERVICE", "业务错误 e=\(json["e"] ?? "") m=\(json["m"] ?? "") status=\(statusCode)")
@@ -112,7 +112,7 @@ struct ServiceApiService {
         if SafeJSON.int(json["e"]) == 0, let d = json["d"] as? [String: Any] {
             return ServiceFormDefinition.fromJson(d)
         }
-        throw SCUError.service(SafeJSON.string(json["m"], fallback: "获取表单定义失败"))
+        throw SCUError.service(SafeJSON.string(json["m"], fallback: String(localized: "获取表单定义失败")))
     }
 
     /// 流程信息（含 bpmn_id 与 form 列表）：GET /site/process/start-info。返回原始 d。
@@ -125,7 +125,7 @@ struct ServiceApiService {
         if SafeJSON.int(json["e"]) == 0, let d = json["d"] as? [String: Any] {
             return d
         }
-        throw SCUError.service(SafeJSON.string(json["m"], fallback: "获取流程信息失败"))
+        throw SCUError.service(SafeJSON.string(json["m"], fallback: String(localized: "获取流程信息失败")))
     }
 
     /// 表单插件定义（主来源）：GET /site/form/get-formv。返回原始 d。
@@ -145,7 +145,7 @@ struct ServiceApiService {
         if SafeJSON.int(json["e"]) == 0, let d = json["d"] as? [String: Any] {
             return d
         }
-        throw SCUError.service(SafeJSON.string(json["m"], fallback: "获取表单插件失败"))
+        throw SCUError.service(SafeJSON.string(json["m"], fallback: String(localized: "获取表单插件失败")))
     }
 
     // MARK: - 发起人部门
@@ -293,28 +293,28 @@ struct ServiceApiService {
             try Self.checkSessionExpiry(body: bodyText, statusCode: resp.statusCode)
             // 先解一层，若为 JSON 字符串再解一层
             guard let data = bodyText.data(using: .utf8) else {
-                throw SCUError.service("上传失败")
+                throw SCUError.service(String(localized: "上传失败"))
             }
             var decoded: Any
             do {
                 decoded = try JSONSerialization.jsonObject(with: data)
             } catch {
                 log.w("SERVICE", "uploadAttachment 响应非 JSON: \(SafeJSON.preview(bodyText))")
-                throw SCUError.service("上传失败")
+                throw SCUError.service(String(localized: "上传失败"))
             }
             if let s = decoded as? String, let inner = s.data(using: .utf8),
                let innerDecoded = try? JSONSerialization.jsonObject(with: inner) {
                 decoded = innerDecoded
             }
             guard let json = decoded as? [String: Any] else {
-                throw SCUError.service("上传失败")
+                throw SCUError.service(String(localized: "上传失败"))
             }
             let hasUrl = json["url"] != nil
             let state = ServiceFormDefinition.anyToString(json["state"] ?? "")
             let uploadOk = hasUrl || state == "SUCCESS"
             guard uploadOk, json["id"] != nil else {
                 log.w("SERVICE", "uploadAttachment 失败: \(json)")
-                throw SCUError.service("上传失败")
+                throw SCUError.service(String(localized: "上传失败"))
             }
             let id = ServiceFormDefinition.anyToString(json["id"] ?? "")
             let original = ServiceFormDefinition.anyToString(json["original"] ?? "")
@@ -347,7 +347,7 @@ struct ServiceApiService {
            let text = String(data: encoded, encoding: .utf8) {
             dataJson = text
         } else {
-            throw SCUError.service("提交数据组装失败")
+            throw SCUError.service(String(localized: "提交数据组装失败"))
         }
         let body = [
             "data=\(FormEncoding.encode(dataJson))",
@@ -363,7 +363,7 @@ struct ServiceApiService {
             ))
             let json = try self.decodeResponse(resp.bodyString, statusCode: resp.statusCode)
             if SafeJSON.int(json["e"]) != 0 {
-                throw SCUError.service(SafeJSON.string(json["m"], fallback: "提交失败"))
+                throw SCUError.service(SafeJSON.string(json["m"], fallback: String(localized: "提交失败")))
             }
         }
     }
