@@ -1,4 +1,4 @@
-// Package store SQLite 存储（单用户模式：凭据/守护/设备/样本各为单行，
+// Package store SQLite 存储（单用户模式：凭据/守护/通知设置各为单行，
 // 无用户与注册体系——认证由首次连接协商出的设备密钥完成，见 api 包）。
 // 样本表与客户端 GRDB 侧 balance_records 同构。驱动 modernc.org/sqlite（纯 Go，免 CGO）。
 package store
@@ -70,13 +70,6 @@ CREATE TABLE IF NOT EXISTS watches (
 	threshold_yuan REAL NOT NULL DEFAULT 20,
 	updated_at INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS devices (
-	id INTEGER PRIMARY KEY AUTOINCREMENT,
-	user_id INTEGER NOT NULL,
-	apns_token TEXT NOT NULL,
-	created_at INTEGER NOT NULL,
-	UNIQUE(user_id, apns_token)
-);
 CREATE TABLE IF NOT EXISTS samples (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id INTEGER NOT NULL,
@@ -103,7 +96,10 @@ DROP TABLE IF EXISTS users;
 	if err != nil {
 		return err
 	}
-	return s.migrateChingao()
+	if err := s.migrateChingao(); err != nil {
+		return err
+	}
+	return s.migrateNotify()
 }
 
 func nowMs() int64 { return time.Now().UnixMilli() }
@@ -211,33 +207,6 @@ SELECT COUNT(*) FROM (
 	return []int64{SingleUserID}, nil
 }
 
-// MARK: - 设备
-
-func (s *Store) PutDevice(apnsToken string) error {
-	_, err := s.db.Exec(`
-INSERT INTO devices(user_id, apns_token, created_at) VALUES(?,?,?)
-ON CONFLICT(user_id, apns_token) DO UPDATE SET created_at=excluded.created_at`,
-		SingleUserID, apnsToken, nowMs())
-	return err
-}
-
-func (s *Store) ListDevices() ([]string, error) {
-	rows, err := s.db.Query(`SELECT apns_token FROM devices WHERE user_id=?`, SingleUserID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var tok string
-		if err := rows.Scan(&tok); err != nil {
-			return nil, err
-		}
-		out = append(out, tok)
-	}
-	return out, rows.Err()
-}
-
 // MARK: - 样本
 
 type Sample struct {
@@ -302,14 +271,15 @@ func (s *Store) PruneSamplesBefore(thresholdMs int64) (int64, error) {
 
 // MARK: - 注销（App 端「删除服务器全部数据」）
 
-// ClearAccount 清空凭据、守护数据与全部连接会话。
+// ClearAccount 清空凭据、守护数据、通知设置与全部连接会话。
 func (s *Store) ClearAccount() error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	for _, table := range []string{"guardian_sessions", "credentials", "watches", "devices", "samples", "chingao_credentials", "chingao_config", "chingao_routes", "chingao_runs"} {
+	tables := []string{"guardian_sessions", "credentials", "watches", "samples", "chingao_credentials", "chingao_config", "chingao_routes", "chingao_runs"}
+	for _, table := range append(tables, notifyTables...) {
 		if _, err := tx.Exec("DELETE FROM " + table); err != nil {
 			return err
 		}

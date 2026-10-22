@@ -556,6 +556,11 @@ struct DevPage: View {
                 } label: {
                     Label("认证日志", systemImage: "doc.text.magnifyingglass")
                 }
+                NavigationLink {
+                    GuardianPushTestPage()
+                } label: {
+                    Label("推送测试", systemImage: "bell.badge")
+                }
             }
             Section("关于本机") {
                 LabeledContent("系统", value: UIDevice.current.systemName + " " + UIDevice.current.systemVersion)

@@ -1,3 +1,5 @@
+// Package guardian 电费守护引擎：每用户一个轮询协程（对齐轮询网格 + 失败指数退避）、会话失效自动重建、
+// 低额滞回告警、连续失败/恢复通知（经 notify 通知中心推送到 Bark）。
 package guardian
 
 import (
@@ -10,6 +12,7 @@ import (
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/httpclient"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/ocr"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/payapp"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/scu"
@@ -35,7 +38,7 @@ type ClientFactory func(ctx context.Context, creds ResolvedCredentials) (Client,
 // Engine 调度器：管理每用户 poller，配置变更后 Reload 增删。
 type Engine struct {
 	store    *store.Store
-	push     Pusher
+	notifier notify.Notifier
 	factory  ClientFactory
 	kek      []byte
 	log      httpclient.Logger
@@ -48,13 +51,13 @@ type Engine struct {
 	pollers map[int64]*poller
 }
 
-func NewEngine(st *store.Store, push Pusher, factory ClientFactory, kek []byte,
+func NewEngine(st *store.Store, notifier notify.Notifier, factory ClientFactory, kek []byte,
 	log httpclient.Logger, interval time.Duration, alertMargin float64) *Engine {
 	if interval <= 0 {
 		interval = 10 * time.Minute
 	}
 	return &Engine{
-		store: st, push: push, factory: factory, kek: kek, log: log,
+		store: st, notifier: notifier, factory: factory, kek: kek, log: log,
 		interval: interval, margin: alertMargin,
 		pollers: make(map[int64]*poller),
 	}
@@ -318,7 +321,7 @@ func (p *poller) pollOnce(ctx context.Context) {
 		p.degraded = false
 		p.mu.Unlock()
 		if wasDegraded {
-			p.pushUser(ctx, "守护已恢复", "登录链已重新建立，电费查询继续。")
+			p.pushUser(ctx, notify.ElectricityGuard, "守护已恢复", "登录链已重新建立，电费查询继续。")
 		}
 		p.e.store.Audit(p.uid, "session_established", creds.SCUUsername)
 	}
@@ -384,7 +387,7 @@ func (p *poller) recordFailure(err error, loginChain bool) {
 		// 降级推送已覆盖本次失败的含义，同刻不再叠加「守护异常」
 		p.failedNotified = true
 		p.mu.Unlock()
-		p.pushUser(p.ctx, "电费守护需要处理",
+		p.pushUser(p.ctx, notify.ElectricityGuard, "电费守护需要处理",
 			"登录连续失败："+err.Error()+"。请打开 App 检查统一认证密码是否已更改。")
 		notified = true
 	}
@@ -392,8 +395,7 @@ func (p *poller) recordFailure(err error, loginChain bool) {
 		p.mu.Lock()
 		p.failedNotified = true
 		p.mu.Unlock()
-		p.pushUser(p.ctx, "电费守护异常",
-			fmt.Sprintf("已连续 %d 次查询失败，恢复后将自动通知。", fails))
+		p.e.notifier.Notify(p.ctx, FailureMessage(fails))
 	}
 }
 
@@ -414,8 +416,7 @@ func (p *poller) evaluateAlert(ctx context.Context, watch *store.Watch, typ int,
 	switch state {
 	case alertArmed:
 		if balance < watch.ThresholdYuan {
-			p.pushUser(ctx, "电费余额不足",
-				fmt.Sprintf("%s余额 %.2f 元，已低于 %.0f 元，请及时充值。", typeName, balance, watch.ThresholdYuan))
+			p.e.notifier.Notify(ctx, LowBalanceMessage(typeName, balance, watch.ThresholdYuan))
 			p.mu.Lock()
 			p.alerts[typ] = alertAlerted
 			p.mu.Unlock()
@@ -432,13 +433,21 @@ func (p *poller) evaluateAlert(ctx context.Context, watch *store.Watch, typ int,
 	}
 }
 
-func (p *poller) pushUser(ctx context.Context, title, body string) {
-	tokens, err := p.e.store.ListDevices()
-	if err != nil || len(tokens) == 0 {
-		p.e.log.Warn("poller(%d) 无设备可推送", p.uid)
-		return
-	}
-	Fanout(ctx, p.e.push, tokens, title, body)
+// LowBalanceMessage 低额提醒文案（开发者页推送测试复用同一模板）
+func LowBalanceMessage(typeName string, balance, threshold float64) notify.Message {
+	return notify.Message{Category: notify.ElectricityLow, Title: "电费余额不足",
+		Body: fmt.Sprintf("%s余额 %.2f 元，已低于 %.0f 元，请及时充值。", typeName, balance, threshold)}
+}
+
+// FailureMessage 连续查询失败提醒文案
+func FailureMessage(fails int) notify.Message {
+	return notify.Message{Category: notify.ElectricityGuard, Title: "电费守护异常",
+		Body: fmt.Sprintf("已连续 %d 次查询失败，恢复后将自动通知。", fails)}
+}
+
+// pushUser 经通知中心推送（Bark 未配置或该类提醒已关闭时由通知中心丢弃）
+func (p *poller) pushUser(ctx context.Context, category notify.Category, title, body string) {
+	p.e.notifier.Notify(ctx, notify.Message{Category: category, Title: title, Body: body})
 }
 
 // MARK: - 生产会话工厂（scu 登录 + payapp 中继）

@@ -166,6 +166,16 @@
         }
       }
     },
+    "「活动报名」里出现新的可参与活动时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a new activity opens in Activity Sign-up"
+          }
+        }
+      }
+    },
     "/ %@ 学分" : {
       "localizations" : {
         "en" : {
@@ -760,12 +770,42 @@
         }
       }
     },
+    "Bark" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bark"
+          }
+        }
+      }
+    },
+    "Bark 已配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bark set up"
+          }
+        }
+      }
+    },
     "Bugaoshan 启动失败" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bugaoshan failed to start"
+          }
+        }
+      }
+    },
+    "Device Key" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device Key"
           }
         }
       }
@@ -1262,6 +1302,16 @@
         }
       }
     },
+    "上次查询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Checked"
+          }
+        }
+      }
+    },
     "上课中" : {
       "localizations" : {
         "en" : {
@@ -1298,6 +1348,16 @@
         }
       }
     },
+    "上课提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Class Reminders"
+          }
+        }
+      }
+    },
     "上课期间不记锻炼次数" : {
       "localizations" : {
         "en" : {
@@ -1318,6 +1378,16 @@
         }
       }
     },
+    "下一次提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Reminder"
+          }
+        }
+      }
+    },
     "下一步" : {
       "localizations" : {
         "en" : {
@@ -1330,6 +1400,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一步"
+          }
+        }
+      }
+    },
+    "下一签到时段" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Sign-in Window"
           }
         }
       }
@@ -2068,6 +2148,16 @@
         }
       }
     },
+    "使用官方服务器时，推送内容经 Bark 的服务器转发；也可以填写自建的 bark-server 地址。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the official server, notification content is relayed through Bark's server. You can also enter your own bark-server address."
+          }
+        }
+      }
+    },
     "例如只在本学期内自动跑步；起止日当天都包含在内。" : {
       "localizations" : {
         "en" : {
@@ -2100,6 +2190,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save failed"
+          }
+        }
+      }
+    },
+    "保存并发送测试通知" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save and Send Test Notification"
           }
         }
       }
@@ -2162,6 +2262,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All %lld"
+          }
+        }
+      }
+    },
+    "全部发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send All"
           }
         }
       }
@@ -2357,6 +2467,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End User License Agreement"
+          }
+        }
+      }
+    },
+    "最近一次推送失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last push failed: %@"
+          }
+        }
+      }
+    },
+    "最近一次查询失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last check failed: %@"
           }
         }
       }
@@ -3593,6 +3723,16 @@
         }
       }
     },
+    "在 App Store 获取 Bark" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Bark on the App Store"
+          }
+        }
+      }
+    },
     "在线" : {
       "localizations" : {
         "en" : {
@@ -4072,6 +4212,16 @@
         }
       }
     },
+    "守护异常" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guard Errors"
+          }
+        }
+      }
+    },
     "守护改为验证统一认证并为每台设备单独生成连接密钥，原配对令牌已失效。请先把服务器更新到新版镜像，再重新连接。" : {
       "localizations" : {
         "en" : {
@@ -4265,7 +4415,7 @@
         }
       }
     },
-    "定时查询照明与空调余额，低于阈值时推送提醒" : {
+    "定时查询照明与空调余额，低于阈值时提醒" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4301,6 +4451,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scheduled"
+          }
+        }
+      }
+    },
+    "定时跑步开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled Run Started"
+          }
+        }
+      }
+    },
+    "定时跑步开始或未能开始、提交结果与审核结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a scheduled run starts or fails to start, plus submission and review results"
           }
         }
       }
@@ -4358,6 +4528,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Review Status Code"
+          }
+        }
+      }
+    },
+    "审核结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review Result"
           }
         }
       }
@@ -4786,16 +4966,6 @@
         }
       }
     },
-    "已允许通知，但本机未能注册远程推送（当前安装包未开通推送能力）。守护照常运行，只是收不到提醒。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifications are allowed, but this device couldn't register for remote push (this build lacks the push capability). The guard keeps running; you just won't get alerts."
-          }
-        }
-      }
-    },
     "已入库" : {
       "localizations" : {
         "en" : {
@@ -4892,16 +5062,6 @@
         }
       }
     },
-    "已开启" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On"
-          }
-        }
-      }
-    },
     "已报名" : {
       "localizations" : {
         "en" : {
@@ -4928,6 +5088,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activities you signed up for that require sign-in appear here"
+          }
+        }
+      }
+    },
+    "已报名活动的签到、签退开始时；截止前 10 分钟仍未签再提醒一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When sign-in or sign-out opens for activities you signed up for, and again 10 minutes before it closes if you still haven't"
           }
         }
       }
@@ -5180,16 +5350,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Developer Options"
-          }
-        }
-      }
-    },
-    "开启" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn On"
           }
         }
       }
@@ -5856,12 +6016,12 @@
         }
       }
     },
-    "房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时推送提醒，充值回到阈值 5 元以上后恢复提醒；推送需在「守护」页开启通知。" : {
+    "房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时提醒，充值回到阈值 5 元以上后恢复提醒；提醒经 Bark 推送，在「守护 → 通知」中配置。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The room comes from the Electricity Query page; tap it to change. Alerts fire below the threshold and re-arm after topping up 5 yuan above it. Turn on notifications on the Guard page to receive them."
+            "value" : "The room comes from the Electricity Query page; tap it to change. Alerts fire below the threshold and re-arm after topping up 5 yuan above it. Alerts are sent via Bark; set it up in Guard → Notifications."
           }
         }
       }
@@ -5948,6 +6108,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manual and scheduled runs appear here."
+          }
+        }
+      }
+    },
+    "打开 Bark，复制首页的推送地址，整条粘贴到 Device Key 一栏即可，会自动识别服务器与 Key。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Bark, copy the push URL on its home screen and paste the whole thing into Device Key. The server and key are detected automatically."
           }
         }
       }
@@ -6140,6 +6310,16 @@
         }
       }
     },
+    "按「课表」页当前课表，在每节课开始前提醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminds you before each class, based on the current timetable on the Course tab"
+          }
+        }
+      }
+    },
     "按你的配置代为跑步并提交创高成绩，可定时自动进行" : {
       "localizations" : {
         "en" : {
@@ -6206,12 +6386,22 @@
         }
       }
     },
-    "推送提醒" : {
+    "推送方式" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Push Alerts"
+            "value" : "Delivery"
+          }
+        }
+      }
+    },
+    "推送测试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push Test"
           }
         }
       }
@@ -6339,6 +6529,16 @@
         }
       }
     },
+    "提交结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submission Result"
+          }
+        }
+      }
+    },
     "提交评价" : {
       "localizations" : {
         "en" : {
@@ -6355,6 +6555,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Submission"
+          }
+        }
+      }
+    },
+    "提前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lead Time"
           }
         }
       }
@@ -6388,6 +6598,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提示"
+          }
+        }
+      }
+    },
+    "提醒由你的守护服务器通过 Bark 推送到 iPhone，不打开本 App 也能收到。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your guard server sends reminders to your iPhone via Bark, even when this app isn't open."
           }
         }
       }
@@ -6728,6 +6948,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建课表"
+          }
+        }
+      }
+    },
+    "新活动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Activities"
           }
         }
       }
@@ -7678,6 +7908,32 @@
         }
       }
     },
+    "服务器上有 %lld 节待上的课，上次同步于%@；课表变动后会自动同步。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld upcoming classes on the server, last synced %2$@. Syncs automatically when your timetable changes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "服务器上有 %1$lld 节待上的课，上次同步于%2$@；课表变动后会自动同步。"
+          }
+        }
+      }
+    },
+    "服务器上有 %lld 节待上的课，刚刚已同步；课表变动后会自动同步。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld upcoming classes on the server, just synced. Syncs automatically when your timetable changes."
+          }
+        }
+      }
+    },
     "服务器上的守护照常运行，数据会保留。重新连接时需再次验证统一认证密码。" : {
       "localizations" : {
         "en" : {
@@ -7734,6 +7990,26 @@
         }
       }
     },
+    "服务器每 15 分钟用你的统一认证账号查询一次综测，只读取活动，不会替你报名或签到。首次开启「新活动」只记录现有活动，之后出现的才提醒。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server checks the assessment system with your SSO account every 15 minutes. It only reads activities and never signs up or signs in for you. When New Activities is first turned on, existing activities are recorded and only later ones trigger reminders."
+          }
+        }
+      }
+    },
+    "服务器版本过旧，不支持 Bark 通知，请先更新服务器镜像。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is too old to support Bark notifications. Update the server image first."
+          }
+        }
+      }
+    },
     "服务器版本过旧，不支持新的连接方式，请先更新服务器镜像" : {
       "localizations" : {
         "en" : {
@@ -7760,6 +8036,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server keeps failing to sign in. If you changed your password, update it below"
+          }
+        }
+      }
+    },
+    "服务器需更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server Update Needed"
           }
         }
       }
@@ -8076,6 +8362,16 @@
         }
       }
     },
+    "未连接守护服务器，请先在「设置 → 守护」中连接并配置 Bark。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected to a guard server. Connect in Settings → Guard and set up Bark first."
+          }
+        }
+      }
+    },
     "未选择" : {
       "localizations" : {
         "en" : {
@@ -8098,6 +8394,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未通过"
+          }
+        }
+      }
+    },
+    "未配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Set Up"
+          }
+        }
+      }
+    },
+    "未配置 Bark" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bark not set up"
           }
         }
       }
@@ -8378,6 +8694,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Query Date"
+          }
+        }
+      }
+    },
+    "查询连续失败、统一认证登录失败及恢复时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When queries keep failing, SSO login fails, and when it recovers"
           }
         }
       }
@@ -8799,6 +9125,16 @@
         }
       }
     },
+    "正在读取通知设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading notification settings"
+          }
+        }
+      }
+    },
     "正在跑步" : {
       "localizations" : {
         "en" : {
@@ -8911,6 +9247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Connected Devices"
+          }
+        }
+      }
+    },
+    "没有待上的课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No upcoming classes"
           }
         }
       }
@@ -9035,6 +9381,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "活动详情"
+          }
+        }
+      }
+    },
+    "测试通知" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test Notification"
+          }
+        }
+      }
+    },
+    "测试通知已发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test Notification Sent"
           }
         }
       }
@@ -9287,6 +9653,16 @@
         }
       }
     },
+    "照明或空调余额低于提醒阈值时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the lighting or AC balance drops below the alert threshold"
+          }
+        }
+      }
+    },
     "照明电费" : {
       "localizations" : {
         "en" : {
@@ -9480,12 +9856,12 @@
         }
       }
     },
-    "电费低于提醒阈值、电费守护连续异常、校园跑成绩入库时推送到本设备。" : {
+    "电费、上课、综测与校园跑的提醒由服务器通过 Bark 推送，不打开 App 也能收到。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sends alerts to this device when the electricity balance drops below the threshold, Power Guard keeps failing, or a campus run is recorded."
+            "value" : "Electricity, class, assessment and campus run reminders are sent by the server via Bark, even when the app isn't open."
           }
         }
       }
@@ -9825,6 +10201,16 @@
         }
       }
     },
+    "示例由守护服务器用正式提醒的同一文案模板生成，标题带「【测试】」，分组与点按跳转也同正式提醒；经已保存的 Bark 配置发送，不受各类提醒开关影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samples are generated by the guard server from the same templates as real reminders, with “【测试】” in the title and the same grouping and tap destination. They are sent with the saved Bark settings regardless of the reminder toggles."
+          }
+        }
+      }
+    },
     "离校请假" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9880,6 +10266,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove"
+          }
+        }
+      }
+    },
+    "移除 Bark" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Bark"
+          }
+        }
+      }
+    },
+    "移除 Bark？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Bark?"
+          }
+        }
+      }
+    },
+    "移除后服务器不再推送任何提醒，各类提醒的开关保留。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server will stop sending all reminders. Your reminder toggles are kept."
           }
         }
       }
@@ -9988,6 +10404,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Free-room filters apply to today only"
+          }
+        }
+      }
+    },
+    "立即同步课表" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Timetable Now"
           }
         }
       }
@@ -10234,6 +10660,16 @@
         }
       }
     },
+    "签到即将截止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in Closing Soon"
+          }
+        }
+      }
+    },
     "签到失败" : {
       "localizations" : {
         "en" : {
@@ -10244,12 +10680,32 @@
         }
       }
     },
+    "签到开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in Open"
+          }
+        }
+      }
+    },
     "签到成功" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checked in"
+          }
+        }
+      }
+    },
+    "签到签退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in & Sign-out"
           }
         }
       }
@@ -10346,6 +10802,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paste a shared file or academic-system JSON"
+          }
+        }
+      }
+    },
+    "粘贴推送地址" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste push URL"
           }
         }
       }
@@ -11984,6 +12450,16 @@
         }
       }
     },
+    "请在 iPhone 上确认收到了 Bark 推送。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the Bark notification arrived on your iPhone."
+          }
+        }
+      }
+    },
     "请在「守护」页重新连接。" : {
       "localizations" : {
         "en" : {
@@ -12158,6 +12634,16 @@
         }
       }
     },
+    "课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classes"
+          }
+        }
+      }
+    },
     "课程不能跨时段（上午 / 下午 / 晚上）" : {
       "localizations" : {
         "en" : {
@@ -12285,6 +12771,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "课表、凭据与设置将被永久删除，且无法恢复。"
+          }
+        }
+      }
+    },
+    "课表变动后自动同步到服务器。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncs to the server automatically when your timetable changes."
+          }
+        }
+      }
+    },
+    "课表同步失败，请检查与守护服务器的连接后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync the timetable. Check your connection to the guard server and try again."
           }
         }
       }
@@ -13254,16 +13760,6 @@
         }
       }
     },
-    "通知权限已关闭，需在系统设置中允许「不高山下」发送通知。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notifications are off. Allow Bugaoshan to send notifications in Settings."
-          }
-        }
-      }
-    },
     "通过课程" : {
       "localizations" : {
         "en" : {
@@ -13306,6 +13802,16 @@
         }
       }
     },
+    "配置 Bark 后才会收到下面的提醒。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up Bark to receive the reminders below."
+          }
+        }
+      }
+    },
     "采样记录（%lld）" : {
       "localizations" : {
         "en" : {
@@ -13342,16 +13848,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refresh Location"
-          }
-        }
-      }
-    },
-    "重新注册" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Register Again"
           }
         }
       }

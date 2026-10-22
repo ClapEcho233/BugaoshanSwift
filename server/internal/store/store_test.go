@@ -92,7 +92,9 @@ func TestClearAccountWipesAll(t *testing.T) {
 	uid := SingleUserID
 	s.PutCredentials(&Credentials{UserID: uid, SCUUsername: "u", EncDEK: []byte{1}, EncPassword: []byte{2}})
 	s.PutWatch(&Watch{UserID: uid, CusNo: "c", RoomKey: "k", Types: "[1,2]"})
-	s.PutDevice("apns-tok")
+	s.PutNotifySettings([]byte(`{"bark":{"device_key":"k"}}`))
+	s.ReplaceCourseReminders([]CourseReminder{{StartAt: 10, EndAt: 20, Name: "高数"}}, "2026秋", 1)
+	s.MarkNotified("course/10")
 	s.InsertSample(&Sample{UserID: uid, RoomKey: "k", Type: 1, Ts: 1, Balance: 1, Price: 1})
 
 	if err := s.ClearAccount(); err != nil {
@@ -104,8 +106,14 @@ func TestClearAccountWipesAll(t *testing.T) {
 	if _, err := s.GetCredentials(); err != ErrNotFound {
 		t.Error("凭据应已清空")
 	}
-	if devices, _ := s.ListDevices(); len(devices) != 0 {
-		t.Error("设备应已清空")
+	if _, err := s.GetNotifySettings(); err != ErrNotFound {
+		t.Error("通知设置应已清空")
+	}
+	if due, _ := s.DueCourseReminders(0, 100); len(due) != 0 {
+		t.Error("上课提醒应已清空")
+	}
+	if s.HasNotified("course/10") {
+		t.Error("提醒去重记录应已清空")
 	}
 	if sms, _ := s.GetSamples(1, 0, 10); len(sms) != 0 {
 		t.Error("样本应已清空")

@@ -22,6 +22,7 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/scu"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
@@ -36,7 +37,7 @@ func authServer(t *testing.T) (*Server, *atomic.Int32, string) {
 	}
 	t.Cleanup(func() { st.Close() })
 	kek := make([]byte, 32)
-	e := guardian.NewEngine(st, &guardian.LogPusher{Log: quietLogger{}}, nil, kek, quietLogger{}, time.Hour, 5)
+	e := guardian.NewEngine(st, notify.Nop{}, nil, kek, quietLogger{}, time.Hour, 5)
 	s := New(st, e, &config.Config{StudentID: testStudentID, KEK: kek})
 	calls := &atomic.Int32{}
 	s.verifyCredentials = func(_ context.Context, username, password string) error {
@@ -133,7 +134,9 @@ func TestConnectChecksIdentityAndProtectsEveryBusinessRoute(t *testing.T) {
 	// 学号、旧静态令牌、未登记的合法 32 字节值，都不能访问任何业务入口。
 	routes := [][2]string{
 		{"PUT", "/v1/watch"}, {"GET", "/v1/status"}, {"GET", "/v1/samples?type=1"},
-		{"POST", "/v1/devices/apns"}, {"DELETE", "/v1/account"},
+		{"DELETE", "/v1/account"},
+		{"GET", "/v1/notify/settings"}, {"PUT", "/v1/notify/settings"}, {"POST", "/v1/notify/test"},
+		{"PUT", "/v1/notify/courses"}, {"POST", "/v1/notify/qe/refresh"},
 		{"GET", "/v1/auth/sessions"}, {"DELETE", "/v1/auth/sessions/device"},
 		{"GET", "/v1/chingao/status"}, {"PUT", "/v1/chingao/credentials"},
 		{"GET", "/v1/chingao/fields"}, {"GET", "/v1/chingao/routes"},
@@ -274,7 +277,7 @@ func TestSessionsPersistAcrossRestartAndExpire(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	restartedEngine := guardian.NewEngine(reopened, &guardian.LogPusher{Log: quietLogger{}}, nil,
+	restartedEngine := guardian.NewEngine(reopened, notify.Nop{}, nil,
 		s.cfg.KEK, quietLogger{}, time.Hour, 5)
 	restarted := New(reopened, restartedEngine, s.cfg)
 	if w := authRequest(restarted, "GET", "/v1/status", key, nil); w.Code != 200 {

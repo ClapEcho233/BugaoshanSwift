@@ -46,21 +46,13 @@ struct RootView: View {
         }
         .modifier(GuardianForegroundSync(environment: environment, authBus: authBus))
         .modifier(WidgetBridge(environment: environment, config: config))
-        // 守护推送接线：APNs 令牌上报 / 通知点击切校园 tab
-        .onReceive(NotificationCenter.default.publisher(for: .guardianDeviceToken)) { note in
-            if let token = note.object as? Data {
-                Task { await environment.guardian.didRegisterForRemoteNotifications(deviceToken: token) }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .guardianNotificationTapped)) { _ in
-            environment.pendingTab = "campus"
-        }
     }
 }
 
 /// 守护云端样本前台同步（独立 modifier：App 回到前台即增量拉取云端样本——
 /// 云端数据为准，无需进电费页；未配置守护时空操作。拆出 RootView body
-/// 以控制主表达式复杂度）。统一认证登录到其他学号时断开原学号的守护连接
+/// 以控制主表达式复杂度）。统一认证登录到其他学号时断开原学号的守护连接。
+/// 上课提醒用的课程在回到前台与课表变动时同步给守护服务器（内容不变时不重复上传）
 struct GuardianForegroundSync: ViewModifier {
     let environment: AppEnvironment
     @ObservedObject var authBus: AuthBus
@@ -71,7 +63,14 @@ struct GuardianForegroundSync: ViewModifier {
             .onChange(of: scenePhase) {
                 guard scenePhase == .active else { return }
                 let env = environment
-                Task { await env.guardian.syncOnForeground(database: env.database) }
+                Task {
+                    await env.guardian.syncOnForeground(database: env.database)
+                    await env.guardian.syncCourseReminders(database: env.database)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .courseScheduleChanged)) { _ in
+                let env = environment
+                Task { await env.guardian.syncCourseReminders(database: env.database) }
             }
             .onChange(of: authBus.scuState) { _, state in
                 guard state == .ready else { return }

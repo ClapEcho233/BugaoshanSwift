@@ -1,7 +1,7 @@
 package api
 
 // API 端到端测试（单用户模式）：httptest + 内存 SQLite + fake 引擎工厂。
-// 覆盖：协商凭证认证（对/错/缺失）、凭据信封存储、守护配置、状态、样本、APNs 绑定、注销清空。
+// 覆盖：协商凭证认证（对/错/缺失）、凭据信封存储、守护配置、状态、样本、注销清空。
 
 import (
 	"bytes"
@@ -18,6 +18,7 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
@@ -44,7 +45,7 @@ func newTestServer(t *testing.T, clients ...chingaoguard.Client) (*httptest.Serv
 		StudentID: testStudentID, KEK: kek, PollInterval: time.Hour, AlertRearmMargin: 5,
 	}
 	// 引擎工厂指向不存在的地址：真实登录必然失败但只走退避路径，不影响 API 断言
-	engine := guardian.NewEngine(st, &guardian.LogPusher{Log: quietLogger{}},
+	engine := guardian.NewEngine(st, notify.Nop{},
 		func(ctx context.Context, creds guardian.ResolvedCredentials) (guardian.Client, error) {
 			return nil, fmt.Errorf("测试工厂不登录")
 		}, kek, quietLogger{}, time.Hour, 5)
@@ -170,16 +171,7 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("样本字段错误: %v", first)
 	}
 
-	// 5. APNs 绑定
-	code, _ = doJSON(t, "POST", srv.URL+"/v1/devices/apns", testSessionKey, map[string]string{"token": "apns-device-token"})
-	if code != 200 {
-		t.Fatalf("APNs 绑定失败: %d", code)
-	}
-	if devices, _ := st.ListDevices(); len(devices) != 1 || devices[0] != "apns-device-token" {
-		t.Fatalf("设备落库错误: %v", devices)
-	}
-
-	// 6. 注销 → 全部清空
+	// 5. 注销 → 全部清空
 	code, _ = doJSON(t, "DELETE", srv.URL+"/v1/account", testSessionKey, nil)
 	if code != 200 {
 		t.Fatalf("注销失败: %d", code)

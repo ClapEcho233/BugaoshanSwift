@@ -14,8 +14,8 @@ import (
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
-	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/httpclient"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
@@ -48,7 +48,7 @@ type Engine struct {
 	kek            []byte
 	account        *chingao.Account
 	log            httpclient.Logger
-	push           guardian.Pusher
+	notifier       notify.Notifier // nil = 不推送（测试）
 	now            func() time.Time
 	chooseDistance func(chingao.Field, float64) (float64, error)
 	reviewScanAt   time.Time // 下次扫描待审核任务的时刻；零值 = 启动后首轮即扫描
@@ -57,8 +57,8 @@ type Engine struct {
 // 请求前留出一次上游请求的时间，避免携带即将到期的 token。
 const sessionRefreshLeeway = 30 * time.Second
 
-func New(st *store.Store, client Client, kek []byte, log httpclient.Logger, push guardian.Pusher) *Engine {
-	return &Engine{store: st, client: client, kek: kek, log: log, push: push, now: time.Now, chooseDistance: naturalDistanceTarget}
+func New(st *store.Store, client Client, kek []byte, log httpclient.Logger, notifier notify.Notifier) *Engine {
+	return &Engine{store: st, client: client, kek: kek, log: log, notifier: notifier, now: time.Now, chooseDistance: naturalDistanceTarget}
 }
 
 func principal(a *chingao.Account) string { return a.Info.UID + ":" + a.Info.XH }

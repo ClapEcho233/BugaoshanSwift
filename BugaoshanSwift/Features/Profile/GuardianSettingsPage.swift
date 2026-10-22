@@ -1,13 +1,11 @@
 import Combine
 import SwiftUI
-import UIKit
-import UserNotifications
 
 /// 守护设置页（设置 → 守护，单用户自建模式）：一台自建服务器提供多种守护（电费守护、校园跑），
 /// 本页只管服务器这一层，各项守护的设置在各自页面。
 /// - 未连接：功能介绍 + 服务器地址/当前统一认证账号（本机没保存密码时手输），底部通栏「连接并验证」。
 ///   服务器只接受部署时配置的学号，验证统一认证密码后为本机协商独立凭证（docs/guardian-auth.md）
-/// - 已连接：连接状态 → 守护功能（各项状态摘要，点按进入）→ 通知 → 服务器（设备/断开/删除数据，二次确认）
+/// - 已连接：连接状态 → 守护功能（各项状态摘要，点按进入）→ 通知（Bark 与各类提醒）→ 服务器（设备/断开/删除数据，二次确认）
 struct GuardianSettingsPage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
@@ -44,8 +42,6 @@ private struct GuardianHubContent: View {
     /// 校园跑状态摘要；也传给「校园跑设置」页共用，保存后摘要立即更新（校园页的校园跑页自己另持一份）
     @StateObject private var chingao: ChingaoModel
 
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
     // 与电费守护页同键：接入已有配置的服务器时以服务器阈值为准；断开/删除时清掉已应用房间
@@ -61,7 +57,6 @@ private struct GuardianHubContent: View {
     @State private var actionError: String?
     @State private var confirmDisconnect = false
     @State private var confirmDelete = false
-    @State private var push = PushState.unknown
 
     init(guardian: GuardianManager, returnsAfterConnecting: Bool, studentId: String?, hasSavedPassword: Bool) {
         self.guardian = guardian
@@ -76,7 +71,7 @@ private struct GuardianHubContent: View {
             if guardian.loggedIn {
                 connectionSection
                 featuresSection
-                pushSection
+                notificationsSection
                 serverSection
             } else {
                 introSection
@@ -105,19 +100,10 @@ private struct GuardianHubContent: View {
         } message: {
             Text(verbatim: actionError ?? "")
         }
-        // 每次回到本页（含从电费守护/校园跑返回）都刷新各项摘要
+        // 每次回到本页（含从电费守护/校园跑/通知返回）都刷新各项摘要
         .task {
             serverField = guardian.serverURLString
             await refresh()
-        }
-        // 从系统设置改完通知权限回来 / APNs 注册成功后刷新通知状态
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                Task { await loadPushState() }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .guardianDeviceToken)) { _ in
-            Task { await loadPushState() }
         }
     }
 
@@ -141,7 +127,7 @@ private struct GuardianHubContent: View {
             // 居中文字会把分隔线起点带到正文中间，与下方功能行的分隔线错位
             .listRowSeparator(.hidden)
             GuardianFeatureRow(dockId: "balance_query", title: "电费守护") {
-                Text("定时查询照明与空调余额，低于阈值时推送提醒")
+                Text("定时查询照明与空调余额，低于阈值时提醒")
             }
             GuardianFeatureRow(dockId: "chingao", title: "校园跑") {
                 Text("按你的配置代为跑步并提交创高成绩，可定时自动进行")
@@ -368,50 +354,28 @@ private struct GuardianHubContent: View {
 
     // MARK: - 通知
 
-    private var pushSection: some View {
+    private var notificationsSection: some View {
         Section {
-            LabeledContent("推送提醒") {
-                switch push {
-                case .unknown:
-                    ProgressView()
-                case .notDetermined:
-                    Button {
-                        enablePush()
-                    } label: {
-                        ProgressButtonLabel(title: "开启", isLoading: pending == .push, trailing: false)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(pending != nil)
-                case .denied:
-                    Button("前往设置") {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                            openURL(url)
+            NavigationLink {
+                GuardianNotificationsPage(guardian: guardian)
+            } label: {
+                LabeledContent("通知") {
+                    if guardian.notifyUnsupported {
+                        Text("服务器需更新")
+                    } else {
+                        switch guardian.barkConfigured {
+                        case true?:
+                            Text("Bark 已配置")
+                        case false?:
+                            Text("未配置 Bark")
+                        case nil:
+                            EmptyView()
                         }
                     }
-                    .buttonStyle(.bordered)
-                case .authorized(registered: true):
-                    Text("已开启")
-                case .authorized(registered: false):
-                    Button {
-                        enablePush()
-                    } label: {
-                        ProgressButtonLabel(title: "重新注册", isLoading: pending == .push, trailing: false)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(pending != nil)
                 }
             }
-        } header: {
-            Text("通知")
         } footer: {
-            switch push {
-            case .denied:
-                Text("通知权限已关闭，需在系统设置中允许「不高山下」发送通知。")
-            case .authorized(registered: false):
-                Text("已允许通知，但本机未能注册远程推送（当前安装包未开通推送能力）。守护照常运行，只是收不到提醒。")
-            default:
-                Text("电费低于提醒阈值、电费守护连续异常、校园跑成绩入库时推送到本设备。")
-            }
+            Text("电费、上课、综测与校园跑的提醒由服务器通过 Bark 推送，不打开 App 也能收到。")
         }
     }
 
@@ -465,20 +429,8 @@ private struct GuardianHubContent: View {
         guard guardian.loggedIn else { return }
         async let status: Void = guardian.refreshStatus()
         async let run: Void = chingao.refresh()
-        _ = await (status, run)
-        await loadPushState()
-    }
-
-    private func loadPushState() async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        switch settings.authorizationStatus {
-        case .notDetermined:
-            push = .notDetermined
-        case .denied:
-            push = .denied
-        default:
-            push = .authorized(registered: UIApplication.shared.isRegisteredForRemoteNotifications)
-        }
+        async let notify: Void = guardian.refreshNotifySummary()
+        _ = await (status, run, notify)
     }
 
     private func connect() {
@@ -502,7 +454,7 @@ private struct GuardianHubContent: View {
                     return
                 }
                 await chingao.refresh()
-                await loadPushState()
+                await guardian.refreshNotifySummary()
             } catch GuardianClient.GuardianError.studentMismatch {
                 connectError = String(localized: "这台服务器部署时配置的不是当前登录的学号，请核对 setup.sh 中填写的学号")
             } catch GuardianClient.GuardianError.passwordRejected {
@@ -536,17 +488,6 @@ private struct GuardianHubContent: View {
             } catch {
                 actionError = error.localizedDescription
             }
-        }
-    }
-
-    /// 申请权限并注册远程推送；注册结果经 AppDelegate 异步回调，稍候再读状态
-    private func enablePush() {
-        pending = .push
-        Task {
-            await guardian.enablePush()
-            try? await Task.sleep(for: .seconds(1))
-            await loadPushState()
-            pending = nil
         }
     }
 }
@@ -587,15 +528,7 @@ private struct GuardianFeatureRow<Detail: View>: View {
 // MARK: - 页面状态类型
 
 private enum Pending {
-    case connect, push, delete
-}
-
-private enum PushState: Equatable {
-    case unknown
-    case notDetermined
-    case denied
-    /// registered：APNs 注册是否成功（免费个人团队签名无推送能力时恒为 false）
-    case authorized(registered: Bool)
+    case connect, delete
 }
 
 /// 与守护服务器的连接状态（页头）

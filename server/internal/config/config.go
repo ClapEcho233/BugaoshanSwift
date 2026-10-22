@@ -23,11 +23,6 @@ type Config struct {
 	StudentID string
 	// OCRURL 验证码识别 sidecar 地址
 	OCRURL string
-	// APNs 推送（可选：缺失时降级为日志推送，守护与告警逻辑照常）
-	APNSKeyPath string
-	APNSKeyID   string
-	APNSTeamID  string
-	APNSTopic   string
 	// PollInterval 轮询间隔（默认 1h，测试可缩短）
 	PollInterval time.Duration
 	// AlertRearmMargin 告警滞回带（回到阈值+该值才重新武装，默认 5 元）
@@ -43,10 +38,6 @@ func FromEnv(strict bool) (*Config, error) {
 		Addr:             envOr("GUARDIAN_ADDR", ":1896"),
 		DBPath:           envOr("GUARDIAN_DB", "guardian.db"),
 		OCRURL:           envOr("GUARDIAN_OCR_URL", "http://127.0.0.1:8000"),
-		APNSKeyPath:      os.Getenv("GUARDIAN_APNS_KEY_PATH"),
-		APNSKeyID:        os.Getenv("GUARDIAN_APNS_KEY_ID"),
-		APNSTeamID:       os.Getenv("GUARDIAN_APNS_TEAM_ID"),
-		APNSTopic:        os.Getenv("GUARDIAN_APNS_TOPIC"),
 		PollInterval:     time.Hour,
 		AlertRearmMargin: 5,
 		SampleRetention:  366 * 24 * time.Hour,

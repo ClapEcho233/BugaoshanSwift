@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/payapp"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/scu"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
@@ -58,11 +59,10 @@ type fakePusher struct {
 	pushed []string // title/body 连接
 }
 
-func (f *fakePusher) Push(_ context.Context, _, title, body string) error {
+func (f *fakePusher) Notify(_ context.Context, m notify.Message) {
 	f.mu.Lock()
-	f.pushed = append(f.pushed, title+"|"+body)
+	f.pushed = append(f.pushed, m.Title+"|"+m.Body)
 	f.mu.Unlock()
-	return nil
 }
 
 func (f *fakePusher) titles() []string {
@@ -81,7 +81,7 @@ func (quietLogger) Warn(string, ...any)  {}
 func (quietLogger) Error(string, ...any) {}
 
 // newTestEngine 生成引擎 + 直接构造的 poller（不经 goroutine，测试全程同步驱动）
-func newTestEngine(t *testing.T, factory ClientFactory, pusher Pusher) (*Engine, *poller, *store.Store) {
+func newTestEngine(t *testing.T, factory ClientFactory, pusher notify.Notifier) (*Engine, *poller, *store.Store) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -94,10 +94,6 @@ func newTestEngine(t *testing.T, factory ClientFactory, pusher Pusher) (*Engine,
 		UserID: uid, CusNo: "3241110000", CusName: "测试",
 		RoomKey: "01_02_03_601B", Types: "[1,2]", ThresholdYuan: 20,
 	})
-	// 绑定测试设备（pushUser 无设备时静默跳过）
-	if err := st.PutDevice("test-device-token"); err != nil {
-		t.Fatalf("PutDevice: %v", err)
-	}
 	e := NewEngine(st, pusher, factory, testKEK, quietLogger{}, time.Minute, 5)
 	p := newPoller(e, uid)
 	p.ctx = context.Background()
@@ -353,7 +349,6 @@ func TestScheduleDefaultAlignsToHour(t *testing.T) {
 	t.Cleanup(func() { st.Close() })
 	st.PutCredentials(sealTestCreds(t, store.SingleUserID))
 	st.PutWatch(&store.Watch{UserID: store.SingleUserID, CusNo: "c", RoomKey: "k", Types: "[1,2]"})
-	st.PutDevice("dev")
 	e := NewEngine(st, &fakePusher{},
 		(&fakeFactory{client: &fakeClient{balances: map[int]float64{1: 100, 2: 100}}}).make(),
 		testKEK, quietLogger{}, time.Hour, 5)
@@ -372,7 +367,6 @@ func TestScheduleCustom10mAlignsToIntervalGrid(t *testing.T) {
 	t.Cleanup(func() { st.Close() })
 	st.PutCredentials(sealTestCreds(t, store.SingleUserID))
 	st.PutWatch(&store.Watch{UserID: store.SingleUserID, CusNo: "c", RoomKey: "k", Types: "[1,2]"})
-	st.PutDevice("dev")
 	e := NewEngine(st, &fakePusher{},
 		(&fakeFactory{client: &fakeClient{balances: map[int]float64{1: 100, 2: 100}}}).make(),
 		testKEK, quietLogger{}, 10*time.Minute, 5)

@@ -224,12 +224,6 @@ struct GuardianClient: Sendable {
         try await request(path: "/v1/status", method: "GET", body: nil)
     }
 
-    /// 绑定 APNs 设备令牌
-    func putApnsToken(_ deviceToken: String) async throws {
-        let body: [String: Any] = ["token": deviceToken]
-        try await requestVoid(path: "/v1/devices/apns", method: "POST", body: body)
-    }
-
     /// 删除守护服务上的全部数据（凭据/样本/配置）
     func deleteAccount() async throws {
         try await requestVoid(path: "/v1/account", method: "DELETE", body: nil)

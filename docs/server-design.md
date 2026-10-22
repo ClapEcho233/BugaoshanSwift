@@ -13,6 +13,8 @@
 > 范围：定时电费查询（10 分钟一轮）+ 低额推送；多用户 ≤5；暂不做选课。
 > 客户端配套改动见第 6 节；认证移植的权威参照是 Swift 版 `Core/Auth`、`Core/Crypto`、`Core/Networking` 与 Flutter 版 `docs/architecture/authentication.md` 的 16 条不变量。
 >
+> **2026-10-22 通知改为 Bark**：APNs 推送（下文图中的 APNs、`devices` 表与 `POST /v1/devices/apns`）已删除，全部提醒经用户自己的 Bark 推送，并新增上课提醒、综测新活动与签到签退提醒。设计与接口见 [守护通知](guardian-notify.md)。
+>
 > **2026-10-16 扩展**：同一 Guardian 进程增加创高守护后端，使用独立创高账号，支持手动与定时校园跑模拟，定时默认关闭。接口、持久化状态与恢复规则见 [创高守护后端](chingao-guardian.md)，iOS 端入口为「校园 → 学业 → 校园跑」。本页原有章节描述电费守护。
 
 ## 1. 总体形态
@@ -77,7 +79,7 @@ GET    /v1/auth/sessions     -- 受保护，列出设备连接
 DELETE /v1/auth/sessions/:id -- 受保护，吊销指定设备
 GET    /v1/samples?since=     → {samples:[{room_key,type,ts,balance,price}], server_time}
 GET    /v1/status             → {active, last_sample_ts, last_error, session_state}
-POST   /v1/devices/apns       {token}
+POST   /v1/devices/apns       {token}          （2026-10-22 已删除，改为 Bark，见 guardian-notify.md）
 DELETE /v1/account            -- 清空凭据/配置/设备/样本
 GET    /v1/health             -- 公开探活
 ```

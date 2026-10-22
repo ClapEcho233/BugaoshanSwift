@@ -1,6 +1,6 @@
 // Package api HTTP API（v1，单用户模式）：
 // 初次验证配置学号与统一认证密码，ECDH 协商设备密钥；业务接口使用协商凭证。
-// 无注册/登录/多用户体系；端点：凭据、守护配置、样本、状态、设备、注销、健康。
+// 无注册/登录/多用户体系；端点：凭据、守护配置、样本、状态、设备、通知（Bark）、注销、健康。
 package api
 
 import (
@@ -14,8 +14,11 @@ import (
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingaoguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/courseguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/qeguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
@@ -25,6 +28,9 @@ type Server struct {
 	cfg               *config.Config
 	mux               *http.ServeMux
 	chingao           *chingaoguard.Engine
+	notify            *notify.Hub
+	courses           *courseguard.Engine
+	qe                *qeguard.Engine
 	authGate          chan struct{}
 	lastAuthAttempt   time.Time
 	verifyCredentials func(context.Context, string, string) error
@@ -43,6 +49,11 @@ func New(st *store.Store, engine *guardian.Engine, cfg *config.Config, chingao .
 
 func (s *Server) Handler() http.Handler { return s.mux }
 
+// SetNotify 接入通知中心、上课提醒与综测提醒（未接入时 /v1/notify/* 返回 503）
+func (s *Server) SetNotify(hub *notify.Hub, courses *courseguard.Engine, qe *qeguard.Engine) {
+	s.notify, s.courses, s.qe = hub, courses, qe
+}
+
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/health", s.handleHealth)
 	s.mux.HandleFunc("POST /v1/auth/check", s.handleCheckStudent)
@@ -54,9 +65,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("PUT /v1/watch", authed(s.handlePutWatch))
 	s.mux.HandleFunc("GET /v1/samples", authed(s.handleGetSamples))
 	s.mux.HandleFunc("GET /v1/status", authed(s.handleStatus))
-	s.mux.HandleFunc("POST /v1/devices/apns", authed(s.handlePutAPNs))
 	s.mux.HandleFunc("DELETE /v1/account", authed(s.handleDeleteAccount))
 	s.chingaoRoutes()
+	s.notifyRoutes()
 }
 
 // MARK: - 中间件
@@ -97,7 +108,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"time":    time.Now().UnixMilli(),
-		"version": "1.3.0-negotiated-auth",
+		"version": "1.4.0-bark",
 	})
 }
 
@@ -194,27 +205,6 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.engine.Status(store.SingleUserID))
 }
 
-type apnsRequest struct {
-	Token string `json:"token"`
-}
-
-func (s *Server) handlePutAPNs(w http.ResponseWriter, r *http.Request) {
-	var req apnsRequest
-	if !decodeBody(w, r, &req) {
-		return
-	}
-	if req.Token == "" {
-		writeError(w, http.StatusBadRequest, "缺少 token")
-		return
-	}
-	if err := s.store.PutDevice(req.Token); err != nil {
-		writeError(w, http.StatusInternalServerError, "保存设备失败")
-		return
-	}
-	s.store.Audit(store.SingleUserID, "device_bound", req.Token[:min(8, len(req.Token))]+"…")
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
-}
-
 func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	select {
 	case s.authGate <- struct{}{}:
@@ -236,6 +226,9 @@ func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(store.SingleUserID, "account_cleared", "")
 	s.engine.Reload()
+	if s.qe != nil {
+		s.qe.Reset() // 丢弃缓存的综测登录态，凭据已删除
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

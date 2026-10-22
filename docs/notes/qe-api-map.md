@@ -4,6 +4,7 @@
 > 综测 H5 SPA 静态资源分析（xsc.scu.edu.cn/QEPhone/Phone/ webpack chunks）+
 > 真机链路实测（2026-09-28，模拟器已登录态验证全链路打通）。
 > 本文件为综测功能的单一事实来源；实现见 `Core/Auth/XscQeAuth.swift`、`Features/Campus/Qe/`。
+> 守护服务器的综测提醒另有一份只读 Go 移植（`server/internal/qe`：SSO 首选入口 + 活动列表/详情，见 `docs/guardian-notify.md`），改动端点或字段时两侧同步。
 
 ## 1. 认证链路（L2 `XscQeAuth`，已实测打通）
 

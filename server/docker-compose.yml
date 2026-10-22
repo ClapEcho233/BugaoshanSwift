@@ -13,7 +13,6 @@ services:
       GUARDIAN_STUDENT_ID: ${GUARDIAN_STUDENT_ID:?请在 .env 中设置统一认证学号}
     volumes:
       - ./data:/data
-      - ${GUARDIAN_APNS_KEY_PATH:-/dev/null}:/secrets/apns.p8:ro
     ports:
       - "1896:1896"
     healthcheck:

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
-	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
@@ -188,6 +188,10 @@ func (e *Engine) reviewOne(ctx context.Context, run *store.ChingaoRun, current s
 }
 
 func (e *Engine) notifyReview(ctx context.Context, run *store.ChingaoRun, record map[string]json.RawMessage) {
+	e.notify(ctx, reviewBody(run, record))
+}
+
+func reviewBody(run *store.ChingaoRun, record map[string]json.RawMessage) string {
 	when := time.UnixMilli(run.BeginAt).In(beijing).Format("1月2日 15:04")
 	body := fmt.Sprintf("%s 的跑步审核状态已更新（审核状态码 %s），请查看记录。", when, scalar(record["checkStatus"]))
 	switch {
@@ -196,16 +200,13 @@ func (e *Engine) notifyReview(ctx context.Context, run *store.ChingaoRun, record
 	case reviewApproved(record):
 		body = fmt.Sprintf("%s 的跑步已通过创高审核。", when)
 	}
-	e.fanout(ctx, body)
+	return body
 }
 
-func (e *Engine) fanout(ctx context.Context, body string) {
-	if e.push == nil {
+// notify 校园跑类提醒（开关与 Bark 投递由通知中心处理）
+func (e *Engine) notify(ctx context.Context, body string) {
+	if e.notifier == nil {
 		return
 	}
-	tokens, err := e.store.ListDevices()
-	if err != nil || len(tokens) == 0 {
-		return
-	}
-	guardian.Fanout(ctx, e.push, tokens, "创高守护", body)
+	e.notifier.Notify(ctx, notify.Message{Category: notify.Chingao, Title: "校园跑", Body: body})
 }

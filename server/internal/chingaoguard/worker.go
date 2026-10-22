@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
@@ -63,19 +64,20 @@ func (e *Engine) recoverInterrupted(afterPanic bool) error {
 	}
 	switch run.State {
 	case "preparing":
-		return e.transition(run, "interrupted", "准备阶段进程中断，未提交成绩；请使用新请求标识重新启动")
+		err = e.transition(run, "interrupted", "准备阶段进程中断，未提交成绩；请使用新请求标识重新启动")
 	case "submitting":
-		return e.transition(run, "unknown", "提交阶段进程中断，结果未知；请查询入库确认，服务端不会重发")
+		err = e.transition(run, "unknown", "提交阶段进程中断，结果未知；请查询入库确认，服务端不会重发")
 	case "running":
 		if afterPanic {
-			return e.transition(run, "interrupted", "提交前发生内部异常，未发送保存请求")
+			err = e.transition(run, "interrupted", "提交前发生内部异常，未发送保存请求")
 		}
 	case "verifying":
 		if afterPanic {
-			return e.transition(run, "unconfirmed", "保存已成功，入库确认发生内部异常，请稍后手动核对")
+			err = e.transition(run, "unconfirmed", "保存已成功，入库确认发生内部异常，请稍后手动核对")
 		}
 	}
-	return nil
+	e.announce(context.Background(), run)
+	return err
 }
 
 func (e *Engine) tick(ctx context.Context) error {
@@ -89,23 +91,33 @@ func (e *Engine) tick(ctx context.Context) error {
 		return err
 	}
 	if err == nil {
+		// 每个分支结束后按任务的新状态推送结果（仍在运行/等待确认时不推送）
 		switch run.State {
 		case "running":
 			if e.now().UnixMilli() >= run.EndAt {
 				if e.now().Sub(time.UnixMilli(run.EndAt)) > maxResumeDelay {
-					return e.transition(run, "interrupted", "任务结束已超过 30 分钟，不补交过期运动")
+					err = e.transition(run, "interrupted", "任务结束已超过 30 分钟，不补交过期运动")
+				} else {
+					err = e.submit(ctx, run)
 				}
-				return e.submit(ctx, run)
+				e.announce(ctx, run)
+				return err
 			}
 		case "verifying":
 			if e.now().UnixMilli() >= run.NextCheckAt {
-				return e.verify(ctx, run, true)
+				err = e.verify(ctx, run, true)
+				e.announce(ctx, run)
+				return err
 			}
 		case "submitting":
 			// 持久化写回失败时也可能留在这里；下一轮只标记未知，不再次保存。
-			return e.transition(run, "unknown", "提交状态未完成写回，结果未知；请查询入库确认")
+			err = e.transition(run, "unknown", "提交状态未完成写回，结果未知；请查询入库确认")
+			e.announce(ctx, run)
+			return err
 		case "preparing":
-			return e.transition(run, "interrupted", "准备阶段未完成，未提交成绩")
+			err = e.transition(run, "interrupted", "准备阶段未完成，未提交成绩")
+			e.announce(ctx, run)
+			return err
 		}
 	}
 	c, err := e.Config()
@@ -127,9 +139,16 @@ func (e *Engine) tick(ctx context.Context) error {
 	if run != nil {
 		// 当天定时点有手动任务正在执行，记录跳过，不在分钟内反复尝试。
 		skipped := &store.ChingaoRun{ID: uuid.NewString(), RequestKey: key, Source: "schedule", State: "skipped", CreatedAt: e.now().UnixMilli(), Error: "定时时刻已有任务执行"}
-		return e.store.InsertChingaoRun(skipped)
+		if err := e.store.InsertChingaoRun(skipped); err != nil {
+			return err
+		}
+		e.notify(ctx, "今天的定时跑步已跳过：当时已有一次跑步正在进行。")
+		return nil
 	}
-	_, err = e.start(ctx, key, "schedule")
+	started, err := e.start(ctx, key, "schedule")
+	if started != nil {
+		e.announceScheduledStart(ctx, started)
+	}
 	return err
 }
 
@@ -315,13 +334,8 @@ func (e *Engine) verify(ctx context.Context, run *store.ChingaoRun, automatic bo
 				}
 				state, message := recordOutcome(record)
 				e.scheduleReview(run, record)
-				if err := e.transition(run, state, message); err != nil {
-					return err
-				}
-				if automatic {
-					e.notify(ctx, run)
-				}
-				return nil
+				// 自动确认的结果由 tick 按新状态推送（announce）；手动查询在 App 内直接显示
+				return e.transition(run, state, message)
 			}
 		}
 	}
@@ -361,16 +375,73 @@ func (e *Engine) Reconcile(ctx context.Context, id string) (*store.ChingaoRun, e
 	return run, nil
 }
 
-func (e *Engine) notify(ctx context.Context, run *store.ChingaoRun) {
-	record := decodeRecord(run.Result)
-	body := "本次运动已提交并确认入库，审核结果请查看创高记录。"
-	switch {
-	case run.State == "invalid":
-		body = "本次运动已入库，但被创高标记为无效，请查看记录。"
-	case reviewPending(record):
-		body = "本次运动已提交成功，等待创高审核；审核结果出来后会再通知你。"
-	case reviewApproved(record):
-		body = "本次运动已通过创高审核。"
+// announce 任务进入终态后推送结果；仍在运行、等待确认或手动取消时不推送
+func (e *Engine) announce(ctx context.Context, run *store.ChingaoRun) {
+	if body := outcomeBody(run); body != "" {
+		e.notify(ctx, body)
 	}
-	e.fanout(ctx, body)
+}
+
+func outcomeBody(run *store.ChingaoRun) string {
+	var body string
+	switch run.State {
+	case "completed", "invalid":
+		record := decodeRecord(run.Result)
+		body = "本次运动已提交并确认入库，审核结果请查看创高记录。"
+		switch {
+		case run.State == "invalid":
+			body = "本次运动已入库，但被创高标记为无效，请查看记录。"
+		case reviewPending(record):
+			body = "本次运动已提交成功，等待创高审核；审核结果出来后会再通知你。"
+		case reviewApproved(record):
+			body = "本次运动已通过创高审核。"
+		}
+	case "failed":
+		body = "本次跑步未能提交：" + run.Error
+	case "unknown":
+		body = "本次跑步的提交结果未知，请在 App 中查询入库结果；服务端不会重新提交。"
+	case "unconfirmed":
+		body = "本次跑步已提交，但暂未在创高记录中确认入库，请稍后在 App 中查询。"
+	case "interrupted":
+		body = "本次跑步已中断：" + run.Error
+	}
+	return body
+}
+
+// announceScheduledStart 定时任务开始（或准备阶段即失败）时推送；手动开始的结果在 App 内直接显示
+func (e *Engine) announceScheduledStart(ctx context.Context, run *store.ChingaoRun) {
+	if body := startBody(run); body != "" {
+		e.notify(ctx, body)
+	}
+}
+
+func startBody(run *store.ChingaoRun) string {
+	switch run.State {
+	case "running":
+		end := time.UnixMilli(run.EndAt).In(beijing).Format("15:04")
+		return fmt.Sprintf("定时跑步已开始，预计 %s 提交成绩。", end)
+	case "failed":
+		return "今天的定时跑步未能开始：" + run.Error
+	}
+	return ""
+}
+
+// SampleMessage 开发者页推送测试（与正式提醒同一模板）：started 定时开始 / result 入库待审核 / review 审核通过
+func SampleMessage(kind string, now time.Time) (notify.Message, bool) {
+	run := &store.ChingaoRun{BeginAt: now.UnixMilli(), EndAt: now.Add(17 * time.Minute).UnixMilli()}
+	var body string
+	switch kind {
+	case "started":
+		run.State = "running"
+		body = startBody(run)
+	case "result":
+		run.State, run.Result = "completed", json.RawMessage(`{"isValid":"1","checkStatus":"0"}`)
+		body = outcomeBody(run)
+	case "review":
+		run.State = "completed"
+		body = reviewBody(run, map[string]json.RawMessage{"isValid": json.RawMessage(`"1"`), "checkStatus": json.RawMessage(`"1"`)})
+	default:
+		return notify.Message{}, false
+	}
+	return notify.Message{Category: notify.Chingao, Title: "校园跑", Body: body}, true
 }

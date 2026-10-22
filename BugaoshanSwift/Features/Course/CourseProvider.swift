@@ -45,6 +45,8 @@ final class CourseProvider: ObservableObject {
         courses = await database.getCourses()
         loadError = nil
         WidgetUpdateService.reloadTimelines()
+        // 上课提醒：课表或课程变动后同步给守护服务器（RootView 接收；内容不变时不上传）
+        NotificationCenter.default.post(name: .courseScheduleChanged, object: nil)
         hasLoaded = true
     }
 
@@ -208,4 +210,9 @@ enum ImportConflictResolution {
     case cancel
     case addWithSuffix
     case updateExisting(String)
+}
+
+extension Notification.Name {
+    /// 课表或课程已变动（CourseProvider → RootView → GuardianManager.syncCourseReminders）
+    static let courseScheduleChanged = Notification.Name("courseScheduleChanged")
 }

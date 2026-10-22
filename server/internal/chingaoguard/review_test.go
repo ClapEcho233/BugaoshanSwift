@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
 type recordingPusher struct{ bodies []string }
 
-func (p *recordingPusher) Push(_ context.Context, _, _, body string) error {
-	p.bodies = append(p.bodies, body)
-	return nil
+func (p *recordingPusher) Notify(_ context.Context, m notify.Message) {
+	p.bodies = append(p.bodies, m.Body)
 }
 
 const pendingRecords = `[{"sportId":"remote-1","isValid":"1","checkStatus":"0","tip":"提交成功，待审核"}]`
@@ -26,10 +26,7 @@ func completedPending(t *testing.T) (*Engine, *fakeClient, *time.Time, *recordin
 	t.Helper()
 	e, f, now, _ := setup(t)
 	pusher := &recordingPusher{}
-	e.push = pusher
-	if err := e.store.PutDevice("device"); err != nil {
-		t.Fatal(err)
-	}
+	e.notifier = pusher
 	save, err := os.ReadFile("testdata/pending-save.json")
 	if err != nil {
 		t.Fatal(err)

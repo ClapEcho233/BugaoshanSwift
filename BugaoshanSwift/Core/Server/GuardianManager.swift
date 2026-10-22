@@ -2,8 +2,6 @@ import Combine
 import CryptoKit
 import Foundation
 import SwiftUI
-import UIKit
-import UserNotifications
 
 /// 守护状态管理器：
 /// - 设备连接（docs/guardian-auth.md）：服务器只接受部署时配置的学号；首次连接验证统一认证密码，
@@ -11,7 +9,7 @@ import UserNotifications
 ///   一起存 Keychain；服务器地址另存 UserDefaults 供设置页回显
 /// - 云端样本同步：增量拉取写入本地 balance_records（图表/Widget 零改动）
 /// - 本地采样策略：云端健康时不写本地（历史只来自云端），云端异常降级写入
-/// - APNs 设备令牌注册
+/// - 通知：全部由服务器经 Bark 推送（App 不发本地通知）；这里读写通知设置、上传上课提醒用的课程
 @MainActor
 final class GuardianManager: ObservableObject {
 
@@ -48,6 +46,13 @@ final class GuardianManager: ObservableObject {
 
     /// 最近一次得知云端最新样本时间（同步或状态接口刷新）
     private(set) var lastKnownCloudSampleTs: Int64?
+    /// 最近一次读到的通知设置里 Bark 是否已配置（「守护」页通知行回显；nil = 尚未读到）
+    @Published private(set) var barkConfigured: Bool?
+    /// 服务器版本早于 Bark 通知（没有 /v1/notify），「守护」页通知行提示更新镜像
+    @Published private(set) var notifyUnsupported = false
+    /// 上传课程进行中（前台同步与课表变动可能同时触发，只跑一个）；期间又有触发时结束后再跑一次
+    private var courseSyncing = false
+    private var courseSyncAgain = false
 
     private var restoreTask: Task<Void, Never>?
     /// 握手串行队列：同一安装实例的握手必须串行（docs/guardian-auth.md），后完成的才是服务器上的有效凭证
@@ -328,6 +333,10 @@ final class GuardianManager: ObservableObject {
         status = nil
         lastError = nil
         lastKnownCloudSampleTs = nil
+        barkConfigured = nil
+        notifyUnsupported = false
+        // 重新连接（可能是另一台服务器）后重新上传课程
+        defaults.removeObject(forKey: "guardian_course_sync_fingerprint")
     }
 
     /// 服务器 401：仅当出错请求用的仍是当前凭证时才断开（续期刚换了凭证时，旧请求的 401 不算数）
@@ -517,20 +526,107 @@ final class GuardianManager: ObservableObject {
             freshWindowMs: GuardianManager.freshWindowMs(pollIntervalMs: status?.pollIntervalMs))
     }
 
-    // MARK: - 推送
+    // MARK: - 通知（Bark）
 
-    /// 开启守护时申请通知权限并注册远程推送
-    func enablePush() async {
-        let center = UNUserNotificationCenter.current()
-        let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-        guard granted else { return }
-        UIApplication.shared.registerForRemoteNotifications()
+    /// 最近一次读到的「上课提醒」开关（前台/课表变动时据此决定是否上传课程；未读到时按服务端默认开启）
+    private var courseRemindersEnabled: Bool {
+        get { defaults.object(forKey: "guardian_notify_course_enabled") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "guardian_notify_course_enabled") }
     }
 
-    /// AppDelegate 回调：拿到 APNs 设备令牌后上报
-    func didRegisterForRemoteNotifications(deviceToken: Data) async {
-        guard let client = await client else { return }
-        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
-        try? await client.putApnsToken(token)
+    private func remember(_ overview: NotifyOverview) {
+        notifyUnsupported = false
+        barkConfigured = overview.settings.bark.isConfigured
+        courseRemindersEnabled = overview.settings.categories.course
+    }
+
+    /// 带 401 处理的通知接口调用
+    private func notifyCall<T>(_ body: (GuardianClient) async throws -> T) async throws -> T {
+        guard let client = await client else { throw GuardianClient.GuardianError.notConfigured }
+        do {
+            return try await body(client)
+        } catch GuardianClient.GuardianError.unauthorized {
+            await handleUnauthorized(credential: client.credential)
+            throw GuardianClient.GuardianError.unauthorized
+        }
+    }
+
+    func notifyOverview() async throws -> NotifyOverview {
+        let overview = try await notifyCall { try await $0.notifyOverview() }
+        remember(overview)
+        return overview
+    }
+
+    func saveNotifySettings(_ settings: NotifySettings) async throws -> NotifyOverview {
+        let overview = try await notifyCall { try await $0.putNotifySettings(settings) }
+        remember(overview)
+        return overview
+    }
+
+    func sendTestNotification(bark: NotifySettings.Bark?, kind: NotifyTestKind? = nil) async throws {
+        try await notifyCall { try await $0.testNotify(bark: bark, kind: kind) }
+    }
+
+    /// 「守护」页通知行的 Bark 状态（旧服务器没有该接口时标记需更新，其他失败静默）
+    func refreshNotifySummary() async {
+        do {
+            _ = try await notifyOverview()
+        } catch GuardianClient.GuardianError.unsupported {
+            notifyUnsupported = true
+        } catch {}
+    }
+
+    /// 报名综测活动后请服务器尽快查询，签到时段开始时就能提醒（失败静默）
+    func refreshQeReminders() async {
+        guard loggedIn else { return }
+        _ = try? await notifyCall { try await $0.refreshQeReminders() }
+    }
+
+    /// 把当前课表的未来课程上传给服务器（上课提醒）。课表与配置不变时 12 小时内不重复上传；
+    /// force = 设置页里刚打开上课提醒或手动同步。返回上传的节数，未上传返回 nil
+    @discardableResult
+    func syncCourseReminders(database: DatabaseService, force: Bool = false) async -> Int? {
+        guard loggedIn, force || courseRemindersEnabled, let session else { return nil }
+        guard !courseSyncing else {
+            courseSyncAgain = true
+            return nil
+        }
+        courseSyncing = true
+        defer {
+            courseSyncing = false
+            if courseSyncAgain {
+                courseSyncAgain = false
+                Task { await self.syncCourseReminders(database: database) }
+            }
+        }
+        let config = await database.getScheduleConfig()
+        let courses = config == nil ? [] : await database.getCourses()
+        let fingerprint = Self.courseFingerprint(session: session, config: config, courses: courses)
+        let lastAt = defaults.double(forKey: "guardian_course_sync_at")
+        let now = Date()
+        guard force || fingerprint != defaults.string(forKey: "guardian_course_sync_fingerprint")
+                || now.timeIntervalSince1970 - lastAt > 12 * 60 * 60 else { return nil }
+        let entries = config.map { CourseReminderPlanner.entries(config: $0, courses: courses, now: now) } ?? []
+        do {
+            let count = try await notifyCall {
+                try await $0.putCourseReminders(scheduleName: config?.semesterName ?? "", entries: entries)
+            }
+            defaults.set(fingerprint, forKey: "guardian_course_sync_fingerprint")
+            defaults.set(now.timeIntervalSince1970, forKey: "guardian_course_sync_at")
+            return count
+        } catch {
+            return nil
+        }
+    }
+
+    /// 课表输入的摘要（服务器、学号 + 课表配置与课程）：只看输入不看「此刻之后」的结果，
+    /// 时间推移本身不会触发重新上传
+    nonisolated static func courseFingerprint(session: Session, config: ScheduleConfig?, courses: [Course]) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        var data = Data("\(session.serverURL)|\(session.studentId)|".utf8)
+        data.append((try? encoder.encode(config)) ?? Data())
+        data.append((try? encoder.encode(courses)) ?? Data())
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

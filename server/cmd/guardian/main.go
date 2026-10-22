@@ -23,7 +23,11 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingaoguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/config"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/courseguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/qe"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/qeguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
@@ -130,27 +134,22 @@ func serve() error {
 		return fmt.Errorf("GUARDIAN_STUDENT_ID 与数据库已绑定账号不一致，请使用原学号或新的数据目录")
 	}
 
-	// 推送：配置齐全走 APNs，否则降级日志
-	var pusher guardian.Pusher = &guardian.LogPusher{Log: log}
-	if cfg.APNSKeyPath != "" && cfg.APNSKeyID != "" && cfg.APNSTeamID != "" && cfg.APNSTopic != "" {
-		ap, err := guardian.NewAPNSPusher(cfg.APNSKeyPath, cfg.APNSKeyID, cfg.APNSTeamID, cfg.APNSTopic, true)
-		if err != nil {
-			return fmt.Errorf("APNs 初始化失败: %w", err)
-		}
-		pusher = ap
-		log.Info("APNs 已启用 (topic=%s)", cfg.APNSTopic)
-	} else {
-		log.Warn("未配置 APNs（GUARDIAN_APNS_*），推送降级为日志输出")
-	}
-
-	engine := guardian.NewEngine(st, pusher,
-		guardian.NewProductionClientFactory(cfg.OCRURL, log),
-		cfg.KEK, log, cfg.PollInterval, cfg.AlertRearmMargin)
-
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	// 通知：全部经用户在 App 里配置的 Bark 推送（未配置时只记日志）
+	hub := notify.NewHub(st, notify.NewBarkSender(), log)
+	go hub.Run(ctx)
+
+	engine := guardian.NewEngine(st, hub,
+		guardian.NewProductionClientFactory(cfg.OCRURL, log),
+		cfg.KEK, log, cfg.PollInterval, cfg.AlertRearmMargin)
 	go engine.Start(ctx)
-	chingaoEngine := chingaoguard.New(st, chingao.NewClient(), cfg.KEK, log, pusher)
+	courses := courseguard.New(st, hub, log)
+	go courses.Run(ctx)
+	qeEngine := qeguard.New(st, qe.NewClient(), qeguard.NewSCUAuthenticator(st, cfg.KEK, cfg.OCRURL, log), hub, log)
+	go qeEngine.Run(ctx)
+	chingaoEngine := chingaoguard.New(st, chingao.NewClient(), cfg.KEK, log, hub)
 	if err := chingaoEngine.Recover(); err != nil {
 		return fmt.Errorf("恢复创高守护任务失败: %w", err)
 	}
@@ -182,6 +181,7 @@ func serve() error {
 	}()
 
 	srv := api.New(st, engine, cfg, chingaoEngine)
+	srv.SetNotify(hub, courses, qeEngine)
 	httpServer := &http.Server{Addr: cfg.Addr, Handler: srv.Handler()}
 	log.Info("guardian 监听 %s（轮询间隔 %s）", cfg.Addr, cfg.PollInterval)
 

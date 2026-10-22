@@ -1,7 +1,7 @@
 # Guardian 服务端（电费守护 / 创高守护 · 自建）
 
 **非官方服务**：App 不预置任何服务器地址。这是给用户自己部署的增强后端——
-定时电费查询守护（默认每小时整点一轮；自定义 `GUARDIAN_POLL_INTERVAL` 按间隔网格对齐，如 10m 落在每小时的 6 等分点）+ 低额 APNs 推送 + 不缺天的趋势样本。
+定时电费查询守护（默认每小时整点一轮；自定义 `GUARDIAN_POLL_INTERVAL` 按间隔网格对齐，如 10m 落在每小时的 6 等分点）+ Bark 提醒（电费、上课、综测、校园跑）+ 不缺天的趋势样本。
 创高守护支持独立账号登录、KML / GPX 路线、手动校园跑模拟与北京时间定时（默认关闭）、任务恢复及入库核对。
 iOS 端入口为「校园 → 学业 → 校园跑」，使用说明与完整接口见 [创高守护后端](../docs/chingao-guardian.md)。
 **单学号、多设备模式**：环境变量 `GUARDIAN_STUDENT_ID` 指定唯一允许连接的学号；首次验证统一认证密码后，按设备通过 P-256 ECDH/HKDF 协商独立访问凭证，
@@ -87,16 +87,13 @@ cd ~/docker/guardian && docker compose pull guardian && docker compose up -d
 
 ### App 端接入
 
-接入流程：检查当前登录学号 → 上传统一认证密码（本机保存的或手输）及临时公钥 → 协商独立设备凭证 → 后续仅使用设备凭证（到期前 14 天内用保存的密码自动续期）。房间配置与 APNs 接口保持原行为，全部需要协商凭证。完整字段与客户端行为见 [设备认证协议](../docs/guardian-auth.md)。
+接入流程：检查当前登录学号 → 上传统一认证密码（本机保存的或手输）及临时公钥 → 协商独立设备凭证 → 后续仅使用设备凭证（到期前 14 天内用保存的密码自动续期）。房间配置与通知接口全部需要协商凭证。完整字段与客户端行为见 [设备认证协议](../docs/guardian-auth.md)。
 
-### APNs 推送（可选，但推荐）
+### 通知（Bark）
 
-1. Apple Developer → Keys 生成 APNs p8 密钥，记下 Key ID 与 Team ID
-2. p8 文件放服务器（如 `/opt/secrets/AuthKey_XXXX.p8`），`.env` 填：
-   `GUARDIAN_APNS_KEY_PATH=/opt/secrets/AuthKey_XXXX.p8`、`GUARDIAN_APNS_KEY_ID`、`GUARDIAN_APNS_TEAM_ID`、
-   `GUARDIAN_APNS_TOPIC=io.github.ClapEcho233.BugaoshanSwift`
-3. `docker compose up -d` 重启
-4. 开发调试（Xcode 直装版）topic 需临时加 `.dev` 后缀；TestFlight/App Store 版用裸 Bundle ID
+提醒全部经用户自己的 Bark 推送，服务器端无需任何配置：在 App「守护 → 通知 → Bark」填 Device Key（及自建 bark-server 地址，可选）即可，
+设置保存在本服务器的数据库。服务器需要能访问 Bark 服务器（默认 `https://api.day.app`）；综测提醒还需要出口能访问 xsc.scu.edu.cn。
+旧版的 `GUARDIAN_APNS_*` 配置已废弃，可从 `.env` 删除。细节见 [守护通知](../docs/guardian-notify.md)。
 
 ### 备份与恢复
 
@@ -113,7 +110,7 @@ docker compose up -d
 ```
 
 数据库快照不包含密钥：必须另存 `.env` 和 `data/guardian.env` 中的原 KEK。
-完整迁移时先停止旧实例，再整体复制 `data/`、`.env` 和必要的 APNs 文件；
+完整迁移时先停止旧实例，再整体复制 `data/` 和 `.env`；
 核对归档 SHA-256、SQLite `integrity_check`、各表行数及原密钥后，才能在新机启动并清理旧服务。
 不要同时启动两台守护调度器。启动前核对创高配置的定时开关与未结束任务，避免迁移触发真实运动提交。
 
@@ -122,7 +119,7 @@ docker compose up -d
 - `GET /v1/health`：可用性探针（uptime-kuma/任意拨测可接，建议 1 分钟间隔）
 - `docker compose ps`：容器 healthcheck（60s 间隔）
 - `docker compose exec guardian /app/guardian admin audit 50`：认证/告警/凭据审计
-- `docker compose logs -f guardian`：轮询与推送日志（推送未配置 APNs 时以 `[push:log]` 输出）
+- `docker compose logs -f guardian`：轮询与推送日志（未配置 Bark 时提醒以 `[notify:未配置 Bark]` 输出）
 
 ### 运维要点
 

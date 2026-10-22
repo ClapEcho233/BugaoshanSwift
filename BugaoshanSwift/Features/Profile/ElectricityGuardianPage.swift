@@ -272,7 +272,7 @@ private struct ElectricityGuardianContent: View {
         } header: {
             StepHeader(title: "房间与提醒", badge: watchBadge)
         } footer: {
-            Text("房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时推送提醒，充值回到阈值 5 元以上后恢复提醒；推送需在「守护」页开启通知。")
+            Text("房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时提醒，充值回到阈值 5 元以上后恢复提醒；提醒经 Bark 推送，在「守护 → 通知」中配置。")
         }
         .animation(.default, value: watchState)
     }
