@@ -58,7 +58,7 @@ private struct ElectricityGuardianContent: View {
         }
         .navigationTitle("电费守护")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
+        .pageRefreshable {
             await refresh()
         }
         .alert("操作失败", isPresented: .init(
@@ -177,7 +177,7 @@ private struct ElectricityGuardianContent: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .redacted(reason: refreshing ? .placeholder : [])
+                .refreshPlaceholder(refreshing)
             Text(caption)
                 .font(.caption)
                 .foregroundStyle(.secondary)

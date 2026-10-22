@@ -56,7 +56,7 @@ private struct ChingaoPageContent: View {
         .navigationDestination(isPresented: $showSettings) {
             ChingaoGuardianPage(model: model)
         }
-        .refreshable {
+        .pageRefreshable {
             await model.load()
         }
         .task(id: connected) {

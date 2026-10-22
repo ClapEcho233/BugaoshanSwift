@@ -16,53 +16,46 @@ struct NetworkDevicePage: View {
     }
 
     var body: some View {
-        Group {
-            if isLoading && devices.isEmpty {
-                ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if needsLogin {
-                ContentUnavailableView {
-                    Label("未登录", systemImage: "person.badge.key")
-                } description: {
-                    Text("请先登录统一身份认证后查看在线设备")
-                }
-            } else if let errorMessage, devices.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("重试") {
-                        Task { await load() }
+        // 单一稳定列表 + 状态覆盖层：下拉刷新途中不把列表整个换成加载页
+        //（刷新控件随列表一起消失、页面底色在分组灰与白之间闪）
+        deviceList
+            .overlay {
+                if needsLogin {
+                    ContentUnavailableView {
+                        Label("未登录", systemImage: "person.badge.key")
+                    } description: {
+                        Text("请先登录统一身份认证后查看在线设备")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .stateOverlayBackground()
+                } else {
+                    ListStateOverlay(
+                        isLoading: isLoading && devices.isEmpty,
+                        errorMessage: devices.isEmpty ? errorMessage : nil
+                    ) { Task { await load() } }
                 }
-            } else {
-                deviceList
             }
-        }
-        .navigationTitle("校园网设备")
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            if devices.isEmpty {
+            .navigationTitle("校园网设备")
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                if devices.isEmpty {
+                    await load()
+                }
+            }
+            .pageRefreshable {
                 await load()
             }
-        }
-        .refreshable {
-            await load()
-        }
-        .confirmationDialog(
-            confirmOffline.map { "下线 \($0.ip)？" } ?? "下线设备？",
-            isPresented: Binding(get: { confirmOffline != nil }, set: { if !$0 { confirmOffline = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("下线", role: .destructive) {
-                if let device = confirmOffline {
-                    confirmOffline = nil
-                    Task { await offline(device) }
+            .confirmationDialog(
+                confirmOffline.map { "下线 \($0.ip)？" } ?? "下线设备？",
+                isPresented: Binding(get: { confirmOffline != nil }, set: { if !$0 { confirmOffline = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("下线", role: .destructive) {
+                    if let device = confirmOffline {
+                        confirmOffline = nil
+                        Task { await offline(device) }
+                    }
                 }
             }
-        }
     }
 
     private var deviceList: some View {
@@ -136,6 +129,7 @@ struct NetworkDevicePage: View {
         }
         needsLogin = false
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
         do {
             devices = try await api.fetchNetworkDevices()

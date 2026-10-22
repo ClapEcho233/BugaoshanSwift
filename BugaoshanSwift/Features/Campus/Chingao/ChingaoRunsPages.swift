@@ -79,7 +79,7 @@ struct ChingaoRunDetailPage: View {
         }
         .navigationTitle("跑步详情")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
+        .pageRefreshable {
             await reload()
         }
         // 进行中的任务跟随服务端状态刷新

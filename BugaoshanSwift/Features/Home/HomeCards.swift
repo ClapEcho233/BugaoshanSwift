@@ -688,7 +688,7 @@ private struct HomeBalanceTile: View {
                     .foregroundStyle(item.level == .normal ? Color.primary : Color.red)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .redacted(reason: isRefreshing ? .placeholder : [])
+                    .refreshPlaceholder(isRefreshing)
                     title
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

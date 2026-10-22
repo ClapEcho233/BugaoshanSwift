@@ -200,9 +200,6 @@ struct CcylActivitiesTab: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable {
-            await load(loadMore: false)
-        }
         .scrollDismissesKeyboard(.immediately)
         .overlay {
             ListStateOverlay(
@@ -212,6 +209,9 @@ struct CcylActivitiesTab: View {
                 isEmpty: activities.isEmpty && !searchText.isEmpty,
                 searchText: searchText
             ) { Task { await load(loadMore: false) } }
+        }
+        .listRefreshable {
+            await load(loadMore: false)
         }
         // 二课 TabView 嵌在二级页内，searchable 无处挂载，故页内放搜索框，作为顶栏
         // （原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
@@ -287,7 +287,6 @@ struct CcylMyActivitiesTab: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await load(loadMore: false) }
         .overlay {
             ListStateOverlay(
                 isLoading: isLoading && activities.isEmpty,
@@ -296,6 +295,7 @@ struct CcylMyActivitiesTab: View {
                 opaque: false
             ) { Task { await load(loadMore: false) } }
         }
+        .listRefreshable { await load(loadMore: false) }
         .task {
             await signManager.startIfNeeded()
             if activities.isEmpty {
@@ -375,13 +375,13 @@ struct CcylOrderedActivitiesTab: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await load() }
         .overlay {
             ListStateOverlay(
                 isLoading: isLoading && activities.isEmpty,
                 errorMessage: activities.isEmpty ? errorMessage : nil
             ) { Task { await load() } }
         }
+        .listRefreshable { await load() }
         .task {
             if activities.isEmpty {
                 await load()
@@ -1239,6 +1239,7 @@ struct CcylCreditListPage: View {
                     errorMessage: credits.isEmpty ? errorMessage : nil
                 ) { Task { await load(loadMore: false) } }
             }
+            .listRefreshable { await load(loadMore: false) }
             .task {
                 if credits.isEmpty {
                     await load(loadMore: false)
@@ -1311,7 +1312,6 @@ struct CcylCreditListPage: View {
         }
         .listStyle(.insetGrouped)
         .environment(\.editMode, .constant(selecting ? .active : .inactive))
-        .listRefreshable { await load(loadMore: false) }
     }
 
     private func creditRow(_ credit: CyclCredit) -> some View {

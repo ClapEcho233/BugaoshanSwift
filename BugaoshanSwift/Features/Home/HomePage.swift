@@ -21,7 +21,7 @@ struct HomePage: View {
             content(now: displayDate(context.date), realNow: context.date)
         }
         .background(Color(.systemGroupedBackground))
-        .refreshable {
+        .pageRefreshable {
             await model.reloadSchedule(from: environment.database)
             async let exams: Void = refreshExams(force: true)
             async let userInfo: Void = environment.fetchUserInfo()

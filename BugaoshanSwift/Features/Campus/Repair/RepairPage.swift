@@ -23,12 +23,12 @@ struct RepairPage: View {
                 RepairTicketSections(model: ticketList)
             }
         }
-        .listRefreshable { await refresh() }
         .overlay {
             if tab == 1 {
                 ticketsOverlay
             }
         }
+        .listRefreshable { await refresh() }
         // 分段控件属于顶栏（原生 safeAreaBar），挂在 Form 外、不随 tab 重建（胶囊滑动动画
         // 完整）；下拉刷新用 listRefreshable 才不会压在它上面
         .pinnedTopBar {
@@ -42,7 +42,8 @@ struct RepairPage: View {
         .toolbar {
             if tab == 0 {
                 ToolbarItem(placement: .confirmationAction) {
-                    if submitForm.isLoading && !submitForm.addresses.isEmpty {
+                    // 只在提交时转圈：下拉刷新地址/区域时按钮不变成第二个转圈
+                    if submitForm.isSubmitting {
                         ProgressView()
                     } else {
                         Button("提交") {
@@ -134,6 +135,7 @@ final class RepairSubmitModel: ObservableObject {
     @Published var pickedItems: [PhotosPickerItem] = []
     @Published var uploadedPaths: [String] = []
     @Published var isLoading = false
+    @Published var isSubmitting = false
     @Published var errorMessage: String?
     @Published var successMessage: String?
 
@@ -202,9 +204,9 @@ final class RepairSubmitModel: ObservableObject {
     func submit(api: ZhhqApiService) async {
         guard let address = selectedAddress, let area = selectedArea,
               let project = leafProjects.first(where: { $0.value == selectedProjectId }) else { return }
-        isLoading = true
+        isSubmitting = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer { isSubmitting = false }
         do {
             // 受理部门预取（可失败——后端兜底）
             let dept = try await api.fetchAcceptDept(areaId: area.id, projectId: project.value)

@@ -194,7 +194,7 @@ struct BalanceQueryPage: View {
                 await loadAll()
             }
         }
-        .refreshable {
+        .pageRefreshable {
             await syncCloudSamples()
             await loadAll()
         }
@@ -574,7 +574,7 @@ private struct BalanceFigure: View {
             .foregroundStyle(info.balance < 10 ? Color.red : Color.primary)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .redacted(reason: isLoading ? .placeholder : [])
+            .refreshPlaceholder(isLoading)
         } else if isLoading {
             ProgressView()
         } else if errorMessage != nil {

@@ -84,7 +84,6 @@ struct QePage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await load() }
         .overlay {
             if !isLoggedIn {
                 ContentUnavailableView {
@@ -101,6 +100,7 @@ struct QePage: View {
                 ) { Task { await load() } }
             }
         }
+        .listRefreshable { await load() }
         .navigationTitle("综测")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -262,7 +262,6 @@ struct QeActivitiesPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await reload() }
         .overlay {
             ListStateOverlay(
                 isLoading: !hasLoaded || (isLoading && items.isEmpty),
@@ -273,6 +272,7 @@ struct QeActivitiesPage: View {
                 searchText: searchText
             ) { Task { await reload() } }
         }
+        .listRefreshable { await reload() }
         // 分段控件属于顶栏（原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
         .pinnedTopBar {
             Picker("状态", selection: $status) {
@@ -506,7 +506,6 @@ struct QeFiveEduYearPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await reload() }
         .overlay {
             ListStateOverlay(
                 isLoading: false,
@@ -516,6 +515,7 @@ struct QeFiveEduYearPage: View {
                 emptyIcon: "calendar"
             ) { Task { await reload() } }
         }
+        .listRefreshable { await reload() }
         .navigationTitle(academicYear)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -566,7 +566,6 @@ struct QeActivityDetailPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await load() }
         .overlay {
             if detail == nil {
                 ListStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
@@ -574,6 +573,7 @@ struct QeActivityDetailPage: View {
                 }
             }
         }
+        .listRefreshable { await load() }
         // 主操作：底部通栏大按钮（与二课活动详情一致）。活动已结束时不再提供
         // 报名/取消报名，避免误把已记录的活动取消掉
         .safeAreaBar(edge: .bottom) {
@@ -792,7 +792,6 @@ struct QeSignInListPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await reload() }
         .overlay {
             ListStateOverlay(
                 isLoading: !hasLoaded || (isLoading && items.isEmpty),
@@ -803,6 +802,7 @@ struct QeSignInListPage: View {
                 emptyDescription: "已报名且需要签到的活动会出现在这里"
             ) { Task { await reload() } }
         }
+        .listRefreshable { await reload() }
         .navigationTitle("签到 / 签退")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -1260,7 +1260,6 @@ struct QeReportPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await load() }
         .overlay {
             ListStateOverlay(
                 isLoading: !hasLoaded || (isLoading && items.isEmpty),
@@ -1270,6 +1269,7 @@ struct QeReportPage: View {
                 emptyIcon: "doc.text"
             ) { Task { await load() } }
         }
+        .listRefreshable { await load() }
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(QeYearTitleMenu(options: yearOptions, selection: $yearTime))
@@ -1373,7 +1373,6 @@ struct QeReportConfirmPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRefreshable { await load() }
         .overlay {
             if order == nil {
                 ListStateOverlay(isLoading: isLoading || errorMessage == nil, errorMessage: errorMessage) {
@@ -1381,6 +1380,7 @@ struct QeReportConfirmPage: View {
                 }
             }
         }
+        .listRefreshable { await load() }
         .safeAreaBar(edge: .bottom) {
             if needsConfirm {
                 CcylPrimaryActionButton(isLoading: isSubmitting, isDestructive: false) {
@@ -1650,12 +1650,12 @@ struct QeReportDetailPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .overlay {
+            contentState
+        }
         .listRefreshable {
             // 刷新期间保留旧内容（先清空会让列表塌缩、刷新指示器下的内容跳动）
             await load(selectedTab, force: true)
-        }
-        .overlay {
-            contentState
         }
         // 同活动列表：分段控件属于顶栏（见 ListPageSupport）
         .pinnedTopBar {

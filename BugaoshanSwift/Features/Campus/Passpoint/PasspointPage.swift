@@ -70,7 +70,7 @@ struct PasspointPage: View {
                 await load(force: false)
             }
         }
-        .refreshable {
+        .pageRefreshable {
             await load(force: true)
         }
     }

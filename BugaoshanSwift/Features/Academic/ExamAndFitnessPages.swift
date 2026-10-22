@@ -19,26 +19,29 @@ struct ExamPlanPage: View {
         // 单一稳定列表 + 状态覆盖层：加载前后不替换视图，导航栏按钮不被重建
         examList
             .overlay {
-                if needsLogin {
-                    ContentUnavailableView("未登录", systemImage: "person.badge.key")
-                } else if let errorMessage, exams.isEmpty {
-                    ContentUnavailableView {
-                        Label("加载失败", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(errorMessage)
-                    } actions: {
-                        Button("重试") {
-                            Task { await load() }
+                // 下拉刷新时空态保持不变，不再叠一个「加载中…」（刷新控件已在转）
+                PullRefreshReader { pulling in
+                    if needsLogin {
+                        ContentUnavailableView("未登录", systemImage: "person.badge.key")
+                    } else if let errorMessage, exams.isEmpty {
+                        ContentUnavailableView {
+                            Label("加载失败", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(errorMessage)
+                        } actions: {
+                            Button("重试") {
+                                Task { await load() }
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
+                    } else if exams.isEmpty && (!hasLoaded || (isLoading && !pulling)) {
+                        ProgressView("加载中…")
+                    } else if exams.isEmpty {
+                        ContentUnavailableView(
+                            "暂无考试安排",
+                            systemImage: "doc.text.magnifyingglass",
+                            description: Text("考试周临近时会在这里显示"))
                     }
-                } else if exams.isEmpty && (isLoading || !hasLoaded) {
-                    ProgressView("加载中…")
-                } else if exams.isEmpty {
-                    ContentUnavailableView(
-                        "暂无考试安排",
-                        systemImage: "doc.text.magnifyingglass",
-                        description: Text("考试周临近时会在这里显示"))
                 }
             }
             .navigationTitle("考表")
@@ -60,7 +63,7 @@ struct ExamPlanPage: View {
                     await load()
                 }
             }
-            .refreshable {
+            .pageRefreshable {
                 await load()
             }
             .sheet(isPresented: $showExportSheet) {
@@ -321,9 +324,12 @@ struct FitnessTestPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .overlay { stateOverlay }
-        .refreshable {
-            await loadScore(allowFallback: false)
+        .overlay {
+            PullRefreshReader { pulling in stateOverlay(pulling: pulling) }
+        }
+        .pageRefreshable {
+            // 下拉刷新保留当前成绩，新数据回来再替换（先清空会整页闪成「查询中…」）
+            await loadScore(allowFallback: false, keepingScore: true)
         }
         .navigationTitle("体测")
         .navigationSubtitle(needsLogin ? "" : String(localized: "\(year) 年"))
@@ -352,11 +358,12 @@ struct FitnessTestPage: View {
         }
     }
 
+    /// pulling：下拉刷新中，刷新控件已在转，不再叠一个「查询中…」
     @ViewBuilder
-    private var stateOverlay: some View {
+    private func stateOverlay(pulling: Bool) -> some View {
         if needsLogin {
             loginPrompt
-        } else if isScoreLoading {
+        } else if isScoreLoading && score == nil && !pulling {
             ProgressView("查询中…")
         } else if let scoreError, score == nil {
             ContentUnavailableView {
@@ -479,11 +486,14 @@ struct FitnessTestPage: View {
         await loadScore(allowFallback: true)
     }
 
-    private func loadScore(allowFallback: Bool) async {
+    /// keepingScore：下拉刷新同一年时保留旧成绩到新数据回来；切换年份要先清空
+    private func loadScore(allowFallback: Bool, keepingScore: Bool = false) async {
         scoreGeneration += 1
         let generation = scoreGeneration
         isScoreLoading = true
-        score = nil
+        if !keepingScore {
+            score = nil
+        }
         scoreError = nil
         defer {
             if generation == scoreGeneration {

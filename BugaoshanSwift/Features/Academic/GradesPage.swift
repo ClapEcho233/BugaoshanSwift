@@ -18,6 +18,8 @@ struct GradesPage: View {
         ZhjwApiService(auth: environment.zhjwAuth)
     }
 
+    private var hasData: Bool { !passingGroups.isEmpty || !summaries.isEmpty }
+
     private var defaultSummary: SchemeScoreSummary? {
         SchemeScoreSummary.defaultScheme(summaries)
     }
@@ -26,8 +28,8 @@ struct GradesPage: View {
         // 两个视图共用同一个 List（按 tab 切换分组）：内容切换不替换滚动视图，
         // 分段控件与导航栏不会被重建，切换动画完整播放
         List {
-            // 刷新中保留旧数据（下拉刷新自带指示器）
-            if !needsLogin && errorMessage == nil {
+            // 刷新中、刷新失败都保留旧数据（下拉刷新自带指示器）；只在没有数据时显示错误页
+            if !needsLogin && (errorMessage == nil || hasData) {
                 if tab == 0 {
                     passingSections
                 } else {
@@ -36,10 +38,10 @@ struct GradesPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .overlay { stateOverlay }
         .listRefreshable {
             await load()
         }
-        .overlay { stateOverlay }
         // 分段控件属于顶栏（原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
         .pinnedTopBar {
             Picker("成绩类型", selection: $tab) {
@@ -69,7 +71,7 @@ struct GradesPage: View {
                 Text("请先登录统一身份认证后查看成绩")
             }
             .stateOverlayBackground()
-        } else if let errorMessage {
+        } else if let errorMessage, !hasData {
             ContentUnavailableView {
                 Label("加载失败", systemImage: "exclamationmark.triangle")
             } description: {
@@ -81,7 +83,7 @@ struct GradesPage: View {
                 .buttonStyle(.borderedProminent)
             }
             .stateOverlayBackground()
-        } else if !hasLoaded || (isLoading && passingGroups.isEmpty && summaries.isEmpty) {
+        } else if !hasLoaded || (isLoading && !hasData) {
             ProgressView("加载中…")
                 .stateOverlayBackground()
         } else if tab == 0 && filteredPassingGroups.isEmpty {

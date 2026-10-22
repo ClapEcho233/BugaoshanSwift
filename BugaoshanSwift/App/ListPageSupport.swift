@@ -9,13 +9,37 @@ import UIKit
 // 收回后顶部 inset 还会被多减、列表永久上移（2026-09-28 调试实测：此时 prefersLargeTitles
 // 关掉也照样由导航栏托管）。`listRefreshable` 解除导航栏对列表的跟踪，刷新控件改由列表
 // 自己托管，出现在 safeAreaBar 下方；控件栏仍用原生 safeAreaBar，保留系统滚动边缘毛玻璃
+//
+// 系统 `.refreshable` 的任务会被页面重绘取消：刷新一开始改了状态（isLoading、读库回写、
+// 占位条……），SwiftUI 就取消在途的刷新任务（2026-10-22 实测：主页下拉 60ms 即被取消）。
+// 网络请求随之以「已取消」失败，刷新控件提前收起——内容弹回原位时转圈还没消失、叠在内容上，
+// 数据也没真正刷新（「我的」页常驻「刷新失败，展示的是缓存数据」即由此而来）。所以页面一律
+// 用 `pageRefreshable` / `listRefreshable`，不直接用 `.refreshable`
+
+extension EnvironmentValues {
+    /// 下拉刷新进行中（`pageRefreshable` / `listRefreshable` 注入）：刷新控件已在转，
+    /// 整页加载态、数字占位条都不再出现，旧内容保留到新数据回来
+    @Entry var isPullRefreshing = false
+}
 
 extension View {
-    /// 代替 `.refreshable`：刷新控件留在列表内（顶部控件栏下方），不由导航栏托管。
-    /// 挂在 List 上（样式修饰符之后）
-    func listRefreshable(_ action: @escaping @Sendable () async -> Void) -> some View {
-        refreshable(action: action)
+    /// 代替 `.refreshable`：刷新动作放进独立 Task 并等它跑完，页面重绘取消不了它，
+    /// 刷新控件一直转到数据真正回来。状态覆盖层要挂在它之前（内侧）才读得到 `isPullRefreshing`
+    func pageRefreshable(_ action: @escaping @MainActor @Sendable () async -> Void) -> some View {
+        modifier(PageRefreshModifier(action: action))
+    }
+
+    /// 列表页的 `pageRefreshable`：刷新控件留在列表内（顶部控件栏下方），不由导航栏托管。
+    /// 挂在 List 上（样式修饰符与状态覆盖层之后）
+    func listRefreshable(_ action: @escaping @MainActor @Sendable () async -> Void) -> some View {
+        pageRefreshable(action)
             .background(NavigationBarScrollTrackingDetacher())
+    }
+
+    /// 刷新中的数字占位条（代替 `.redacted(reason: .placeholder)`）：下拉刷新期间不占位，
+    /// 只在点数字单独刷新、首次加载时显示
+    func refreshPlaceholder(_ isRefreshing: Bool) -> some View {
+        modifier(RefreshPlaceholderModifier(isRefreshing: isRefreshing))
     }
 
     /// 列表顶部的控件栏（分段控件/搜索框/筛选条）：原生 safeAreaBar，不随列表滚动，内容滚入
@@ -33,6 +57,43 @@ extension View {
     func stateOverlayBackground() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.systemGroupedBackground))
+    }
+}
+
+private struct PageRefreshModifier: ViewModifier {
+    let action: @MainActor @Sendable () async -> Void
+    @State private var isRefreshing = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.isPullRefreshing, isRefreshing)
+            .refreshable {
+                // 外层任务被取消时 `value` 仍等内层跑完（取消不会传给非结构化 Task）
+                await Task { @MainActor in
+                    isRefreshing = true
+                    await action()
+                    isRefreshing = false
+                }.value
+            }
+    }
+}
+
+private struct RefreshPlaceholderModifier: ViewModifier {
+    let isRefreshing: Bool
+    @Environment(\.isPullRefreshing) private var isPullRefreshing
+
+    func body(content: Content) -> some View {
+        content.redacted(reason: isRefreshing && !isPullRefreshing ? .placeholder : [])
+    }
+}
+
+/// 读下拉刷新状态：页面自绘的状态覆盖层用它包一层（页面 body 里直接读环境拿到的是外层的值）
+struct PullRefreshReader<Content: View>: View {
+    @Environment(\.isPullRefreshing) private var isPullRefreshing
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
+        content(isPullRefreshing)
     }
 }
 
@@ -96,8 +157,10 @@ private struct NavigationBarScrollTrackingDetacher: UIViewControllerRepresentabl
     }
 }
 
-/// 页面状态覆盖层：失败 → 加载中 → 空态（有数据时不显示）
+/// 页面状态覆盖层：失败 → 加载中 → 空态（有数据时不显示）。挂在 `listRefreshable` 之前：
+/// 下拉刷新期间不显示加载态（刷新控件已在转，否则两个转圈叠在一起）
 struct ListStateOverlay: View {
+    @Environment(\.isPullRefreshing) private var isPullRefreshing
     var isLoading: Bool
     var errorMessage: String?
     var isEmpty = false
@@ -110,9 +173,11 @@ struct ListStateOverlay: View {
     var opaque = true
     let retry: () -> Void
 
+    private var showsLoading: Bool { isLoading && !isPullRefreshing }
+
     /// 有数据时不渲染任何东西（否则下面的背景会整页盖住列表）
     private var isShowing: Bool {
-        errorMessage != nil || isLoading || isEmpty
+        errorMessage != nil || showsLoading || isEmpty
     }
 
     var body: some View {
@@ -139,7 +204,7 @@ struct ListStateOverlay: View {
                 Button("重试", action: retry)
                     .buttonStyle(.borderedProminent)
             }
-        } else if isLoading {
+        } else if showsLoading {
             ProgressView(loadingTitle)
         } else if isEmpty {
             if !searchText.isEmpty {

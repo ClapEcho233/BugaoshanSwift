@@ -90,7 +90,7 @@ private struct GuardianHubContent: View {
                 .disabled(!canConnect)
             }
         }
-        .refreshable {
+        .pageRefreshable {
             await refresh()
         }
         .alert("操作失败", isPresented: .init(

@@ -254,10 +254,10 @@ struct ClassroomRoomsPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .overlay { stateOverlay }
         .listRefreshable {
             await store.refresh(campus: campus, building: building, date: selectedDate)
         }
-        .overlay { stateOverlay }
         // 日期与节次筛选属于顶栏（原生 safeAreaBar）；下拉刷新用 listRefreshable 才不会压在它上面
         .pinnedTopBar {
             filterBar(currentPeriod: currentPeriod)

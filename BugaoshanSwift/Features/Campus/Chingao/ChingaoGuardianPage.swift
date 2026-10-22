@@ -48,7 +48,7 @@ private struct ChingaoGuardianContent: View {
         .overlay { gateOverlay }
         .navigationTitle("校园跑设置")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
+        .pageRefreshable {
             await model.load()
         }
         .task(id: connected) {

@@ -50,7 +50,7 @@ struct GuardianNotificationsPage: View {
         }
         .navigationTitle("通知")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
+        .pageRefreshable {
             await model.load()
         }
         .task {

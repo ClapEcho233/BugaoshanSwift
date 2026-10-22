@@ -223,7 +223,7 @@ struct ProfilePage: View {
             }
         }
         // 下拉刷新资料与标签（未登录时 fetchUserInfo 直接返回）
-        .refreshable {
+        .pageRefreshable {
             await environment.fetchUserInfo()
         }
         .confirmationDialog("退出统一身份认证登录？", isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -265,7 +265,7 @@ private struct ProfileLabelsRow: View {
                                         .foregroundStyle(Color.accentColor)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.6)
-                                        .redacted(reason: store.isRefreshing(label.name) ? .placeholder : [])
+                                        .refreshPlaceholder(store.isRefreshing(label.name))
                                     Text(verbatim: label.displayName)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)

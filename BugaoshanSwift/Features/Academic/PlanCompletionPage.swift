@@ -44,10 +44,10 @@ struct PlanCompletionPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .overlay { stateOverlay(hits: hits) }
         .listRefreshable {
             await load(force: true)
         }
-        .overlay { stateOverlay(hits: hits) }
         .navigationTitle("计划完成度")
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.inline)

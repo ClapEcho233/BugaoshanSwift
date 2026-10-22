@@ -1008,7 +1008,7 @@ struct MyApplicationsPage: View {
                 await load(force: false)
             }
         }
-        .refreshable {
+        .pageRefreshable {
             await load(force: true)
         }
     }
