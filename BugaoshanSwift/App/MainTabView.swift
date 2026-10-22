@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// 要打开的页面：Dock id + 页面参数（深链 `bugaoshan://open/<Dock id>?type=`、主页卡片、dock 快捷入口）
+struct AppRoute: Hashable {
+    let dockId: String
+    /// 电费页默认展示的类型（BalanceType），nil = 照明
+    var balanceType: Int?
+}
+
 /// 主界面：dock 驱动的 TabView（iOS 26+ 自动液态玻璃 tab bar）。
 /// 层级：NavigationStack 为父、TabView 为子——二级页 push 到外层栈，
 /// 与 TabView 平级，转场时连同 tab bar 整体盖过去、返回时随根页面露出
@@ -18,8 +25,8 @@ struct MainTabView: View {
 
     /// 默认停在主页；主页被移出 dock 时回落到第一个根页面（见 onAppear）
     @State private var selection: String = "home"
-    /// 点按 dock 快捷入口后推入的功能页
-    @State private var shortcut: String?
+    /// 点按 dock 快捷入口（或深链）后推入的功能页
+    @State private var shortcut: AppRoute?
 
     var body: some View {
         let visibleIds = visibleTabIds
@@ -34,14 +41,16 @@ struct MainTabView: View {
                         .tag(id)
                 }
             }
-            .navigationDestination(item: $shortcut) { id in
-                CampusPage.destination(for: id)
+            .navigationDestination(item: $shortcut) { route in
+                // 以路由为身份：已推入电费页时再从深链换类型打开，页面按新参数重建
+                CampusPage.destination(for: route)
+                    .id(route)
             }
             .onAppear {
                 if !visibleIds.contains(selection) || !DockRegistry.rootTabIds.contains(selection) {
                     selection = DockRegistry.initialTab(in: visibleIds)
                 }
-                if let pending = environment.pendingTab {
+                if let pending = environment.pendingRoute {
                     open(pending, visibleIds: visibleIds)
                 }
             }
@@ -52,7 +61,7 @@ struct MainTabView: View {
                 }
             }
             // 跨 tab 跳转（守护推送深链、主页「去导入」）：切到指定 tab（消费后清空，避免返回时重复跳转）
-            .onChange(of: environment.pendingTab) { _, pending in
+            .onChange(of: environment.pendingRoute) { _, pending in
                 guard let pending else { return }
                 open(pending, visibleIds: visibleIds)
             }
@@ -74,21 +83,22 @@ struct MainTabView: View {
             if DockRegistry.rootTabIds.contains(id) {
                 selection = id
             } else {
-                shortcut = id
+                shortcut = AppRoute(dockId: id)
             }
         }
     }
 
     /// 消费跨 tab 跳转：目标是可见的根页面就切过去（收起已推入的快捷入口页）；
     /// 被移出 dock 的根页面忽略；功能页（小组件深链）推入外层栈
-    private func open(_ id: String, visibleIds: [String]) {
-        environment.pendingTab = nil
+    private func open(_ route: AppRoute, visibleIds: [String]) {
+        environment.pendingRoute = nil
+        let id = route.dockId
         if DockRegistry.rootTabIds.contains(id) {
             guard visibleIds.contains(id) else { return }
             selection = id
             shortcut = nil
         } else if DockRegistry.item(id: id) != nil {
-            shortcut = id
+            shortcut = route
         }
     }
 

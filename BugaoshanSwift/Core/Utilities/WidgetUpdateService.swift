@@ -21,10 +21,15 @@ enum WidgetUpdateService {
     static let themeColorKey = "widget_theme_color_argb"
     static let calendarFileName = "widget_academic_calendar.json"
 
-    /// 小组件点按的深链：bugaoshan://open/<Dock id>（RootView.onOpenURL 处理）
-    static func dockId(fromDeepLink url: URL) -> String? {
-        guard url.scheme == "bugaoshan", url.host() == "open" else { return nil }
-        return url.pathComponents.dropFirst().first
+    /// 小组件点按（及 Bark 通知）的深链：bugaoshan://open/<Dock id>（RootView.onOpenURL 处理）；
+    /// 电费页可带 `?type=1|2`（BalanceType）直接展示照明/空调，其他值忽略
+    static func route(fromDeepLink url: URL) -> AppRoute? {
+        guard url.scheme == "bugaoshan", url.host() == "open",
+              let dockId = url.pathComponents.dropFirst().first else { return nil }
+        let type = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "type" }?.value.flatMap(Int.init)
+        let balanceType = [BalanceType.electric, BalanceType.ac].contains(type) ? type : nil
+        return AppRoute(dockId: dockId, balanceType: balanceType)
     }
 
     static func reloadTimelines() {

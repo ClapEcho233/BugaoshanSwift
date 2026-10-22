@@ -34,6 +34,46 @@
         }
       }
     },
+    "照明余额趋势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lighting Balance Trend"
+          }
+        }
+      }
+    },
+    "空调余额趋势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AC Balance Trend"
+          }
+        }
+      }
+    },
+    "轻点查看该类型的趋势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to show its trend"
+          }
+        }
+      }
+    },
+    "轻点重新查询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to check again"
+          }
+        }
+      }
+    },
     "（单）" : {
       "localizations" : {
         "en" : {
@@ -2124,16 +2164,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Low balance"
-          }
-        }
-      }
-    },
-    "余额趋势" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balance Trend"
           }
         }
       }

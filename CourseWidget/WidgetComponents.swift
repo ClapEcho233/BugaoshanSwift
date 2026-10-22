@@ -147,9 +147,13 @@ enum WidgetText {
 extension View {
     /// 统一的小组件底与点按跳转
     func widgetChrome(opening dockId: String) -> some View {
+        widgetChrome(link: WidgetLink.open(dockId))
+    }
+
+    func widgetChrome(link: URL) -> some View {
         self
             // 系统「清透/着色」外观会去掉这层底，改用液态玻璃或系统着色
             .containerBackground(Color(.systemBackground), for: .widget)
-            .widgetURL(WidgetLink.open(dockId))
+            .widgetURL(link)
     }
 }

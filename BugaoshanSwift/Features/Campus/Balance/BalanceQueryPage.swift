@@ -8,6 +8,11 @@ enum BalanceType {
     static let electric = 1
     /// 空调电费
     static let ac = 2
+
+    /// 照明橙、空调蓝（主页余额卡、小组件同色）
+    static func tint(_ type: Int) -> Color {
+        type == ac ? .blue : .orange
+    }
 }
 
 /// 房间绑定信息。
@@ -89,7 +94,7 @@ enum ElectricitySampler {
 }
 
 /// 电费查询页（对应 balance_query_page.dart + BalanceList）：
-/// 绑定房间 + 照明/空调余额两张卡 + 历史趋势
+/// 绑定房间 + 照明/空调余额两张卡（兼作类型切换）+ 所选类型的历史趋势
 struct BalanceQueryPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
@@ -111,7 +116,9 @@ struct BalanceQueryPage: View {
     @State private var loadingTypes: Set<Int> = []
     @State private var needsLogin = false
     @State private var showBindSheet = false
-    @State private var trendType = BalanceType.electric
+    /// 下方趋势与采样记录展示的类型：点上方余额卡切换；从主页空调卡、小组件空调列等
+    /// 带类型的入口进入时默认就是该类型
+    @State private var selectedType: Int
     /// 趋势时间范围由用户选择（对应 Flutter BalanceTrendRangeSelector，默认近 7 天）
     @State private var trendRange = BalanceTrendRange.days7
     /// 自定义起止日期（仅年月日有效，按北京日历日解释），默认近 7 天
@@ -124,6 +131,10 @@ struct BalanceQueryPage: View {
     /// 采样记录展开时对应的查询条件；条件变化即自动收起（同帧生效，无需 onChange）
     @State private var expandedQuery: HistoryQuery?
     private let collapsedRecordCount = 5
+
+    init(initialType: Int = BalanceType.electric) {
+        _selectedType = State(initialValue: initialType == BalanceType.ac ? BalanceType.ac : BalanceType.electric)
+    }
 
     private var api: PayAppApiService {
         PayAppApiService(auth: environment.payappAuth)
@@ -231,28 +242,17 @@ struct BalanceQueryPage: View {
         let data = trendDisplayData
         List {
             Section {
-                // 照明 / 空调余额并排大数字（与「我的」页标签行同一视觉语言），
-                // 点击各自重新查询（同「我的」页校园卡余额）
-                HStack(alignment: .top, spacing: 12) {
-                    BalanceFigure(
-                        title: "照明", icon: "bolt.fill", tint: .orange,
-                        info: infos[BalanceType.electric],
-                        isLoading: loadingTypes.contains(BalanceType.electric),
-                        errorMessage: errors[BalanceType.electric]
-                    ) {
-                        Task { await refresh(type: BalanceType.electric) }
-                    }
-                    Divider()
-                    BalanceFigure(
-                        title: "空调", icon: "snowflake", tint: .blue,
-                        info: infos[BalanceType.ac],
-                        isLoading: loadingTypes.contains(BalanceType.ac),
-                        errorMessage: errors[BalanceType.ac]
-                    ) {
-                        Task { await refresh(type: BalanceType.ac) }
-                    }
+                // 照明 / 空调余额并排大数字，同时是下方趋势的类型切换（一点即换，
+                // 旧版标题行菜单要点两下）；点已选中的那张重新查询（同「我的」页校园卡余额）
+                // 两张卡直接放在页面底上（同主页余额卡），不再外套一层分区白底
+                HStack(spacing: 12) {
+                    figure(type: BalanceType.electric, title: "照明", icon: "bolt.fill")
+                    figure(type: BalanceType.ac, title: "空调", icon: "snowflake")
                 }
-                .padding(.vertical, 8)
+                // 两卡等高（一侧出错多两行时另一侧随之拉高）
+                .fixedSize(horizontal: false, vertical: true)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } header: {
                 Text("余额")
             } footer: {
@@ -266,6 +266,23 @@ struct BalanceQueryPage: View {
             }
         }
         .listStyle(.insetGrouped)
+    }
+
+    private func figure(type: Int, title: LocalizedStringKey, icon: String) -> some View {
+        BalanceFigure(
+            title: title, icon: icon, tint: BalanceType.tint(type),
+            info: infos[type],
+            isSelected: selectedType == type,
+            isLoading: loadingTypes.contains(type),
+            errorMessage: errors[type]
+        ) {
+            if selectedType != type {
+                selectedType = type
+                // 只切换不查询；还没有读数（查询失败）时顺带重试
+                guard infos[type] == nil else { return }
+            }
+            Task { await refresh(type: type) }
+        }
     }
 
     private func trendSection(_ data: TrendDisplayData) -> some View {
@@ -295,7 +312,7 @@ struct BalanceQueryPage: View {
                 } else {
                     // 以查询条件为身份：切换范围/类型时拖动选中态随之清空，
                     // 不会把旧范围的选中时间套到新数据上闪一帧
-                    BalanceTrendChart(data: data)
+                    BalanceTrendChart(data: data, tint: BalanceType.tint(selectedType))
                         .id(historyQuery)
                 }
             }
@@ -303,7 +320,7 @@ struct BalanceQueryPage: View {
             .padding(.vertical, 8)
 
             let consumed = data.consumed
-            let price = infos[trendType]?.price ?? data.records.last?.price ?? 0
+            let price = infos[selectedType]?.price ?? data.records.last?.price ?? 0
             LabeledContent("期间用量") {
                 Text(verbatim: consumed.map { price > 0 ? String(format: String(localized: "%.2f 度"), $0 / price) : "—" } ?? "—")
                     .monospacedDigit()
@@ -313,18 +330,8 @@ struct BalanceQueryPage: View {
                     .monospacedDigit()
             }
         } header: {
-            // 照明/空调切换收进标题行菜单，分区内只保留时间范围一个分段控件
-            HStack {
-                Text("余额趋势")
-                Spacer()
-                Picker("类型", selection: $trendType) {
-                    Text("照明").tag(BalanceType.electric)
-                    Text("空调").tag(BalanceType.ac)
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
-            }
+            // 类型由上方余额卡切换，分区内只保留时间范围一个分段控件
+            selectedType == BalanceType.ac ? Text("空调余额趋势") : Text("照明余额趋势")
         }
     }
 
@@ -361,7 +368,7 @@ struct BalanceQueryPage: View {
 
     private var trendDisplayData: TrendDisplayData {
         let interval = trendInterval
-        let records = BalanceTrendMath.records(histories[trendType] ?? [], in: interval)
+        let records = BalanceTrendMath.records(histories[selectedType] ?? [], in: interval)
         return TrendDisplayData(
             records: records,
             plotPoints: BalanceTrendMath.plotPoints(records),
@@ -394,7 +401,7 @@ struct BalanceQueryPage: View {
     }
 
     private var historyQuery: HistoryQuery {
-        HistoryQuery(type: trendType, interval: trendInterval)
+        HistoryQuery(type: selectedType, interval: trendInterval)
     }
 
     // MARK: - 查询与采样（对应 balance_query_provider.dart _loadBalanceFor/_recordHistory）
@@ -502,78 +509,111 @@ struct BalanceQueryPage: View {
 
 // MARK: - 余额数字（对应 balance_card.dart）
 
-/// 单类余额：类型标签 + 圆体大数字（低于 10 元标红）+ 单价；整块点击重新查询
-///（同「我的」页校园卡余额，对应 Dart onTap: retry）。首次加载转圈；
+/// 单类余额卡（同主页余额卡的白卡语言）：图标圆底 + 类型名、¥ 圆体大数字（低于 10 元标红）、单价。
+/// 两张并排即类型切换，只做小面积强调：选中的图标圆底实心、类型名着色，不铺色块、不加描边
+///（选中态铺浅色底 + 描边的版本被评为「大框太丑」）。点未选中的切换，点已选中的重新查询
+///（同「我的」页校园卡余额，对应 Dart onTap: retry），由页面决定。首次加载转圈；
 /// 有旧值时刷新中数字显示为占位条，失败保留旧值并提示
 private struct BalanceFigure: View {
     let title: LocalizedStringKey
     let icon: String
     let tint: Color
     let info: PayAppApiService.RoomInfo?
+    let isSelected: Bool
     let isLoading: Bool
     let errorMessage: String?
-    let onRefresh: () -> Void
+    let onTap: () -> Void
 
-    /// 标题行固定高度：闪电与雪花图标高度不同，不固定会让两列数字上下错位
-    @ScaledMetric(relativeTo: .subheadline) private var titleHeight: CGFloat = 22
+    /// 图标圆底定宽高：闪电与雪花图标高度不同，不固定会让两张卡的数字上下错位
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 30
+    /// 数字行最小高度：首次加载转圈时卡片不塌
+    @ScaledMetric(relativeTo: .largeTitle) private var amountHeight: CGFloat = 41
+
+    private static let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
     var body: some View {
-        Button {
-            if !isLoading { onRefresh() }
-        } label: {
-            VStack(spacing: 6) {
-                HStack(spacing: 4) {
+        Button(action: onTap) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
                     Image(systemName: icon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? Color.white : tint)
+                        .frame(width: iconSize, height: iconSize)
+                        .background(isSelected ? AnyShapeStyle(tint) : AnyShapeStyle(tint.opacity(0.14)), in: .circle)
                     Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? tint : Color.secondary)
                 }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(tint)
-                .frame(height: titleHeight)
-                if let info {
-                    Text(verbatim: String(format: "%.2f", info.balance))
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(info.balance < 10 ? .red : .primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .redacted(reason: isLoading ? .placeholder : [])
-                    // 失败提示顶替单价行，行高不变
-                    if errorMessage != nil && !isLoading {
-                        HStack(spacing: 2) {
-                            Image(systemName: "exclamationmark.circle")
-                            Text("刷新失败")
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    } else if info.price > 0 {
-                        Text(verbatim: String(format: String(localized: "单价 %.4f 元/度"), info.price))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if isLoading {
-                    ProgressView()
-                        .frame(minHeight: 40)
-                } else if let errorMessage {
-                    Text(verbatim: errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                    Text("点击重试")
-                        .font(.footnote)
-                        .foregroundStyle(Color.accentColor)
-                } else {
-                    Text(verbatim: "—")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .foregroundStyle(.secondary)
-                }
+                amount
+                    .frame(minHeight: amountHeight, alignment: .leading)
+                detail
             }
-            .frame(maxWidth: .infinity)
-            .contentShape(.rect)
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color(.secondarySystemGroupedBackground), in: Self.shape)
+            .contentShape(Self.shape)
         }
         // 非默认样式：同一行两个按钮各自响应点击，不会点一处触发整行
         .buttonStyle(.plain)
         .animation(.default, value: isLoading)
+        .animation(.snappy(duration: 0.2), value: isSelected)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityHint(isSelected ? Text("轻点重新查询") : Text("轻点查看该类型的趋势"))
+    }
+
+    @ViewBuilder
+    private var amount: some View {
+        if let info {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(verbatim: "¥")
+                    .font(.title3.weight(.semibold))
+                Text(verbatim: String(format: "%.2f", info.balance))
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(info.balance < 10 ? Color.red : Color.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .redacted(reason: isLoading ? .placeholder : [])
+        } else if isLoading {
+            ProgressView()
+        } else if errorMessage != nil {
+            Text("查询失败")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.secondary)
+        } else {
+            Text(verbatim: "—")
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// 单价行；失败时顶替为提示（有旧值时只写「刷新失败」，行高不变）
+    @ViewBuilder
+    private var detail: some View {
+        if let info {
+            if errorMessage != nil && !isLoading {
+                HStack(spacing: 2) {
+                    Image(systemName: "exclamationmark.circle")
+                    Text("刷新失败")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else if info.price > 0 {
+                Text(verbatim: String(format: String(localized: "单价 %.4f 元/度"), info.price))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } else if let errorMessage, !isLoading {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: errorMessage)
+                    .foregroundStyle(.red)
+                    .lineLimit(3)
+                Text("点击重试")
+                    .foregroundStyle(Color.accentColor)
+            }
+            .font(.caption)
+        }
     }
 }
 
@@ -601,9 +641,11 @@ private struct TrendDisplayData {
 /// 趋势折线：画所选范围内的余额变化点，纵轴贴合数据范围（不从 0 起），只画水平网格；
 /// 按住拖动显示最近顶点的余额与时刻（对应 Flutter 版折线图 tooltip），
 /// 只吸附折线顶点，选中圆点始终落在线上。
-/// 拖动选中态放在本视图内：拖动时只重算图表，不牵动整页 body
+/// 拖动选中态放在本视图内：拖动时只重算图表，不牵动整页 body。
+/// 线色取类型色（照明橙、空调蓝），与上方选中的余额卡对应
 private struct BalanceTrendChart: View {
     let data: TrendDisplayData
+    let tint: Color
 
     @State private var selectedDate: Date?
 
@@ -616,13 +658,13 @@ private struct BalanceTrendChart: View {
             AreaPlot(data.plotPoints, x: .value("时间", \.date), y: .value("余额", \.balance))
                 .foregroundStyle(
                     LinearGradient(
-                        colors: [Color.accentColor.opacity(0.25), Color.accentColor.opacity(0.02)],
+                        colors: [tint.opacity(0.25), tint.opacity(0.02)],
                         startPoint: .top, endPoint: .bottom
                     )
                 )
                 .alignsMarkStylesWithPlotArea()
             LinePlot(data.plotPoints, x: .value("时间", \.date), y: .value("余额", \.balance))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(tint)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             // 末点（或唯一点）标圆点，单点时也有可见标记
             if let last = data.plotPoints.last, selected == nil {
@@ -630,7 +672,7 @@ private struct BalanceTrendChart: View {
                     x: .value("时间", last.date),
                     y: .value("余额", last.balance)
                 )
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(tint)
                 .symbolSize(40)
             }
             if let selected {
@@ -657,7 +699,7 @@ private struct BalanceTrendChart: View {
                     x: .value("时间", selected.date),
                     y: .value("余额", selected.balance)
                 )
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(tint)
                 .symbolSize(60)
             }
         }

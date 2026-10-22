@@ -84,7 +84,7 @@ struct GuardianForegroundSync: ViewModifier {
     }
 }
 
-/// 小组件联动：点按小组件的深链（bugaoshan://open/<Dock id>）跳到对应页面；
+/// 小组件联动：点按小组件的深链（bugaoshan://open/<Dock id>[?type=]）跳到对应页面；
 /// 主题色变化（含启动时）同步给小组件作强调色
 struct WidgetBridge: ViewModifier {
     let environment: AppEnvironment
@@ -93,8 +93,8 @@ struct WidgetBridge: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onOpenURL { url in
-                if let id = WidgetUpdateService.dockId(fromDeepLink: url) {
-                    environment.pendingTab = id
+                if let route = WidgetUpdateService.route(fromDeepLink: url) {
+                    environment.pendingRoute = route
                 }
             }
             .onChange(of: config.effectiveThemeColorARGB, initial: true) { _, argb in

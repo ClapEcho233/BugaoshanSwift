@@ -44,6 +44,16 @@ struct CampusPage: View {
         }
     }
 
+    /// 带参数的功能路由（dock 快捷入口、深链）：电费页按类型打开，其余同 destination(for:)
+    @ViewBuilder
+    static func destination(for route: AppRoute) -> some View {
+        if route.dockId == "balance_query", let type = route.balanceType {
+            BalanceQueryPage(initialType: type)
+        } else {
+            destination(for: route.dockId)
+        }
+    }
+
     /// 功能路由：已实现的走真页面，其余占位
     @ViewBuilder
     static func destination(for id: String) -> some View {

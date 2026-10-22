@@ -703,7 +703,8 @@ private struct HomeBalanceTile: View {
         .overlay(alignment: .topTrailing) {
             if isLink {
                 NavigationLink {
-                    BalanceQueryPage()
+                    // 从空调卡进入时电费页直接展示空调
+                    BalanceQueryPage(initialType: item.kind == .ac ? BalanceType.ac : BalanceType.electric)
                 } label: {
                     // 热区延伸到卡片右上角的内边距，并向左多留一些，便于点中
                     chevron

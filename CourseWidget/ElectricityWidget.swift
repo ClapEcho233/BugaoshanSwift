@@ -167,6 +167,21 @@ struct ElectricityWidgetView: View {
     let entry: ElectricityEntry
 
     var body: some View {
+        content
+            .widgetChrome(link: link)
+    }
+
+    /// 圆形只显示一类余额，点按直接展示该类型；其余尺寸两类并列（中尺寸各列另有 Link），
+    /// 打开电费页默认照明。小尺寸与锁屏不支持 Link，只有整体一个跳转
+    private var link: URL {
+        if family == .accessoryCircular, let kind = entry.readings.first?.kind {
+            return WidgetLink.balance(kind)
+        }
+        return WidgetLink.open("balance_query")
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch family {
             case .accessoryRectangular:
                 ElectricityRectangularView(entry: entry)
@@ -235,7 +250,10 @@ private struct ElectricityMediumView: View {
                     if index > 0 {
                         Divider()
                     }
-                    column(reading)
+                    // 点哪一列，电费页就展示哪一类
+                    Link(destination: WidgetLink.balance(reading.kind)) {
+                        column(reading)
+                    }
                 }
             }
             HStack(spacing: 6) {
@@ -457,7 +475,6 @@ struct ElectricityWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.electricity, provider: ElectricityProvider()) { entry in
             ElectricityWidgetView(entry: entry)
-                .widgetChrome(opening: "balance_query")
         }
         .configurationDisplayName("电费")
         .description("宿舍照明与空调余额，以及近 7 天的用电走势。")

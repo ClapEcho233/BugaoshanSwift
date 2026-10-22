@@ -34,8 +34,8 @@ final class AppEnvironment: ObservableObject {
     let examSchedule = ExamScheduleStore(onChange: WidgetUpdateService.publishExams)
     /// 电费守护（服务端同步 + 低额推送；未开启时全部行为不变）
     let guardian: GuardianManager
-    /// 跨 tab 跳转：推送点击、主页「去导入」等要切换到的 tab（MainTabView 消费后清空）
-    @Published var pendingTab: String?
+    /// 跨 tab 跳转：推送点击、小组件、主页「去导入」等要打开的页面（MainTabView 消费后清空）
+    @Published var pendingRoute: AppRoute?
 
     /// 启动错误（构造/恢复失败时降级页展示）
     @Published var startupError: String?

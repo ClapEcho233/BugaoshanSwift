@@ -37,6 +37,11 @@ enum WidgetLink {
     static func open(_ dockId: String) -> URL {
         URL(string: "bugaoshan://open/\(dockId)")!
     }
+
+    /// 电费页直接展示照明/空调（App 端 WidgetUpdateService.route 解析 type）
+    static func balance(_ kind: ElectricityKind) -> URL {
+        URL(string: "bugaoshan://open/balance_query?type=\(kind.rawValue)")!
+    }
 }
 
 // MARK: - SQLite

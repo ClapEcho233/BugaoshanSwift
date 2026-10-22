@@ -80,7 +80,7 @@ struct HomePage: View {
                 if agenda != nil || model.hasLoaded {
                     VStack(alignment: .leading, spacing: 8) {
                         HomeScheduleCard(agenda: agenda, status: status, now: now) {
-                            environment.pendingTab = "course"
+                            environment.pendingRoute = AppRoute(dockId: "course")
                         }
                         if agenda?.focus.entry != nil, BeijingTime.deviceDiffers(at: now) {
                             Text("时间均为北京时间")

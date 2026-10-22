@@ -5,11 +5,27 @@ import XCTest
 final class WidgetBridgeTests: XCTestCase {
 
     func testDeepLinkParsesDockId() {
-        XCTAssertEqual(WidgetUpdateService.dockId(fromDeepLink: URL(string: "bugaoshan://open/exam_plan")!), "exam_plan")
-        XCTAssertEqual(WidgetUpdateService.dockId(fromDeepLink: URL(string: "bugaoshan://open/course")!), "course")
-        XCTAssertNil(WidgetUpdateService.dockId(fromDeepLink: URL(string: "bugaoshan://open")!))
-        XCTAssertNil(WidgetUpdateService.dockId(fromDeepLink: URL(string: "bugaoshan://other/course")!))
-        XCTAssertNil(WidgetUpdateService.dockId(fromDeepLink: URL(string: "https://open/course")!))
+        func route(_ string: String) -> AppRoute? {
+            WidgetUpdateService.route(fromDeepLink: URL(string: string)!)
+        }
+        XCTAssertEqual(route("bugaoshan://open/exam_plan"), AppRoute(dockId: "exam_plan"))
+        XCTAssertEqual(route("bugaoshan://open/course"), AppRoute(dockId: "course"))
+        XCTAssertNil(route("bugaoshan://open"))
+        XCTAssertNil(route("bugaoshan://other/course"))
+        XCTAssertNil(route("https://open/course"))
+    }
+
+    /// 电费页深链带类型：小组件空调列进来直接展示空调；未知类型按照明（不带参数）处理
+    func testDeepLinkParsesBalanceType() {
+        func route(_ string: String) -> AppRoute? {
+            WidgetUpdateService.route(fromDeepLink: URL(string: string)!)
+        }
+        XCTAssertEqual(route("bugaoshan://open/balance_query?type=2"),
+                       AppRoute(dockId: "balance_query", balanceType: BalanceType.ac))
+        XCTAssertEqual(route("bugaoshan://open/balance_query?type=1"),
+                       AppRoute(dockId: "balance_query", balanceType: BalanceType.electric))
+        XCTAssertEqual(route("bugaoshan://open/balance_query?type=9"), AppRoute(dockId: "balance_query"))
+        XCTAssertEqual(route("bugaoshan://open/balance_query?type=ac"), AppRoute(dockId: "balance_query"))
     }
 
     /// 考表镜像只带小组件要用的字段（准考证号、提示不出 App），键序固定、内容不变字节不变
