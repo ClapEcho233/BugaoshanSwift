@@ -75,7 +75,8 @@ final class ChingaoTests: XCTestCase {
         XCTAssertTrue(latest.state.canReconcile)
         XCTAssertEqual(latest.diagnostics?.saveFinishedAt, 5)
         let record = try XCTUnwrap(latest.result)
-        XCTAssertEqual(record.validity, .invalid)
+        XCTAssertEqual(record.verdict, .invalid)
+        XCTAssertTrue(record.isCheckStatusKnown, "无效记录的 -2 不单独展示审核状态码")
         XCTAssertEqual(record.invalidReason, "24")
         XCTAssertEqual(record.odometer, "3.60")
         // 原因码 24 资料未收录：展示上游 tip + 代码
@@ -90,12 +91,49 @@ final class ChingaoTests: XCTestCase {
         let json = #"[{"sportId":7,"isValid":1,"odometer":3.2,"inValidReason":"","stepCount":3000},{"isValid":"0","inValidReason":"14"}]"#
         let records = try JSONDecoder().decode([ChingaoRecord].self, from: Data(json.utf8))
         XCTAssertEqual(records[0].sportID, "7")
-        XCTAssertEqual(records[0].validity, .valid)
+        XCTAssertEqual(records[0].verdict, .valid)
         XCTAssertEqual(records[0].odometer, "3.2")
         XCTAssertEqual(records[0].stepCount, "3000")
-        XCTAssertEqual(records[1].validity, .pending)
+        XCTAssertEqual(records[1].verdict, .undetermined)
         XCTAssertEqual(records[1].invalidReason, "14")
         XCTAssertNil(ChingaoFormat.invalidReason(records[1]), "非无效记录不显示原因")
+    }
+
+    /// 2026-10 实测（脱敏）：保存回包与入库时为 checkStatus=0「提交成功，待审核」，审核通过后运动列表为
+    /// checkStatus=1「有效，纳入考核的跑步次数1次 」（末尾带空格）；字段可能是数字。与服务端 testdata 同形
+    func testReviewVerdictFromRealShapes() throws {
+        let json = """
+        [{"sportId":"remote-1","beginTime":"2026-10-21 08:45:43","isValid":1,"checkStatus":0,"tip":"提交成功，待审核"},
+         {"sportId":"remote-2","beginTime":"2026-10-21 09:45:43","isValid":"1","checkStatus":"1","tip":"有效，纳入考核的跑步次数1次 "},
+         {"sportId":"remote-3","beginTime":"2026-10-19 11:15:29","isValid":"1","checkStatus":"7"}]
+        """
+        let records = try JSONDecoder().decode([ChingaoRecord].self, from: Data(json.utf8))
+        XCTAssertEqual(records.map(\.verdict), [.pendingReview, .approved, .valid])
+        XCTAssertEqual(records.map(\.isCheckStatusKnown), [true, true, false], "未收录的审核状态码原样展示")
+        XCTAssertEqual(ChingaoFormat.tip(records[1]), "有效，纳入考核的跑步次数1次")
+        XCTAssertNil(ChingaoFormat.tip(records[2]))
+        XCTAssertNil(ChingaoFormat.invalidReason(records[0]))
+        // 上游按时间升序，界面最新在前
+        XCTAssertEqual(ChingaoRecord.newestFirst(records).map(\.sportID), ["remote-2", "remote-1", "remote-3"])
+    }
+
+    func testRunFollowingReviewDecodes() throws {
+        let json = """
+        {"id":"r","source":"manual","state":"completed","sport_id":"remote-1","created_at":1,
+         "next_review_at":1792545140381,"review_checks":1,
+         "result":{"sportId":"remote-1","isValid":"1","checkStatus":"0","tip":"提交成功，待审核"},
+         "diagnostics":{"payload_sha256":"x","review_observed_at":0}}
+        """
+        var run = try JSONDecoder().decode(ChingaoRun.self, from: Data(json.utf8))
+        XCTAssertEqual(run.nextReviewAt, 1_792_545_140_381)
+        XCTAssertTrue(run.isFollowingReview)
+        XCTAssertEqual(run.symbol, "clock")
+        // 审核通过后服务器清零 next_review_at；旧服务器不返回该字段时同样视为不跟进
+        run.result?.checkStatus = "1"
+        XCTAssertFalse(run.isFollowingReview)
+        XCTAssertEqual(run.symbol, ChingaoRunState.completed.symbol)
+        let legacy = try JSONDecoder().decode(ChingaoRun.self, from: Data(#"{"id":"x","state":"completed","created_at":1}"#.utf8))
+        XCTAssertEqual(legacy.nextReviewAt, 0)
     }
 
     func testUnknownRunStateFallsBack() throws {

@@ -224,7 +224,7 @@ final class ChingaoModel: ObservableObject {
         let service = try await requireService()
         async let records = service.chingaoRecords()
         async let stats = service.chingaoTermTotal()
-        return try await (records, stats)
+        return try await (ChingaoRecord.newestFirst(records), stats)
     }
 
     /// 活动任务期间轮询状态：跑步中按结束时刻等待（最长 30 秒一查），其余阶段 3 秒一查；

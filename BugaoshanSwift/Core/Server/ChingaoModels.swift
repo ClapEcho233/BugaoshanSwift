@@ -172,7 +172,9 @@ struct ChingaoRun: Decodable, Equatable, Identifiable {
     var error: String
     /// pending / zip / form / failed（空 = 尚未到传感器阶段）
     var sensorState: String
-    /// 运动列表里找到的上游记录（completed/invalid 才有）
+    /// 已入库待审核时服务器下一次自动查询运动列表的时刻（毫秒），0 = 不再自动跟进
+    var nextReviewAt: Int64
+    /// 运动列表里找到的上游记录（completed/invalid 才有；待审核期间由服务器跟进更新）
     var result: ChingaoRecord?
     var diagnostics: Diagnostics?
 
@@ -185,13 +187,14 @@ struct ChingaoRun: Decodable, Equatable, Identifiable {
         case updatedAt = "updated_at"
         case error
         case sensorState = "sensor_state"
+        case nextReviewAt = "next_review_at"
         case result, diagnostics
     }
 
     init(id: String, source: String, state: ChingaoRunState, sportID: String = "",
          createdAt: Int64, beginAt: Int64 = 0, endAt: Int64 = 0, updatedAt: Int64 = 0,
-         error: String = "", sensorState: String = "", result: ChingaoRecord? = nil,
-         diagnostics: Diagnostics? = nil) {
+         error: String = "", sensorState: String = "", nextReviewAt: Int64 = 0,
+         result: ChingaoRecord? = nil, diagnostics: Diagnostics? = nil) {
         self.id = id
         self.source = source
         self.state = state
@@ -202,6 +205,7 @@ struct ChingaoRun: Decodable, Equatable, Identifiable {
         self.updatedAt = updatedAt
         self.error = error
         self.sensorState = sensorState
+        self.nextReviewAt = nextReviewAt
         self.result = result
         self.diagnostics = diagnostics
     }
@@ -218,6 +222,7 @@ struct ChingaoRun: Decodable, Equatable, Identifiable {
         updatedAt = try c.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0
         error = try c.decodeIfPresent(String.self, forKey: .error) ?? ""
         sensorState = try c.decodeIfPresent(String.self, forKey: .sensorState) ?? ""
+        nextReviewAt = try c.decodeIfPresent(Int64.self, forKey: .nextReviewAt) ?? 0
         // 上游记录形态不受服务端控制：解析失败不影响任务本身
         result = try? c.decodeIfPresent(ChingaoRecord.self, forKey: .result)
         diagnostics = try? c.decodeIfPresent(Diagnostics.self, forKey: .diagnostics)
@@ -227,6 +232,8 @@ struct ChingaoRun: Decodable, Equatable, Identifiable {
     var createdDate: Date { Date(milliseconds: createdAt) }
     var beginDate: Date? { beginAt > 0 ? Date(milliseconds: beginAt) : nil }
     var endDate: Date? { endAt > 0 ? Date(milliseconds: endAt) : nil }
+    /// 服务器仍在自动跟进审核结果
+    var isFollowingReview: Bool { nextReviewAt > 0 && result?.verdict == .pendingReview }
 
     /// 各阶段时间与预判/保存/传感器错误（服务端不含密码、令牌与载荷）
     struct Diagnostics: Decodable, Equatable {
@@ -237,6 +244,8 @@ struct ChingaoRun: Decodable, Equatable, Identifiable {
         var sensorFinishedAt: Int64?
         var sensorError: String?
         var firstRecordObservedAt: Int64?
+        /// 服务器（或手动查询）首次查到审核结果的时刻
+        var reviewObservedAt: Int64?
 
         enum CodingKeys: String, CodingKey {
             case prejudgeFinishedAt = "prejudge_finished_at"
@@ -246,6 +255,7 @@ struct ChingaoRun: Decodable, Equatable, Identifiable {
             case sensorFinishedAt = "sensor_finished_at"
             case sensorError = "sensor_error"
             case firstRecordObservedAt = "first_record_observed_at"
+            case reviewObservedAt = "review_observed_at"
         }
     }
 }
@@ -270,8 +280,9 @@ struct ChingaoRecord: Decodable, Equatable, Identifiable {
     var isValid: String
     /// 实测字段为 isValidReason，兼容旧资料的 inValidReason
     var invalidReason: String
-    /// 审核状态（语义未定，只原样展示）
+    /// 审核状态（见 verdict）
     var checkStatus: String
+    /// 上游摘要文案（「提交成功，待审核」「有效，纳入考核的跑步次数1次」「数据异常」），原样展示、不翻译
     var tip: String
 
     var id: String { sportID.isEmpty ? beginTime : sportID }
@@ -310,14 +321,33 @@ struct ChingaoRecord: Decodable, Equatable, Identifiable {
         tip = c.scalar("tip")
     }
 
-    enum Validity { case valid, invalid, pending }
+    /// 创高判定（2026-10 实测）：isValid「-1」无效（checkStatus 为「-2」）；isValid「1」时再看 checkStatus——
+    /// 保存后为「0」（tip「提交成功，待审核」），审核通过后为「1」（tip「有效，纳入考核的跑步次数1次」）。
+    /// 其他审核状态码未收录，按「有效」展示并原样显示代码，不猜含义
+    enum Verdict { case pendingReview, approved, valid, invalid, undetermined }
 
-    var validity: Validity {
-        switch isValid {
-        case "1": .valid
-        case "-1": .invalid
-        default: .pending
+    var verdict: Verdict {
+        switch (isValid, checkStatus) {
+        case ("1", "0"): .pendingReview
+        case ("1", "1"): .approved
+        case ("1", _): .valid
+        case ("-1", _): .invalid
+        default: .undetermined
         }
+    }
+
+    /// 审核状态码已收录（否则详情页原样展示「审核状态码」）
+    var isCheckStatusKnown: Bool {
+        switch verdict {
+        case .pendingReview, .approved: true
+        case .invalid: checkStatus == "-2" || checkStatus.isEmpty
+        case .valid, .undetermined: checkStatus.isEmpty
+        }
+    }
+
+    /// 上游列表按时间升序；界面上最新在前（时间串为 yyyy-MM-dd HH:mm:ss，可直接按字符串比较）
+    static func newestFirst(_ records: [ChingaoRecord]) -> [ChingaoRecord] {
+        records.sorted { $0.beginTime > $1.beginTime }
     }
 
     /// 开始时刻（按北京时间解析）

@@ -102,6 +102,7 @@ func (s *Store) DeleteChingaoRoute(id string) error {
 }
 
 // ChingaoRun 的载荷只供后台恢复，不出现在普通 API 响应中。
+// 已入库待审核（checkStatus=0）的任务由后台按 NextReviewAt 只读跟进运动列表，0 表示不再跟进。
 type ChingaoRun struct {
 	ID            string                 `json:"id"`
 	RequestKey    string                 `json:"request_key"`
@@ -115,6 +116,8 @@ type ChingaoRun struct {
 	UpdatedAt     int64                  `json:"updated_at"`
 	NextCheckAt   int64                  `json:"next_check_at"`
 	Checks        int                    `json:"checks"`
+	NextReviewAt  int64                  `json:"next_review_at,omitempty"`
+	ReviewChecks  int                    `json:"review_checks,omitempty"`
 	Error         string                 `json:"error"`
 	SensorState   string                 `json:"sensor_state"`
 	Result        json.RawMessage        `json:"result,omitempty"`
@@ -144,6 +147,7 @@ type ChingaoRunDiagnostics struct {
 	SensorFinishedAt      int64           `json:"sensor_finished_at,omitempty"`
 	SensorError           string          `json:"sensor_error,omitempty"`
 	FirstRecordObservedAt int64           `json:"first_record_observed_at,omitempty"`
+	ReviewObservedAt      int64           `json:"review_observed_at,omitempty"` // 后台跟进首次看到审核结果
 }
 
 func (s *Store) InsertChingaoRun(run *ChingaoRun) error {
@@ -203,6 +207,24 @@ func (s *Store) ListChingaoRuns(limit int) ([]ChingaoRun, error) {
 		limit = 30
 	}
 	rows, err := s.db.Query(`SELECT data FROM chingao_runs ORDER BY rowid DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ChingaoRun{}
+	for rows.Next() {
+		run, err := scanChingaoRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *run)
+	}
+	return out, rows.Err()
+}
+
+// ChingaoRunsInState 按创建先后倒序列出某一终态的任务，供后台跟进审核结果。
+func (s *Store) ChingaoRunsInState(state string, limit int) ([]ChingaoRun, error) {
+	rows, err := s.db.Query(`SELECT data FROM chingao_runs WHERE state=? ORDER BY rowid DESC LIMIT ?`, state, limit)
 	if err != nil {
 		return nil, err
 	}

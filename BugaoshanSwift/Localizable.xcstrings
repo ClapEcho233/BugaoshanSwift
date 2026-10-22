@@ -24,6 +24,158 @@
         }
       }
     },
+    "· %lld 个未签" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· %lld pending"
+          }
+        }
+      }
+    },
+    "（单）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Odd)"
+          }
+        }
+      }
+    },
+    "（双）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Even)"
+          }
+        }
+      }
+    },
+    "（新）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (New)"
+          }
+        }
+      }
+    },
+    "[%@] HTTP 错误: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%1$@] HTTP error: %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "[%1$@] HTTP 错误: %2$lld"
+          }
+        }
+      }
+    },
+    "[%@] JSON 解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%@] Failed to parse JSON"
+          }
+        }
+      }
+    },
+    "[%@] zhhq 响应解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%@] Failed to parse zhhq response"
+          }
+        }
+      }
+    },
+    "[%@] 响应解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%@] Failed to parse response"
+          }
+        }
+      }
+    },
+    "[%@] 网络请求失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[%1$@] Network request failed: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "[%1$@] 网络请求失败: %2$@"
+          }
+        }
+      }
+    },
+    "[get-info] 响应缺少 d.base" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[get-info] Response is missing d.base"
+          }
+        }
+      }
+    },
+    "[loginByUc] HTTP 错误: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[loginByUc] HTTP error: %lld"
+          }
+        }
+      }
+    },
+    "[loginByUc] 响应解析失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[loginByUc] Failed to parse response"
+          }
+        }
+      }
+    },
+    "[loginByUc] 网络请求失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[loginByUc] Network request failed: %@"
+          }
+        }
+      }
+    },
+    "/ %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/ %@ credits"
+          }
+        }
+      }
+    },
     "%.1f 学时" : {
       "localizations" : {
         "en" : {
@@ -60,68 +212,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@"
-          }
-        }
-      }
-    },
-    "%@ %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ %3$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ %3$@"
-          }
-        }
-      }
-    },
-    "%@ / %@ 学分" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ / %2$@ credits"
-          }
-        }
-      }
-    },
-    "%@ / %@（默认）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ / %2$@ (Default)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ / %2$@（默认）"
-          }
-        }
-      }
-    },
-    "%@ SSO 中继失败" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ SSO relay failed"
-          }
-        }
-      }
-    },
-    "%@ km/h" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ km/h"
           }
         }
       }
@@ -170,6 +260,68 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld 门"
+          }
+        }
+      }
+    },
+    "%@ / %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ credits"
+          }
+        }
+      }
+    },
+    "%@ / %@（默认）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ (Default)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@（默认）"
+          }
+        }
+      }
+    },
+    "%@ %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ %3$@"
+          }
+        }
+      }
+    },
+    "%@ km/h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ km/h"
+          }
+        }
+      }
+    },
+    "%@ SSO 中继失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ SSO relay failed"
           }
         }
       }
@@ -266,32 +418,34 @@
         }
       }
     },
-    "%@学分" : {
+    "%@：至少 %@ 公里，时速 %@–%@ km/h。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ credits"
+            "value" : "%1$@: at least %2$@ km, speed %3$@–%4$@ km/h."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@：至少 %2$@ 公里，时速 %3$@–%4$@ km/h。"
           }
         }
       }
     },
-    "%@校区" : {
+    "%@：至少 %@ 公里、%@ 分钟，时速 %@–%@ km/h。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Campus"
+            "value" : "%1$@: at least %2$@ km and %3$@ min, speed %4$@–%5$@ km/h."
           }
-        }
-      }
-    },
-    "%@等" : {
-      "localizations" : {
-        "en" : {
+        },
+        "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ et al."
+            "state" : "new",
+            "value" : "%1$@：至少 %2$@ 公里、%3$@ 分钟，时速 %4$@–%5$@ km/h。"
           }
         }
       }
@@ -322,34 +476,32 @@
         }
       }
     },
-    "%@：至少 %@ 公里、%@ 分钟，时速 %@–%@ km/h。" : {
+    "%@学分" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@: at least %2$@ km and %3$@ min, speed %4$@–%5$@ km/h."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@：至少 %2$@ 公里、%3$@ 分钟，时速 %4$@–%5$@ km/h。"
+            "value" : "%@ credits"
           }
         }
       }
     },
-    "%@：至少 %@ 公里，时速 %@–%@ km/h。" : {
+    "%@校区" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@: at least %2$@ km, speed %3$@–%4$@ km/h."
+            "value" : "%@ Campus"
           }
-        },
-        "zh-Hans" : {
+        }
+      }
+    },
+    "%@等" : {
+      "localizations" : {
+        "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@：至少 %2$@ 公里，时速 %3$@–%4$@ km/h。"
+            "state" : "translated",
+            "value" : "%@ et al."
           }
         }
       }
@@ -520,16 +672,6 @@
         }
       }
     },
-    "/ %@ 学分" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "/ %@ credits"
-          }
-        }
-      }
-    },
     "0-365 天，0 表示最长有效期 6 年" : {
       "localizations" : {
         "en" : {
@@ -542,6 +684,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "0-365 天，0 表示最长有效期 6 年"
+          }
+        }
+      }
+    },
+    "7 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 Days"
           }
         }
       }
@@ -582,12 +734,12 @@
         }
       }
     },
-    "7 天" : {
+    "90 天" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "7 Days"
+            "value" : "90 Days"
           }
         }
       }
@@ -604,16 +756,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "800/1000米跑"
-          }
-        }
-      }
-    },
-    "90 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "90 Days"
           }
         }
       }
@@ -638,22 +780,22 @@
         }
       }
     },
-    "Dock 将恢复为主页、课表、校园、我的。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Dock will be reset to Home, Course, Campus and Profile."
-          }
-        }
-      }
-    },
     "Dock 最多 %lld 项，移除一项后才能添加。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Dock holds up to %lld items. Remove one to add another."
+          }
+        }
+      }
+    },
+    "Dock 将恢复为主页、课表、校园、我的。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Dock will be reset to Home, Course, Campus and Profile."
           }
         }
       }
@@ -698,6 +840,16 @@
         }
       }
     },
+    "GitHub 仓库" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub Repo"
+          }
+        }
+      }
+    },
     "GPA" : {
       "localizations" : {
         "en" : {
@@ -724,12 +876,12 @@
         }
       }
     },
-    "GitHub 仓库" : {
+    "iOS 原生重制版" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GitHub Repo"
+            "value" : "Native iOS Remake"
           }
         }
       }
@@ -740,6 +892,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to parse JSON. Make sure you pasted the complete shared file or academic system export."
+          }
+        }
+      }
+    },
+    "km/h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/h"
           }
         }
       }
@@ -786,6 +948,16 @@
         }
       }
     },
+    "newservice 登录已失效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "newservice session expired"
+          }
+        }
+      }
+    },
     "OCR 识别失败" : {
       "localizations" : {
         "en" : {
@@ -808,6 +980,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QQ邮箱"
+          }
+        }
+      }
+    },
+    "session/save 失败: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session/save failed: %@"
+          }
+        }
+      }
+    },
+    "session/save 请求失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session/save request failed"
           }
         }
       }
@@ -868,158 +1060,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "W Warning"
-          }
-        }
-      }
-    },
-    "[%@] HTTP 错误: %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%1$@] HTTP error: %2$lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "[%1$@] HTTP 错误: %2$lld"
-          }
-        }
-      }
-    },
-    "[%@] JSON 解析失败" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%@] Failed to parse JSON"
-          }
-        }
-      }
-    },
-    "[%@] zhhq 响应解析失败" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%@] Failed to parse zhhq response"
-          }
-        }
-      }
-    },
-    "[%@] 响应解析失败" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%@] Failed to parse response"
-          }
-        }
-      }
-    },
-    "[%@] 网络请求失败: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[%1$@] Network request failed: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "[%1$@] 网络请求失败: %2$@"
-          }
-        }
-      }
-    },
-    "[get-info] 响应缺少 d.base" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[get-info] Response is missing d.base"
-          }
-        }
-      }
-    },
-    "[loginByUc] HTTP 错误: %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[loginByUc] HTTP error: %lld"
-          }
-        }
-      }
-    },
-    "[loginByUc] 响应解析失败" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[loginByUc] Failed to parse response"
-          }
-        }
-      }
-    },
-    "[loginByUc] 网络请求失败: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "[loginByUc] Network request failed: %@"
-          }
-        }
-      }
-    },
-    "iOS 原生重制版" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Native iOS Remake"
-          }
-        }
-      }
-    },
-    "km/h" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "km/h"
-          }
-        }
-      }
-    },
-    "newservice 登录已失效" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "newservice session expired"
-          }
-        }
-      }
-    },
-    "session/save 失败: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "session/save failed: %@"
-          }
-        }
-      }
-    },
-    "session/save 请求失败" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "session/save request failed"
           }
         }
       }
@@ -1090,16 +1130,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "zhhq auth callback is missing userinfo"
-          }
-        }
-      }
-    },
-    "· %lld 个未签" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %lld pending"
           }
         }
       }
@@ -1857,6 +1887,16 @@
         }
       }
     },
+    "从教务系统导入，或从其他设备分享的文件导入" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import from the academic system or a file shared from another device"
+          }
+        }
+      }
+    },
     "从教务系统导入课表" : {
       "localizations" : {
         "en" : {
@@ -1869,16 +1909,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从教务系统导入课表"
-          }
-        }
-      }
-    },
-    "从教务系统导入，或从其他设备分享的文件导入" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import from the academic system or a file shared from another device"
           }
         }
       }
@@ -2321,6 +2351,52 @@
         }
       }
     },
+    "最终用户许可协议" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End User License Agreement"
+          }
+        }
+      }
+    },
+    "最近采样" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Sample"
+          }
+        }
+      }
+    },
+    "最长时长" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum duration"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长时长"
+          }
+        }
+      }
+    },
+    "最长有效期6年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max 6 years"
+          }
+        }
+      }
+    },
     "准备中" : {
       "localizations" : {
         "en" : {
@@ -2591,6 +2667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refresh failed. Showing cached data."
+          }
+        }
+      }
+    },
+    "刷新审核结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Review Result"
           }
         }
       }
@@ -3200,12 +3286,22 @@
         }
       }
     },
-    "取自创高运动列表；「已入库」只表示找到了这条记录，审核结果以创高为准。" : {
+    "取自创高运动列表，审核结果以创高为准。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From the Chingao run list. “Recorded” only means the record was found; Chingao's review result is final."
+            "value" : "From the Chingao run list. Chingao's review result is final."
+          }
+        }
+      }
+    },
+    "取自创高运动列表。审核结果出来前，服务器会定时查询并自动更新这里，不会重新提交成绩。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the Chingao run list. Until the review result is out, the server checks periodically and updates this automatically. It never resubmits the run."
           }
         }
       }
@@ -3236,12 +3332,12 @@
         }
       }
     },
-    "只查询创高运动列表并补传失败的传感器数据，不会重新提交成绩。" : {
+    "只查询创高运动列表，不会重新提交成绩。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only checks the Chingao run list and re-uploads failed sensor data. Never resubmits the run."
+            "value" : "Only queries the Chingao run list. The run is never resubmitted."
           }
         }
       }
@@ -3252,6 +3348,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only checks the Chingao run list and never resubmits. If the result is unknown, check first before starting another run."
+          }
+        }
+      }
+    },
+    "只查询创高运动列表并补传失败的传感器数据，不会重新提交成绩。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only checks the Chingao run list and re-uploads failed sensor data. Never resubmits the run."
           }
         }
       }
@@ -3467,22 +3573,22 @@
         }
       }
     },
-    "图片上传失败" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Image upload failed"
-          }
-        }
-      }
-    },
     "图片（最多 3 张）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Images (up to 3)"
+          }
+        }
+      }
+    },
+    "图片上传失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image upload failed"
           }
         }
       }
@@ -3631,17 +3737,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the server address printed by setup.sh. The https:// prefix is optional. The server only accepts the student ID set during deployment, and creates a dedicated connection key for this device after verifying your SSO password."
-          }
-        }
-      }
-    },
-    "墨灰" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slate Gray"
           }
         }
       }
@@ -4247,12 +4342,32 @@
         }
       }
     },
+    "审核时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviewed"
+          }
+        }
+      }
+    },
     "审核状态码" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Review Status Code"
+          }
+        }
+      }
+    },
+    "审核通过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approved"
           }
         }
       }
@@ -5303,6 +5418,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pending"
+          }
+        }
+      }
+    },
+    "待审核" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending Review"
           }
         }
       }
@@ -7497,52 +7622,6 @@
         }
       }
     },
-    "最终用户许可协议" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "End User License Agreement"
-          }
-        }
-      }
-    },
-    "最近采样" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last Sample"
-          }
-        }
-      }
-    },
-    "最长时长" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maximum duration"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最长时长"
-          }
-        }
-      }
-    },
-    "最长有效期6年" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Max 6 years"
-          }
-        }
-      }
-    },
     "有改动未应用" : {
       "localizations" : {
         "en" : {
@@ -8079,6 +8158,16 @@
         }
       }
     },
+    "本应用（不高山下）移植自开源项目「不高山上」（由四川大学学生自发组织的社区维护），面向四川大学在校学生与教职工提供课表管理、成绩查询、校园服务聚合等便利功能。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app (Bugaoshan, a native iOS remake) is ported from the open-source project Bugaoshan, maintained by a community of Sichuan University students. It offers SCU students, faculty and staff conveniences such as schedule management, grade lookup and campus service aggregation."
+          }
+        }
+      }
+    },
     "本应用与四川大学官方无关，所有数据均直接来源于学校官方系统（统一身份认证、教务处、微服务平台等），应用本身不运营任何后台服务器存储您的账号信息。" : {
       "localizations" : {
         "en" : {
@@ -8095,16 +8184,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This app is provided \"as is\", without any warranty of availability, accuracy or fitness for a particular purpose. If it becomes temporarily unavailable because university systems change, please bear with us until it is updated."
-          }
-        }
-      }
-    },
-    "本应用（不高山下）移植自开源项目「不高山上」（由四川大学学生自发组织的社区维护），面向四川大学在校学生与教职工提供课表管理、成绩查询、校园服务聚合等便利功能。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This app (Bugaoshan, a native iOS remake) is ported from the open-source project Bugaoshan, maintained by a community of Sichuan University students. It offers SCU students, faculty and staff conveniences such as schedule management, grade lookup and campus service aggregation."
           }
         }
       }
@@ -10767,6 +10846,16 @@
         }
       }
     },
+    "综测：无法确认当前校园账号，请先登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment: couldn't confirm the current campus account. Please sign in first."
+          }
+        }
+      }
+    },
     "综测成绩" : {
       "localizations" : {
         "en" : {
@@ -10843,16 +10932,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Assessment was blocked by the campus network firewall (483). Turn off your proxy/VPN and try again on the campus network or mobile data."
-          }
-        }
-      }
-    },
-    "综测：无法确认当前校园账号，请先登录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assessment: couldn't confirm the current campus account. Please sign in first."
           }
         }
       }
@@ -11478,22 +11557,22 @@
         }
       }
     },
-    "计分活动" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scored Activities"
-          }
-        }
-      }
-    },
     "计分：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scoring: %@"
+          }
+        }
+      }
+    },
+    "计分活动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scored Activities"
           }
         }
       }
@@ -11727,6 +11806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Language settings take effect the next time you open the app."
+          }
+        }
+      }
+    },
+    "说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
           }
         }
       }
@@ -12909,6 +12998,16 @@
         }
       }
     },
+    "连接守护服务器失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't connect to the guard server: %@"
+          }
+        }
+      }
+    },
     "连接守护服务器失败（安全连接被拒）。请检查：①设备是否开启代理/VPN（需为该域名配直连）；②域名是否完成 ICP 备案（未备案会被拦截 80/443，可尝试带 8443 端口的地址）；③换蜂窝网络重试" : {
       "localizations" : {
         "en" : {
@@ -12945,16 +13044,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't connect to the guard server (timed out). Check your network or try again later."
-          }
-        }
-      }
-    },
-    "连接守护服务器失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't connect to the guard server: %@"
           }
         }
       }
@@ -13712,6 +13801,16 @@
         }
       }
     },
+    "验证码（不区分大小写）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captcha (case-insensitive)"
+          }
+        }
+      }
+    },
     "验证码加载失败" : {
       "localizations" : {
         "en" : {
@@ -13772,12 +13871,13 @@
         }
       }
     },
-    "验证码（不区分大小写）" : {
+    "墨灰" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Captcha (case-insensitive)"
+            "value" : "Slate Gray"
           }
         }
       }
@@ -13804,36 +13904,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认课表"
-          }
-        }
-      }
-    },
-    "（单）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (Odd)"
-          }
-        }
-      }
-    },
-    "（双）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (Even)"
-          }
-        }
-      }
-    },
-    "（新）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (New)"
           }
         }
       }

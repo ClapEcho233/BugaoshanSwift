@@ -45,6 +45,8 @@ type fakeClient struct {
 	idAccount, prejudgeAccount, saveAccount *chingao.Account
 	panicSave, panicPrejudge                bool
 	xh                                      string
+	recordCalls                             int
+	recordsError                            error
 }
 
 func (f *fakeClient) Login(_ context.Context, _, password string) (*chingao.Account, error) {
@@ -134,6 +136,10 @@ func (f *fakeClient) UploadSensor(_ context.Context, _ *chingao.Account, _ strin
 }
 
 func (f *fakeClient) Records(context.Context, *chingao.Account) (json.RawMessage, error) {
+	f.recordCalls++
+	if f.recordsError != nil {
+		return nil, f.recordsError
+	}
 	return f.records, nil
 }
 

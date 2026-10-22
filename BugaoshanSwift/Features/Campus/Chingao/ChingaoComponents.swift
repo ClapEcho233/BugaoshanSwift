@@ -56,6 +56,52 @@ extension ChingaoRunState {
     }
 }
 
+/// 创高判定的标签与颜色（创高成绩徽标、任务详情「结果」行；待审核用橙色，同 App Store 审核「等待审核」的惯例）
+extension ChingaoRecord.Verdict {
+    var title: LocalizedStringKey {
+        switch self {
+        case .pendingReview: "待审核"
+        case .approved: "审核通过"
+        case .valid: "有效"
+        case .invalid: "无效"
+        case .undetermined: "待定"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .pendingReview: .orange
+        case .approved, .valid: .green
+        case .invalid: .red
+        case .undetermined: .gray
+        }
+    }
+}
+
+/// 任务的呈现：已入库（completed）再按创高审核结果细分为「待审核 / 审核通过」——
+/// 用户反馈过两者只能靠详情里的审核状态码区分；其余状态同 ChingaoRunState
+extension ChingaoRun {
+    private var reviewVerdict: ChingaoRecord.Verdict? {
+        state == .completed ? result?.verdict : nil
+    }
+
+    var title: LocalizedStringKey {
+        switch reviewVerdict {
+        case .pendingReview: "待审核"
+        case .approved: "审核通过"
+        default: state.title
+        }
+    }
+
+    var symbol: String {
+        reviewVerdict == .pendingReview ? "clock" : state.symbol
+    }
+
+    var tint: Color {
+        reviewVerdict == .pendingReview ? .orange : state.tint
+    }
+}
+
 /// 已连接守护服务器后的加载门：加载中 / 服务器旧镜像没有校园跑 / 加载失败（校园跑页与校园跑设置页共用）
 struct ChingaoAvailabilityOverlay: View {
     @ObservedObject var model: ChingaoModel
@@ -91,15 +137,15 @@ struct ChingaoAvailabilityOverlay: View {
     }
 }
 
-/// 状态圆标（实心色底 + 白色符号）
+/// 任务状态圆标（实心色底 + 白色符号）
 struct ChingaoStateIcon: View {
-    let state: ChingaoRunState
+    let run: ChingaoRun
     var size: CGFloat = 30
 
     var body: some View {
         ZStack {
-            Circle().fill(state.tint.gradient)
-            Image(systemName: state.symbol)
+            Circle().fill(run.tint.gradient)
+            Image(systemName: run.symbol)
                 .font(.system(size: size * 0.42, weight: .bold))
                 .foregroundStyle(.white)
         }
@@ -134,9 +180,15 @@ enum ChingaoFormat {
         Double(text) == nil ? nil : text
     }
 
+    /// 上游摘要文案，去掉首尾空白（实测「有效，纳入考核的跑步次数1次」末尾带空格）；空串返回 nil
+    static func tip(_ record: ChingaoRecord) -> String? {
+        let tip = record.tip.trimmingCharacters(in: .whitespacesAndNewlines)
+        return tip.isEmpty ? nil : tip
+    }
+
     /// 无效原因：「数据异常（原因码 24）」/「未达到指定的公里数」
     static func invalidReason(_ record: ChingaoRecord) -> String? {
-        guard record.validity == .invalid else { return nil }
+        guard record.verdict == .invalid else { return nil }
         let code = record.invalidReason
         if let text = ChingaoRecord.reasonText(code: code) { return text }
         let tip = record.tip.isEmpty ? String(localized: "无效") : record.tip
@@ -150,10 +202,10 @@ struct ChingaoRunRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ChingaoStateIcon(state: run.state)
+            ChingaoStateIcon(run: run)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(run.state.title)
+                    Text(run.title)
                         .font(.body.weight(.medium))
                     sourceLabel
                         .font(.caption2.weight(.medium))

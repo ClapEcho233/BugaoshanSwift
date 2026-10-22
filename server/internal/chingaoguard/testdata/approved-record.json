@@ -1,0 +1,20 @@
+[
+  {
+    "sportId": "remote-1",
+    "routeId": "24",
+    "planRouteName": "江安校区",
+    "beginTime": "2026-10-21 08:45:43",
+    "endTime": "2026-10-21 09:02:19",
+    "odometer": "3.04",
+    "activeTime": "00:16:36",
+    "avgSpeed": "11.00",
+    "stepCount": "2756",
+    "isValid": 1,
+    "isValidReason": "",
+    "checkStatus": 1,
+    "checkResult": "",
+    "customReason": "",
+    "validCount": 1,
+    "tip": "有效，纳入考核的跑步次数1次 "
+  }
+]

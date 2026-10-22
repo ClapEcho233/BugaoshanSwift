@@ -103,9 +103,9 @@ struct ChingaoRunDetailPage: View {
     private var headerSection: some View {
         Section {
             HStack(spacing: 14) {
-                ChingaoStateIcon(state: run.state, size: 50)
+                ChingaoStateIcon(run: run, size: 50)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(run.state.title)
+                    Text(run.title)
                         .font(.headline)
                     (run.isScheduled ? Text("定时触发") : Text("手动开始"))
                         .font(.subheadline)
@@ -116,7 +116,7 @@ struct ChingaoRunDetailPage: View {
             .accessibilityElement(children: .combine)
             // 有创高记录时原因在「创高记录」分区里，不重复
             if !run.error.isEmpty, run.result == nil {
-                NoticeRow(systemImage: "info.circle", tint: run.state.tint) {
+                NoticeRow(systemImage: "info.circle", tint: run.tint) {
                     Text(verbatim: run.error)
                 }
             }
@@ -132,6 +132,10 @@ struct ChingaoRunDetailPage: View {
             if let end = run.endDate {
                 timeRow("结束时间", end)
             }
+            if let observed = run.diagnostics?.reviewObservedAt, observed > 0 {
+                // 服务器跟进（或手动查询）首次查到审核结果的时刻，按跟进间隔会略晚于创高实际审核
+                timeRow("审核时间", Date(milliseconds: observed))
+            }
         }
     }
 
@@ -144,18 +148,17 @@ struct ChingaoRunDetailPage: View {
     private func recordSection(_ record: ChingaoRecord) -> some View {
         Section {
             LabeledContent("结果") {
-                switch record.validity {
-                case .valid:
-                    Text("有效").foregroundStyle(.green)
-                case .invalid:
-                    Text("无效").foregroundStyle(.red)
-                case .pending:
-                    Text("待定")
-                }
+                Text(record.verdict.title)
+                    .foregroundStyle(record.verdict.tint)
             }
             if let reason = ChingaoFormat.invalidReason(record) {
                 LabeledContent("原因") {
                     Text(verbatim: reason)
+                }
+            } else if let tip = ChingaoFormat.tip(record) {
+                // 上游摘要（「提交成功，待审核」「有效，纳入考核的跑步次数1次」），原样展示
+                LabeledContent("说明") {
+                    Text(verbatim: tip)
                 }
             }
             ChingaoRecordStats(record: record)
@@ -164,7 +167,8 @@ struct ChingaoRunDetailPage: View {
                     Text(verbatim: record.routeName)
                 }
             }
-            if !record.checkStatus.isEmpty {
+            // 已收录的审核状态已体现在「结果」里，只有未收录的代码才原样展示
+            if !record.isCheckStatusKnown {
                 LabeledContent("审核状态码") {
                     Text(verbatim: record.checkStatus)
                 }
@@ -172,7 +176,11 @@ struct ChingaoRunDetailPage: View {
         } header: {
             Text("创高记录")
         } footer: {
-            Text("取自创高运动列表；「已入库」只表示找到了这条记录，审核结果以创高为准。")
+            if run.isFollowingReview {
+                Text("取自创高运动列表。审核结果出来前，服务器会定时查询并自动更新这里，不会重新提交成绩。")
+            } else {
+                Text("取自创高运动列表，审核结果以创高为准。")
+            }
         }
     }
 
@@ -246,7 +254,7 @@ struct ChingaoRunDetailPage: View {
                 Button {
                     act(.reconcile) { try await model.reconcile(run) }
                 } label: {
-                    ProgressButtonLabel(title: "查询入库结果", isLoading: pending == .reconcile)
+                    ProgressButtonLabel(title: reconcileTitle, isLoading: pending == .reconcile)
                 }
                 .disabled(pending != nil)
                 if let notice {
@@ -260,9 +268,16 @@ struct ChingaoRunDetailPage: View {
         }
     }
 
+    private var reconcileTitle: LocalizedStringKey {
+        run.state == .completed ? "刷新审核结果" : "查询入库结果"
+    }
+
     private var reconcileFooter: LocalizedStringKey {
         if run.sensorState == "failed" {
             return "只查询创高运动列表并补传失败的传感器数据，不会重新提交成绩。"
+        }
+        if run.state == .completed || run.state == .invalid {
+            return "只查询创高运动列表，不会重新提交成绩。"
         }
         return "只查询创高运动列表，不会重新提交成绩。结果未知时请先核对，再决定是否重新开始。"
     }
@@ -385,7 +400,7 @@ private struct ChingaoRecordRow: View {
                         .font(.body.weight(.medium))
                 }
                 Spacer()
-                validityBadge
+                verdictBadge
             }
             ChingaoRecordStats(record: record)
             if let reason = ChingaoFormat.invalidReason(record) {
@@ -401,13 +416,9 @@ private struct ChingaoRecordRow: View {
         .padding(.vertical, 4)
     }
 
-    private var validityBadge: some View {
-        let (text, tint): (LocalizedStringKey, Color) = switch record.validity {
-        case .valid: ("有效", .green)
-        case .invalid: ("无效", .red)
-        case .pending: ("待定", .orange)
-        }
-        return Text(text)
+    private var verdictBadge: some View {
+        let tint = record.verdict.tint
+        return Text(record.verdict.title)
             .font(.caption.weight(.semibold))
             .foregroundStyle(tint)
             .padding(.horizontal, 8)

@@ -51,6 +51,7 @@ type Engine struct {
 	push           guardian.Pusher
 	now            func() time.Time
 	chooseDistance func(chingao.Field, float64) (float64, error)
+	reviewScanAt   time.Time // 下次扫描待审核任务的时刻；零值 = 启动后首轮即扫描
 }
 
 // 请求前留出一次上游请求的时间，避免携带即将到期的 token。

@@ -4,7 +4,7 @@ import Foundation
 /// Debug 校园跑模拟服务：启动参数 `-ChingaoMock setup|idle|running` 时校园跑页不连守护服务器，
 /// 改用内存数据（合成账号、操场路线、示例任务与记录），用于截图验证各状态；不发任何网络请求。
 /// - setup：未上传账号、无配置
-/// - idle：已配置并开启定时，最近一次被判无效
+/// - idle：已配置并开启定时；最近一次已入库待审核，更早的一次被判无效、一次审核通过
 /// - running：正在跑步（6 分钟前开始，共 20 分钟）
 actor ChingaoMockService: ChingaoService {
 
@@ -25,16 +25,22 @@ actor ChingaoMockService: ChingaoService {
         let route = ChingaoRoute(
             id: "mock-route", name: "二号运动场 400 米", coordinateSystem: "gcj02",
             points: Self.ovalTrack(), createdAt: now - 3 * 86_400_000)
+        let reviewing = ChingaoRun(
+            id: "mock-run-reviewing", source: "manual", state: .completed, sportID: "mock-sport-3",
+            createdAt: now - 2 * 3_600_000, beginAt: now - 2 * 3_600_000, endAt: now - 2 * 3_600_000 + 1_000_000,
+            sensorState: "zip", nextReviewAt: now + 40 * 60_000,
+            result: Self.record(id: "mock-sport-3", minutesAgo: 120, valid: "1", checkStatus: "0", tip: "提交成功，待审核"))
         let invalid = ChingaoRun(
             id: "mock-run-invalid", source: "manual", state: .invalid, sportID: "mock-sport-1",
             createdAt: now - 26 * 3_600_000, beginAt: now - 26 * 3_600_000, endAt: now - 26 * 3_600_000 + 1_200_000,
             error: "创高将本次运动判为无效：数据异常（原因码 24）", sensorState: "zip",
-            result: Self.record(id: "mock-sport-1", minutesAgo: 26 * 60, valid: "-1", reason: "24", tip: "数据异常"))
+            result: Self.record(id: "mock-sport-1", minutesAgo: 26 * 60, valid: "-1", checkStatus: "-2", reason: "24", tip: "数据异常"))
         let completed = ChingaoRun(
             id: "mock-run-done", source: "schedule", state: .completed, sportID: "mock-sport-0",
             createdAt: now - 74 * 3_600_000, beginAt: now - 74 * 3_600_000, endAt: now - 74 * 3_600_000 + 1_200_000,
             sensorState: "zip",
-            result: Self.record(id: "mock-sport-0", minutesAgo: 74 * 60, valid: "1", reason: "", tip: ""))
+            result: Self.record(id: "mock-sport-0", minutesAgo: 74 * 60, valid: "1", checkStatus: "1", tip: "有效，纳入考核的跑步次数1次 "),
+            diagnostics: .init(reviewObservedAt: now - 60 * 3_600_000))
         switch scenario {
         case "setup":
             credentialsSet = false
@@ -48,14 +54,14 @@ actor ChingaoMockService: ChingaoService {
             let running = ChingaoRun(
                 id: "mock-run-active", source: "manual", state: .running, sportID: "mock-sport-2",
                 createdAt: now - 360_000, beginAt: now - 360_000, endAt: now - 360_000 + 1_200_000)
-            runs = [running, invalid, completed]
+            runs = [running, reviewing, invalid, completed]
         default:
             credentialsSet = true
             config = ChingaoConfig(
                 routeID: route.id, fieldID: 27, options: .suggested,
                 schedule: .init(enabled: true, time: "19:30", weekdays: [1, 3, 5], startDate: nil, endDate: nil))
             routes = [route]
-            runs = [invalid, completed]
+            runs = [reviewing, invalid, completed]
         }
     }
 
@@ -152,7 +158,8 @@ actor ChingaoMockService: ChingaoService {
 
     func chingaoRecords() async throws -> [ChingaoRecord] {
         try await Task.sleep(for: .milliseconds(600))
-        return runs.compactMap(\.result)
+        // 上游运动列表按时间升序
+        return runs.compactMap(\.result).reversed()
     }
 
     func chingaoTermTotal() async throws -> [ChingaoTermStat] {
@@ -200,14 +207,14 @@ actor ChingaoMockService: ChingaoService {
             .joined(separator: ";")
     }
 
-    private static func record(id: String, minutesAgo: Int, valid: String, reason: String, tip: String) -> ChingaoRecord {
+    private static func record(id: String, minutesAgo: Int, valid: String, checkStatus: String, reason: String = "", tip: String) -> ChingaoRecord {
         let begin = Date().addingTimeInterval(TimeInterval(-minutesAgo * 60))
         return ChingaoRecord(
             sportID: id, routeName: "江安校区2号运动场",
             beginTime: BeijingTime.format(begin, pattern: "yyyy-MM-dd HH:mm:ss"),
             endTime: BeijingTime.format(begin.addingTimeInterval(1200), pattern: "yyyy-MM-dd HH:mm:ss"),
             odometer: "3.60", activeTime: "00:20:00", avgSpeed: "10.79", stepCount: "3332",
-            isValid: valid, invalidReason: reason, checkStatus: valid == "1" ? "1" : "-2", tip: tip)
+            isValid: valid, invalidReason: reason, checkStatus: checkStatus, tip: tip)
     }
 }
 #endif

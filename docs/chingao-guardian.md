@@ -143,7 +143,7 @@ curl --fail-with-body "$GUARDIAN_URL/v1/chingao/status" \
 | `running` | 已保存完整载荷，等待实际结束时刻，可取消 |
 | `submitting` | 已持久化保存请求意图，正在调用上游 |
 | `verifying` | 上游已返回保存成功，等待运动列表确认 |
-| `completed` | 已在运动列表找到且 `isValid=1`；`result.checkStatus` 保留上游审核状态，可能仍待审核 |
+| `completed` | 已在运动列表找到且 `isValid=1`；`result.checkStatus=0` 为待审核（服务端后台跟进），`1` 为审核通过 |
 | `invalid` | 已入库，但运动列表标记为无效，原因见 `result` |
 | `unconfirmed` | 保存成功，但五次间隔 30 秒的查询仍未确认；可手动 reconcile |
 | `unknown` | 保存请求超时、响应丢失或保存阶段进程中断，无法确定是否入库；可手动 reconcile |
@@ -158,7 +158,9 @@ curl --fail-with-body "$GUARDIAN_URL/v1/chingao/status" \
 
 任务的 `diagnostics` 分别保留本次输入/场地快照、各阶段时间、预判与保存业务回包及载荷 SHA-256；后续列表确认只更新 `result`，不会覆盖保存证据。传感器样本生成一次后持久化，补传复用相同字节。普通状态、任务列表和单任务 API 不返回本地 `payload`、`sensor_payload` 字段；上游业务回包仍可能含个人运动信息。诊断不记录密码、令牌或请求头，历史任务缺少的证据无法追补。
 
-复用公共 APNs 设备发送入库完成或无效结果通知。未配置 APNs 时沿用 Guardian 的日志推送；App 的「跑步任务」页展示全部状态，可在任务详情里取消或查询入库结果。
+**审核跟进**：创高保存后先返回 `isValid=1`、`checkStatus=0`、`tip=提交成功，待审核`，审核结果稍后才出现在运动列表（2026-10 实测通过为 `checkStatus=1`、`tip=有效，纳入考核的跑步次数1次`）。入库时仍待审核的任务保持 `completed` 并记录 `next_review_at`：首次 10 分钟后、之后间隔逐次翻倍至 2 小时，运动结束 7 天后停止（之后可手动 reconcile）。后台在没有活动任务时用一次运动列表查询覆盖全部到期任务，审核通过时更新 `result` 与 `diagnostics.review_observed_at`；审核后被判无效时转为 `invalid`。查询失败或暂未列出同样按退避继续，只读，不重新保存。升级前已入库且仍待审核的任务会在首轮扫描时补查一次。
+
+复用公共 APNs 设备发送入库（注明是否仍待审核）、审核通过或无效结果通知。未配置 APNs 时沿用 Guardian 的日志推送；App 的「跑步任务」页展示全部状态，可在任务详情里取消或查询入库结果。
 
 ## 实现与验证
 

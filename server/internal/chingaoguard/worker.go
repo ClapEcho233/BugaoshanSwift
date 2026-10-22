@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/chingao"
-	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
@@ -115,6 +114,9 @@ func (e *Engine) tick(ctx context.Context) error {
 	}
 	key := c.Schedule.slot(e.now())
 	if key == "" {
+		if run == nil {
+			return e.followReviews(ctx)
+		}
 		return nil
 	}
 	if _, err := e.store.ChingaoRunByKey(key); err == nil {
@@ -296,10 +298,14 @@ func (e *Engine) verify(ctx context.Context, run *store.ChingaoRun, automatic bo
 					err = errors.New("创高运动有效状态尚不明确")
 					break
 				}
+				wasPending := run.State == "completed" && reviewPending(decodeRecord(run.Result))
 				run.Result, _ = json.Marshal(record)
 				diagnostics := ensureDiagnostics(run)
 				if diagnostics.FirstRecordObservedAt == 0 {
 					diagnostics.FirstRecordObservedAt = e.now().UnixMilli()
+				}
+				if wasPending && !reviewPending(record) {
+					diagnostics.ReviewObservedAt = e.now().UnixMilli() // 手动查询先于后台跟进看到审核结果
 				}
 				if run.SensorState == "pending" || run.SensorState == "" || (!automatic && run.SensorState == "failed") {
 					// 保存成功后崩溃，或保存响应丢失时，确认入库后补传辅助数据。
@@ -307,23 +313,8 @@ func (e *Engine) verify(ctx context.Context, run *store.ChingaoRun, automatic bo
 						return err
 					}
 				}
-				state := "completed"
-				message := ""
-				if valid == "-1" {
-					state = "invalid"
-					message = "创高将本次运动判为无效"
-					if tip := scalar(record["tip"]); tip != "" {
-						message += "：" + tip
-					}
-					// 实测列表与详情使用 isValidReason；兼容旧资料中的 inValidReason。
-					reason := scalar(record["isValidReason"])
-					if reason == "" {
-						reason = scalar(record["inValidReason"])
-					}
-					if reason != "" {
-						message += "（原因码 " + reason + "）"
-					}
-				}
+				state, message := recordOutcome(record)
+				e.scheduleReview(run, record)
 				if err := e.transition(run, state, message); err != nil {
 					return err
 				}
@@ -371,16 +362,15 @@ func (e *Engine) Reconcile(ctx context.Context, id string) (*store.ChingaoRun, e
 }
 
 func (e *Engine) notify(ctx context.Context, run *store.ChingaoRun) {
-	if e.push == nil {
-		return
-	}
-	tokens, err := e.store.ListDevices()
-	if err != nil || len(tokens) == 0 {
-		return
-	}
+	record := decodeRecord(run.Result)
 	body := "本次运动已提交并确认入库，审核结果请查看创高记录。"
-	if run.State == "invalid" {
+	switch {
+	case run.State == "invalid":
 		body = "本次运动已入库，但被创高标记为无效，请查看记录。"
+	case reviewPending(record):
+		body = "本次运动已提交成功，等待创高审核；审核结果出来后会再通知你。"
+	case reviewApproved(record):
+		body = "本次运动已通过创高审核。"
 	}
-	guardian.Fanout(ctx, e.push, tokens, "创高守护", body)
+	e.fanout(ctx, body)
 }
