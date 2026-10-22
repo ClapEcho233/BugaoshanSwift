@@ -73,7 +73,7 @@ struct ScheduleConfig: Codable, Equatable, Identifiable, Sendable {
     var sectionsPerDay: Int { morningSections + afternoonSections + eveningSections }
 
     /// 当前时间所在的节次（1-based）：now 落在 [start, end) 区间内才算，
-    /// 课间/课前/课后返回 nil。供课表高亮「正在上」的课程与当前节号。
+    /// 课间/课前/课后返回 nil。供课表节次列高亮当前节号（课程卡高亮按整段判断，见 courseProgress）。
     /// 节次表是北京钟面时间，now 按北京时间取分钟数（不看设备时区的钟面数字）
     func currentSection(at now: Date = Date()) -> Int? {
         let minuteOfDay = BeijingTime.minuteOfDay(now)
@@ -82,6 +82,18 @@ struct ScheduleConfig: Codable, Equatable, Identifiable, Sendable {
             return index + 1
         }
         return nil
+    }
+
+    /// now 落在第 startSection…endSection 节整段 [首节上课, 末节下课) 内时的时间进度（0…1），否则 nil。
+    /// 按整段而不是逐节判断：连堂课两小节之间的课间仍算在上这门课（课表「正在上」高亮不能在课间消失）。
+    /// 只比较北京钟面分钟数，调用方负责确认是今天
+    func courseProgress(startSection: Int, endSection: Int, at now: Date = Date()) -> Double? {
+        guard startSection >= 1, endSection >= startSection, endSection <= timeSlots.count else { return nil }
+        let start = timeSlots[startSection - 1].startMinuteOfDay
+        let end = timeSlots[endSection - 1].endMinuteOfDay
+        let minuteOfDay = BeijingTime.minuteOfDay(now)
+        guard end > start, minuteOfDay >= start, minuteOfDay < end else { return nil }
+        return Double(minuteOfDay - start) / Double(end - start)
     }
 
     var semesterEndDate: Date {

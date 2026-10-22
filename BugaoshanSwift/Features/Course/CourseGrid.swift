@@ -209,10 +209,9 @@ struct CourseGridDayColumns: View {
     private func dayColumn(_ index: Int, now: Date) -> some View {
         let day = dayOfWeek(for: index)
         let dayCourses = visibleCourses(dayOfWeek: day)
-        // 今天且正在浏览本周 → 当前时刻所在节次；据此高亮「正在上」的课程
+        // 只有今天且正在浏览本周时才高亮「正在上」的课程
         let isToday = week == todayWeek
             && BeijingTime.isSameDay(config.dateForCourseDay(week: week, dayOfWeek: day), now)
-        let currentSection = isToday ? config.currentSection(at: now) : nil
         return ZStack(alignment: .topLeading) {
             // 节次网格底
             VStack(spacing: 0) {
@@ -235,8 +234,10 @@ struct CourseGridDayColumns: View {
                     style: style,
                     active: course.isActive(inWeek: week),
                     // 非本周课程不参与「正在上」高亮
-                    currentProgress: course.isActive(inWeek: week)
-                        ? courseProgress(course, currentSection: currentSection, now: now) : nil,
+                    currentProgress: isToday && course.isActive(inWeek: week)
+                        ? config.courseProgress(
+                            startSection: course.startSection, endSection: course.endSection, at: now)
+                        : nil,
                     onTap: { onTapCourse?(course) }
                 )
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -251,22 +252,6 @@ struct CourseGridDayColumns: View {
                 .frame(width: 0.5)
         }
         .clipped()
-    }
-
-    /// 当前时刻落在课程节次区间内时的课程时间进度（0…1，跨整段连堂课：
-    /// 从首节并始到末节结束的总时长）；不在课内返回 nil
-    private func courseProgress(
-        _ course: Course, currentSection section: Int?, now: Date
-    ) -> Double? {
-        guard let section,
-              course.startSection <= section, section <= course.endSection,
-              course.startSection - 1 < config.timeSlots.count,
-              course.endSection - 1 < config.timeSlots.count else { return nil }
-        let minuteOfDay = BeijingTime.minuteOfDay(now)
-        let start = config.timeSlots[course.startSection - 1].startMinuteOfDay
-        let end = config.timeSlots[course.endSection - 1].endMinuteOfDay
-        guard end > start else { return nil }
-        return min(max(Double(minuteOfDay - start) / Double(end - start), 0), 1)
     }
 
     /// 节次分隔线：上午/下午结束边界 1.5pt 强调，普通 0.5pt

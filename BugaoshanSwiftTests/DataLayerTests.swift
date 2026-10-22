@@ -211,6 +211,25 @@ final class DataLayerTests: XCTestCase {
         XCTAssertNil(config.currentSection(at: at(21, 36)))        // 课后
     }
 
+    /// 课程卡「正在上」按整段 [首节上课, 末节下课) 判断：连堂课的小节课间不能丢高亮
+    func testCourseProgressSpansBreaks() {
+        let config = ScheduleConfig()
+        func at(_ h: Int, _ m: Int) -> Date {
+            BeijingTime.date(year: 2026, month: 9, day: 15, hour: h, minute: m)
+        }
+        // 第 1-2 节 08:00-09:40，共 100 分钟
+        XCTAssertNil(config.courseProgress(startSection: 1, endSection: 2, at: at(7, 59)))
+        XCTAssertEqual(config.courseProgress(startSection: 1, endSection: 2, at: at(8, 0)), 0)
+        XCTAssertEqual(config.courseProgress(startSection: 1, endSection: 2, at: at(8, 50)), 0.5)  // 课间
+        XCTAssertNil(config.currentSection(at: at(8, 50)))
+        XCTAssertEqual(config.courseProgress(startSection: 1, endSection: 2, at: at(9, 39)), 0.99)
+        XCTAssertNil(config.courseProgress(startSection: 1, endSection: 2, at: at(9, 40)))        // 下课
+        // 单节课的课间已下课
+        XCTAssertNil(config.courseProgress(startSection: 1, endSection: 1, at: at(8, 50)))
+        // 节次越界
+        XCTAssertNil(config.courseProgress(startSection: 12, endSection: 13, at: at(21, 0)))
+    }
+
     // MARK: - ScheduleConfig JSON 兼容
 
     func testScheduleConfigRoundTrip() throws {
