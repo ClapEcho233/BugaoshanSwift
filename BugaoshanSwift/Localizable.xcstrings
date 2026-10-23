@@ -394,6 +394,16 @@
         }
       }
     },
+    "%@ 后空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free after %@"
+          }
+        }
+      }
+    },
     "%@ 学分" : {
       "localizations" : {
         "en" : {
@@ -534,16 +544,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ credits"
-          }
-        }
-      }
-    },
-    "%@校区" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Campus"
           }
         }
       }
@@ -1987,6 +1987,16 @@
         }
       }
     },
+    "之后都空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free rest of day"
+          }
+        }
+      }
+    },
     "二" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2055,6 +2065,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today"
+          }
+        }
+      }
+    },
+    "今天不再空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy rest of day"
           }
         }
       }
@@ -2701,6 +2721,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other"
+          }
+        }
+      }
+    },
+    "其他日期…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Date…"
           }
         }
       }
@@ -3792,6 +3822,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Runs only while the app is open and pauses in the background. It submits the activity’s own location, equivalent to scanning the QR code."
+          }
+        }
+      }
+    },
+    "只在今天上课时段可用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only during today's class hours"
           }
         }
       }
@@ -5840,6 +5880,16 @@
         }
       }
     },
+    "座位最多" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most Seats"
+          }
+        }
+      }
+    },
     "座位号 %@" : {
       "localizations" : {
         "en" : {
@@ -6052,38 +6102,12 @@
         }
       }
     },
-    "当前没有空闲教室" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No free classrooms right now"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前没有空闲教室"
-          }
-        }
-      }
-    },
     "当前登录学号与服务器配置的学号不一致" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The signed-in student ID doesn't match the one configured on the server"
-          }
-        }
-      }
-    },
-    "当前空闲（第 %lld 节）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free Now (Period %lld)"
           }
         }
       }
@@ -6636,6 +6660,16 @@
         }
       }
     },
+    "所选节次没有空闲教室" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rooms free in these periods"
+          }
+        }
+      }
+    },
     "所选路线" : {
       "localizations" : {
         "en" : {
@@ -6948,12 +6982,42 @@
         }
       }
     },
+    "按座位最多" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most seats first"
+          }
+        }
+      }
+    },
     "按当前速度和时长可能跑不满 %@ 公里，请增加时长" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This speed and duration may not reach %@ km. Increase the duration."
+          }
+        }
+      }
+    },
+    "按空闲最多" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most free first"
+          }
+        }
+      }
+    },
+    "按能空多久" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free longest first"
           }
         }
       }
@@ -7461,6 +7525,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "教室"
+          }
+        }
+      }
+    },
+    "教室号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room"
           }
         }
       }
@@ -10551,6 +10625,16 @@
         }
       }
     },
+    "现在空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free now"
+          }
+        }
+      }
+    },
     "现场扫码得到的内容可从组织方获取后手动输入。" : {
       "localizations" : {
         "en" : {
@@ -11172,6 +11256,26 @@
         }
       }
     },
+    "空到 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free until %@"
+          }
+        }
+      }
+    },
+    "空到第 %lld 节" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free through period %lld"
+          }
+        }
+      }
+    },
     "空档 %lld 分钟" : {
       "localizations" : {
         "en" : {
@@ -11254,12 +11358,22 @@
         }
       }
     },
-    "空闲筛选仅对当天生效" : {
+    "空闲最多" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Free-room filters apply to today only"
+            "value" : "Most Free"
+          }
+        }
+      }
+    },
+    "空闲时段" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free During"
           }
         }
       }
@@ -11351,18 +11465,12 @@
         }
       }
     },
-    "第 %lld 教学周 · %lld 间教室" : {
+    "第 %lld 教学周" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Teaching week %1$lld · %2$lld rooms"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "第 %1$lld 教学周 · %2$lld 间教室"
+            "value" : "Teaching week %lld"
           }
         }
       }
@@ -11377,12 +11485,48 @@
         }
       }
     },
+    "第 %lld 节空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free in period %lld"
+          }
+        }
+      }
+    },
+    "第 %lld 节起空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free from period %lld"
+          }
+        }
+      }
+    },
     "第 %lld-%lld 节" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Periods %lld-%lld"
+          }
+        }
+      }
+    },
+    "第 %lld-%lld 节空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free in periods %lld-%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "第 %1$lld-%2$lld 节空闲"
           }
         }
       }
@@ -12583,6 +12727,16 @@
         }
       }
     },
+    "能空多久" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free Longest"
+          }
+        }
+      }
+    },
     "自动" : {
       "localizations" : {
         "en" : {
@@ -12665,12 +12819,12 @@
         }
       }
     },
-    "自定义节次…" : {
+    "自定义…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Custom Periods…"
+            "value" : "Custom…"
           }
         }
       }
@@ -12691,16 +12845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "to"
-          }
-        }
-      }
-    },
-    "节次不限" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Any Period"
           }
         }
       }
@@ -14670,38 +14814,12 @@
         }
       }
     },
-    "选择教学楼" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select Building"
-          }
-        }
-      }
-    },
     "选择日历" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose Calendar"
-          }
-        }
-      }
-    },
-    "选择校区" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select Campus"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择校区"
           }
         }
       }

@@ -29,6 +29,8 @@ final class ClassroomStore: ObservableObject {
     @Published private(set) var queryError: String?
     @Published private(set) var queryNeedsLogin = false
     private(set) var currentKey: QueryKey?
+    /// queryResult 所属的查询：换楼/换日期且未命中缓存时清掉旧结果，免得新楼名下先显示上一栋楼的教室
+    private var resultKey: QueryKey?
 
     // MARK: 依赖与缓存
 
@@ -104,10 +106,16 @@ final class ClassroomStore: ObservableObject {
         // 缓存命中
         if !forceRefresh, let entry = cache[key], let result = entry.result {
             queryResult = result
+            resultKey = key
             queryError = nil
             queryNeedsLogin = false
             queryLoading = false
             return
+        }
+        // 同一查询的刷新保留旧结果（失败时仍展示）；别的查询的结果不能留在页面上
+        if resultKey != key {
+            queryResult = nil
+            resultKey = nil
         }
         // single-flight：复用在途请求，等其完成后镜像更新
         if !forceRefresh, let entry = cache[key], entry.task != nil {
@@ -150,6 +158,7 @@ final class ClassroomStore: ObservableObject {
             }
             if currentKey == key {
                 queryResult = result
+                resultKey = key
                 queryLoading = false
                 queryError = nil
                 queryNeedsLogin = false
