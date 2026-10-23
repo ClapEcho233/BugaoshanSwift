@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 课表展示样式（从 AppConfig 组装，供网格各组件消费；
 /// 对应 set_course_style_page.dart 的全部展示开关）
-struct CourseGridStyle {
+struct CourseGridStyle: Equatable {
     /// 课程卡字号（名称行；详情行 = 字号 - 1.5）
     var cardFontSize: Double = 12
     /// 颜色浓度 0.3–1.0 → 卡片背景 alpha 系数
@@ -84,7 +84,7 @@ struct CourseGridGutter: View {
     var showGridLines: Bool = true
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+        TimelineView(.everyMinute) { timeline in
             let now = timeline.date
             // 仅当正在浏览本周（今天所在教学周）时，当前节才有高亮意义
             let currentSection = week == todayWeek ? config.currentSection(at: now) : nil
@@ -92,6 +92,11 @@ struct CourseGridGutter: View {
                 ForEach(1...config.sectionsPerDay, id: \.self) { section in
                     gutterCell(section, isCurrent: section == currentSection)
                 }
+            }
+        }
+        .background(alignment: .top) {
+            if showGridLines {
+                CourseGridLines(config: config, columns: 1, rowHeight: rowHeight, showColumnSeparators: false)
             }
         }
     }
@@ -112,29 +117,84 @@ struct CourseGridGutter: View {
             }
         }
         .frame(width: 35, height: rowHeight)
-        .overlay(alignment: .bottom) {
-            if showGridLines { sectionBoundary(section) }
-        }
-    }
-
-    /// 节次分隔线：上午/下午结束边界 1.5pt 强调，普通 0.5pt
-    private func sectionBoundary(_ section: Int) -> some View {
-        let isBoundary = section == config.morningSections
-            || section == config.morningSections + config.afternoonSections
-        return Rectangle()
-            .fill(isBoundary
-                  ? AnyShapeStyle(Color.accentColor.opacity(150.0 / 255.0))
-                  : AnyShapeStyle(Color(.separator).opacity(0.5)))
-            .frame(height: isBoundary ? 1.5 : 0.5)
-            .padding(.horizontal, 2)
     }
 }
 
-/// 天列组（仅天列，不带节次列）：供整页使用，也可被按周分页复用；
-/// 每分钟刷新，今天的当前节课程高亮。
+/// 网格线：每列每节的底边线（上午、下午结束处 1.5pt 主题色强调，其余 0.5pt），列间 0.5pt 竖线。
+/// 整组只用三个 Shape 画：原先每格一个 Rectangle + overlay，一页上百个视图，
+/// 翻页时新的一页在滑动途中构建，拖慢滑动
+struct CourseGridLines: View {
+    let config: ScheduleConfig
+    let columns: Int
+    let rowHeight: Double
+    var showSectionLines: Bool = true
+    var showColumnSeparators: Bool = true
+
+    var body: some View {
+        let boundaries = [config.morningSections, config.morningSections + config.afternoonSections]
+        let sections = Array(1...max(config.sectionsPerDay, 1))
+        ZStack {
+            if showSectionLines {
+                SectionLinesShape(columns: columns, rowHeight: rowHeight,
+                                  sections: sections.filter { !boundaries.contains($0) }, thickness: 0.5)
+                    .fill(Color(.separator).opacity(0.5))
+                SectionLinesShape(columns: columns, rowHeight: rowHeight,
+                                  sections: sections.filter { boundaries.contains($0) }, thickness: 1.5)
+                    .fill(Color.accentColor.opacity(150.0 / 255.0))
+            }
+            if showColumnSeparators {
+                ColumnSeparatorsShape(columns: columns)
+                    .fill(Color(.separator).opacity(0.5))
+            }
+        }
+        .frame(height: Double(config.sectionsPerDay) * rowHeight)
+    }
+}
+
+/// 各列第 n 节的底边线：贴在该节底部、左右各内缩 2pt
+private struct SectionLinesShape: Shape {
+    let columns: Int
+    let rowHeight: Double
+    let sections: [Int]
+    let thickness: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard columns > 0 else { return path }
+        let width = rect.width / Double(columns)
+        for column in 0..<columns {
+            let x = rect.minX + Double(column) * width + 2
+            for section in sections {
+                path.addRect(CGRect(x: x, y: rect.minY + Double(section) * rowHeight - thickness,
+                                    width: max(width - 4, 0), height: thickness))
+            }
+        }
+        return path
+    }
+}
+
+/// 每列右缘的竖线
+private struct ColumnSeparatorsShape: Shape {
+    let columns: Int
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard columns > 0 else { return path }
+        let width = rect.width / Double(columns)
+        for column in 1...columns {
+            path.addRect(CGRect(x: rect.minX + Double(column) * width - 0.5, y: rect.minY,
+                                width: 0.5, height: rect.height))
+        }
+        return path
+    }
+}
+
+/// 天列组（仅天列，不带节次列）：供整页使用，也可被按周分页复用。
+/// 今天所在的周每分钟刷新（今天正在上的课程高亮），其他周不挂计时器。
+/// Equatable 时略过点按回调：课表页翻页改页码会整体重算，已建好的几页靠 `.equatable()` 跳过重排
 /// 空白格不可点、课程卡没有长按菜单：课表主要用来看，课程几乎都来自教务导入，
 /// 一点就进新建/编辑容易误触（用户否决过点空白格加课、长按编辑/删除）
-struct CourseGridDayColumns: View {
+struct CourseGridDayColumns: View, Equatable {
     let courses: [Course]
     let config: ScheduleConfig
     let week: Int
@@ -145,14 +205,20 @@ struct CourseGridDayColumns: View {
 
     var onTapCourse: ((Course) -> Void)?
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.week == rhs.week && lhs.showWeekend == rhs.showWeekend && lhs.todayWeek == rhs.todayWeek
+            && lhs.rowHeight == rhs.rowHeight && lhs.style == rhs.style
+            && lhs.config == rhs.config && lhs.courses == rhs.courses
+    }
+
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { timeline in
-            let now = timeline.date
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(0..<dayCount, id: \.self) { index in
-                    dayColumn(index, now: now)
-                }
+        let columns = (0..<dayCount).map { visibleCourses(dayOfWeek: dayOfWeek(for: $0)) }
+        if week == todayWeek {
+            TimelineView(.everyMinute) { timeline in
+                grid(columns, now: timeline.date)
             }
+        } else {
+            grid(columns, now: nil)
         }
     }
 
@@ -208,64 +274,51 @@ struct CourseGridDayColumns: View {
         showWeekend ? (index == 0 ? 7 : index) : index + 1
     }
 
-    private func dayColumn(_ index: Int, now: Date) -> some View {
-        let day = dayOfWeek(for: index)
-        let dayCourses = visibleCourses(dayOfWeek: day)
-        // 只有今天且正在浏览本周时才高亮「正在上」的课程
-        let isToday = week == todayWeek
-            && BeijingTime.isSameDay(config.dateForCourseDay(week: week, dayOfWeek: day), now)
-        return ZStack(alignment: .topLeading) {
-            // 节次网格底
-            VStack(spacing: 0) {
-                ForEach(1...config.sectionsPerDay, id: \.self) { section in
-                    Rectangle()
-                        .fill(Color.clear)
-                        .frame(height: rowHeight)
-                        .overlay(alignment: .bottom) {
-                            if style.showGridLines { sectionBoundary(section) }
-                        }
-                }
+    /// now 只在浏览今天所在的周时给出（其他周没有「正在上」的课）
+    private func grid(_ columns: [[Course]], now: Date?) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(columns.indices, id: \.self) { index in
+                dayColumn(columns[index], dayOfWeek: dayOfWeek(for: index), now: now)
             }
-            // 课程卡（topLeading 对齐 + offset 定位，不使用液态玻璃，
-            // 否则相邻卡片会被 GlassEffectContainer 合并/变形导致偏移和吞卡）
+        }
+        .frame(height: Double(config.sectionsPerDay) * rowHeight, alignment: .top)
+        .background(alignment: .top) {
+            CourseGridLines(config: config, columns: dayCount, rowHeight: rowHeight,
+                            showSectionLines: style.showGridLines)
+        }
+        .clipped()
+    }
+
+    private func dayColumn(_ dayCourses: [Course], dayOfWeek day: Int, now: Date?) -> some View {
+        // 只有今天且正在浏览本周时才高亮「正在上」的课程
+        let isToday = now.map {
+            BeijingTime.isSameDay(config.dateForCourseDay(week: week, dayOfWeek: day), $0)
+        } ?? false
+        // 课程卡（topLeading 对齐 + offset 定位，不使用液态玻璃，
+        // 否则相邻卡片会被 GlassEffectContainer 合并/变形导致偏移和吞卡）
+        return ZStack(alignment: .topLeading) {
             ForEach(dayCourses) { course in
+                let active = course.isActive(inWeek: week)
                 CourseCardView(
                     course: course,
                     config: config,
                     rowHeight: rowHeight,
                     style: style,
-                    active: course.isActive(inWeek: week),
+                    active: active,
                     // 非本周课程不参与「正在上」高亮
-                    currentProgress: isToday && course.isActive(inWeek: week)
-                        ? config.courseProgress(
-                            startSection: course.startSection, endSection: course.endSection, at: now)
+                    currentProgress: isToday && active
+                        ? now.flatMap {
+                            config.courseProgress(
+                                startSection: course.startSection, endSection: course.endSection, at: $0)
+                        }
                         : nil,
                     onTap: { onTapCourse?(course) }
                 )
-                .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(.horizontal, 1)
                 .offset(y: Double(course.startSection - 1) * rowHeight + 1)
             }
         }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .trailing) {
-            Rectangle()
-                .fill(Color(.separator).opacity(0.5))
-                .frame(width: 0.5)
-        }
-        .clipped()
-    }
-
-    /// 节次分隔线：上午/下午结束边界 1.5pt 强调，普通 0.5pt
-    private func sectionBoundary(_ section: Int) -> some View {
-        let isBoundary = section == config.morningSections
-            || section == config.morningSections + config.afternoonSections
-        return Rectangle()
-            .fill(isBoundary
-                  ? AnyShapeStyle(Color.accentColor.opacity(150.0 / 255.0))
-                  : AnyShapeStyle(Color(.separator).opacity(0.5)))
-            .frame(height: isBoundary ? 1.5 : 0.5)
-            .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -310,54 +363,50 @@ struct CourseCardView: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: .top, spacing: 0) {
-                // 高亮卡背景已是课程色实底，左色条融入背景不再需要
-                if !isCurrent {
-                    Rectangle()
-                        .fill(courseColor)
-                        .frame(width: 3)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    // 课名、教师同主页去噪：去掉教务课序号「 (01)」与主讲标记「*」，多位教师只显示第一位加「等」
-                    Text(course.homeDisplayName)
-                        .font(.system(size: style.cardFontSize, weight: isCurrent ? .bold : .semibold))
-                        .foregroundStyle(textColor)
-                        .lineLimit(6)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if detailLineBudget > 0 {
-                        if !course.location.isEmpty, detailLineBudget >= 1, style.showLocation {
-                            detailText(course.location, lines: 4)
-                        }
-                        if !course.teacher.isEmpty, detailLineBudget >= 2, style.showTeacherName {
-                            detailText(course.homeDisplayTeacher, lines: 2)
-                        }
-                        if detailLineBudget >= 3, style.showWeeks {
-                            detailText(weekRangeText, lines: 4)
-                        }
+            // 文字只按卡片内宽排版一次：不用「色条 + VStack」的 HStack、也不给每行文字套 maxWidth 框，
+            // 否则布局时每行文字还要按宽 0 / 无限宽各量一遍（中文断行昂贵，翻页建新页时最耗时的就是这里）
+            VStack(alignment: .leading, spacing: 2) {
+                // 课名、教师同主页去噪：去掉教务课序号「 (01)」与主讲标记「*」，多位教师只显示第一位加「等」
+                Text(course.homeDisplayName)
+                    .font(.system(size: style.cardFontSize, weight: isCurrent ? .bold : .semibold))
+                    .foregroundStyle(textColor)
+                    .lineLimit(6)
+                    .minimumScaleFactor(0.6)
+                if detailLineBudget > 0 {
+                    if !course.location.isEmpty, detailLineBudget >= 1, style.showLocation {
+                        detailText(course.location, lines: 4)
                     }
-                    Spacer(minLength: 0)
-                    if let progress = currentProgress {
-                        // 课程时间进度条：直观表达「正在上」，替代硬描边
-                        progressTrack(progress)
+                    if !course.teacher.isEmpty, detailLineBudget >= 2, style.showTeacherName {
+                        detailText(course.homeDisplayTeacher, lines: 2)
+                    }
+                    if detailLineBudget >= 3, style.showWeeks {
+                        detailText(weekRangeText, lines: 4)
                     }
                 }
-                .padding(.horizontal, 5)
-                .padding(.vertical, 4)
+                Spacer(minLength: 0)
+                if let progress = currentProgress {
+                    // 课程时间进度条：直观表达「正在上」，替代硬描边
+                    progressTrack(progress)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            // 左边距含 3pt 色条；高亮卡背景已是课程色实底，不画色条
+            .padding(.leading, isCurrent ? 5 : 8)
+            .padding(.trailing, 5)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background {
-                Group {
-                    if isCurrent {
-                        // Apple 日历「进行中」高亮：课程色实底 + 白字
-                        ZStack {
-                            courseColor
-                            if needsDarkening {
-                                Color.black.opacity(0.15)
-                            }
+                if isCurrent {
+                    // Apple 日历「进行中」高亮：课程色实底 + 白字
+                    ZStack {
+                        courseColor
+                        if needsDarkening {
+                            Color.black.opacity(0.15)
                         }
-                    } else {
+                    }
+                } else {
+                    ZStack(alignment: .leading) {
                         courseColor.opacity(style.cardBackgroundAlpha)
+                        courseColor.frame(width: 3)
                     }
                 }
             }
@@ -375,7 +424,6 @@ struct CourseCardView: View {
             .font(.system(size: max(8, style.cardFontSize - 1.5)))
             .lineLimit(lines)
             .foregroundStyle(textColor.opacity(0.85))
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// 课程时间进度条（仅高亮卡白底白字语境）：轨道白色淡铺，填充宽 = 已过时间比例

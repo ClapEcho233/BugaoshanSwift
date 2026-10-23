@@ -48,7 +48,8 @@ struct CoursePage: View {
 
     var body: some View {
         Group {
-            if provider.hasSchedule, let scheduleConfig = provider.config {
+            // 等首次加载完（课程与当前周都就绪）再建网格：否则翻页视图先按第 1 周建好几页、随即跳到本周又重建
+            if provider.hasLoaded, provider.hasSchedule, let scheduleConfig = provider.config {
                 courseContent(scheduleConfig)
             } else if !provider.hasLoaded {
                 // 首次加载中：中性占位，避免「导入课表」空态闪现
@@ -406,7 +407,7 @@ struct CoursePage: View {
         return "\(dateOnly) · " + String(localized: "当前第 \(scheduleConfig.getCurrentWeek()) 周")
     }
 
-    /// 网格体：节次列 + 横向翻周 TabView；行高由调用方定
+    /// 网格体：节次列 + 横向翻周（CourseWeekPager）；行高由调用方定
     private func gridBody(
         _ scheduleConfig: ScheduleConfig,
         headerWeek: Int,
@@ -424,48 +425,30 @@ struct CoursePage: View {
                 rowHeight: rowHeight,
                 showGridLines: config.showCourseGrid
             )
-            TabView(selection: $pageIndex) {
-                ForEach(1...scheduleConfig.totalWeeks, id: \.self) { week in
-                    CourseGridDayColumns(
+            CourseWeekPager(
+                pageCount: showVacationPage ? scheduleConfig.totalWeeks + 1 : scheduleConfig.totalWeeks,
+                selection: $pageIndex,
+                animation: config.pageAnimation
+            ) { index in
+                if index < scheduleConfig.totalWeeks {
+                    CourseWeekPage(columns: CourseGridDayColumns(
                         courses: provider.courses,
                         config: scheduleConfig,
-                        week: week,
+                        week: index + 1,
                         showWeekend: config.showWeekend,
                         todayWeek: provider.currentWeek,
                         rowHeight: rowHeight,
                         style: style,
                         onTapCourse: { course in
-                            activeSheet = .detail(course, week: week)
+                            activeSheet = .detail(course, week: index + 1)
                         }
-                    )
-                    .overlay {
-                        emptyWeekHint(week: week)
-                    }
-                    .tag(week - 1)
-                }
-                if showVacationPage {
+                    ))
+                    .equatable()
+                } else {
                     VacationView(config: scheduleConfig)
-                        .tag(scheduleConfig.totalWeeks)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: gridHeight)
-        }
-    }
-
-    /// 某周没有课时网格中央的提示（不拦截翻页手势）
-    @ViewBuilder
-    private func emptyWeekHint(week: Int) -> some View {
-        if provider.courses.isEmpty {
-            Text("课表里还没有课程")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .allowsHitTesting(false)
-        } else if !provider.courses.contains(where: { $0.isActive(inWeek: week) }) {
-            Text("第 \(week) 周没有课")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .allowsHitTesting(false)
         }
     }
 
@@ -527,6 +510,31 @@ struct CoursePage: View {
                 }
             }
         )
+    }
+}
+
+// MARK: - 翻页的一页
+
+/// 翻页视图的一页：一周的天列 + 没有课时的提示（不拦截翻页手势）。
+/// 翻页一改页码课表页就整体重算，已建好的几页靠 `.equatable()` 跳过（比较时略过点按回调），
+/// 否则每翻一页都要把这几页的课程卡重算一遍
+private struct CourseWeekPage: View, Equatable {
+    let columns: CourseGridDayColumns
+
+    var body: some View {
+        columns.overlay {
+            if columns.courses.isEmpty {
+                Text("课表里还没有课程")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .allowsHitTesting(false)
+            } else if !columns.courses.contains(where: { $0.isActive(inWeek: columns.week) }) {
+                Text("第 \(columns.week) 周没有课")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 }
 
