@@ -166,6 +166,16 @@
         }
       }
     },
+    "「%@」及其中的全部课程都会被删除，且无法恢复。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” and all of its courses will be deleted. This can’t be undone."
+          }
+        }
+      }
+    },
     "「活动报名」里出现新的可参与活动时" : {
       "localizations" : {
         "en" : {
@@ -244,6 +254,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld 天"
+          }
+        }
+      }
+    },
+    "%@ · %lld 天后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · in %2$lld days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld 天后"
           }
         }
       }
@@ -486,16 +512,6 @@
         }
       }
     },
-    "%@（副本）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Copy)"
-          }
-        }
-      }
-    },
     "%@（原因码 %@）" : {
       "localizations" : {
         "en" : {
@@ -598,6 +614,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "in %lld min"
+          }
+        }
+      }
+    },
+    "%lld 周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weeks"
           }
         }
       }
@@ -1454,6 +1480,16 @@
         }
       }
     },
+    "上课时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Time"
+          }
+        }
+      }
+    },
     "上课期间不记锻炼次数" : {
       "localizations" : {
         "en" : {
@@ -1550,6 +1586,22 @@
         }
       }
     },
+    "下次上课：%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next class: %1$@ %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "下次上课：%1$@ %2$@"
+          }
+        }
+      }
+    },
     "下次自动开始：%@" : {
       "localizations" : {
         "en" : {
@@ -1602,6 +1654,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take this device offline?"
+          }
+        }
+      }
+    },
+    "下课时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End Time"
           }
         }
       }
@@ -1740,22 +1802,22 @@
         }
       }
     },
+    "与「%@」时间冲突" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflicts with “%@”"
+          }
+        }
+      }
+    },
     "与守护服务器协商连接密钥失败，请重试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't negotiate a connection key with the guard server. Please try again."
-          }
-        }
-      }
-    },
-    "与已有课程时间冲突" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conflicts with an existing course"
           }
         }
       }
@@ -2234,6 +2296,16 @@
         }
       }
     },
+    "作息" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bell Schedule"
+          }
+        }
+      }
+    },
     "使用学号与统一身份认证密码登录" : {
       "localizations" : {
         "en" : {
@@ -2485,6 +2557,52 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "共 %1$lld 周 · %2$@ 开学"
+          }
+        }
+      }
+    },
+    "共 %lld 周有课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classes in %lld weeks"
+          }
+        }
+      }
+    },
+    "共 %lld 次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld classes"
+          }
+        }
+      }
+    },
+    "共 %lld 次 · 已全部上完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld classes · all done"
+          }
+        }
+      }
+    },
+    "共 %lld 次 · 还剩 %lld 次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld classes · %2$lld left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "共 %1$lld 次 · 还剩 %2$lld 次"
           }
         }
       }
@@ -2775,6 +2893,16 @@
         }
       }
     },
+    "创建副本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate"
+          }
+        }
+      }
+    },
     "创建时间" : {
       "localizations" : {
         "en" : {
@@ -2871,6 +2999,16 @@
         }
       }
     },
+    "删除后无法恢复。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can’t be undone."
+          }
+        }
+      }
+    },
     "删除服务器上的全部数据" : {
       "localizations" : {
         "en" : {
@@ -2903,6 +3041,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除课程"
+          }
+        }
+      }
+    },
+    "删除课表？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Schedule?"
           }
         }
       }
@@ -3622,6 +3770,22 @@
         }
       }
     },
+    "只删除%@这一时段，这门课的其他 %lld 个时段不受影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %1$@ will be deleted. The course’s other %2$lld time slots won’t be affected."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "只删除%1$@这一时段，这门课的其他 %2$lld 个时段不受影响。"
+          }
+        }
+      }
+    },
     "只在 App 打开时运行，进入后台即暂停。签到位置取活动地点，与扫码签到等效。" : {
       "localizations" : {
         "en" : {
@@ -3758,6 +3922,16 @@
         }
       }
     },
+    "同一时间的其他课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Courses at This Time"
+          }
+        }
+      }
+    },
     "同意" : {
       "localizations" : {
         "en" : {
@@ -3770,6 +3944,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同意"
+          }
+        }
+      }
+    },
+    "名称" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
           }
         }
       }
@@ -4376,6 +4560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to parse the semester list"
+          }
+        }
+      }
+    },
+    "学期已结束" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Term Ended"
           }
         }
       }
@@ -5414,6 +5608,16 @@
         }
       }
     },
+    "已有课程排到第 %lld 周，总周数不能再少。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courses run through week %lld, so the total can’t be lower."
+          }
+        }
+      }
+    },
     "已添加 %lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -5762,6 +5966,16 @@
         }
       }
     },
+    "开学日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Date"
+          }
+        }
+      }
+    },
     "开源致谢" : {
       "localizations" : {
         "en" : {
@@ -5814,6 +6028,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current Location"
+          }
+        }
+      }
+    },
+    "当前周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Week"
           }
         }
       }
@@ -6068,6 +6292,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "总分"
+          }
+        }
+      }
+    },
+    "总周数" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total Weeks"
           }
         }
       }
@@ -6348,6 +6582,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Room verification failed. Check the location and room number."
+          }
+        }
+      }
+    },
+    "所选周次没有课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No classes in the selected weeks"
+          }
+        }
+      }
+    },
+    "所选周次里没有单周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected weeks contain no odd week"
+          }
+        }
+      }
+    },
+    "所选周次里没有双周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected weeks contain no even week"
           }
         }
       }
@@ -7078,6 +7342,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collapse"
+          }
+        }
+      }
+    },
+    "改上课时间时，下课时间随之平移、保持每节时长。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changing a start time shifts the end time too, keeping the period length."
           }
         }
       }
@@ -8464,6 +8738,16 @@
         }
       }
     },
+    "望江、华西校区" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wangjiang & Huaxi Campus"
+          }
+        }
+      }
+    },
     "期间用量" : {
       "localizations" : {
         "en" : {
@@ -9691,6 +9975,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every day"
+          }
+        }
+      }
+    },
+    "江安校区" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jiang’an Campus"
           }
         }
       }
@@ -11027,6 +11321,36 @@
         }
       }
     },
+    "第 %lld 周 · 本周" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %lld · This Week"
+          }
+        }
+      }
+    },
+    "第 %lld 周有课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Class in week %lld"
+          }
+        }
+      }
+    },
+    "第 %lld 周没有课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No classes in week %lld"
+          }
+        }
+      }
+    },
     "第 %lld 教学周 · %lld 间教室" : {
       "localizations" : {
         "en" : {
@@ -11059,6 +11383,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Periods %lld-%lld"
+          }
+        }
+      }
+    },
+    "第 1 周从开学日期所在的那一周算起。选择「当前周」会按整周平移开学日期。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week 1 is the week containing the start date. Choosing a current week shifts the start date by whole weeks."
           }
         }
       }
@@ -11109,6 +11443,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Period %lld"
+          }
+        }
+      }
+    },
+    "第%lld节与上一节的时间重叠" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period %lld overlaps the previous period"
+          }
+        }
+      }
+    },
+    "第%lld节的下课时间要晚于上课时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period %lld must end after it starts"
           }
         }
       }
@@ -12351,6 +12705,16 @@
         }
       }
     },
+    "节次时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period Times"
+          }
+        }
+      }
+    },
     "节次状态" : {
       "localizations" : {
         "en" : {
@@ -13162,6 +13526,16 @@
         }
       }
     },
+    "课序号 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section %@"
+          }
+        }
+      }
+    },
     "课程" : {
       "localizations" : {
         "en" : {
@@ -13323,6 +13697,16 @@
         }
       }
     },
+    "课表名称" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedule Name"
+          }
+        }
+      }
+    },
     "课表名称（如 2026-2027学年秋季学期）" : {
       "localizations" : {
         "en" : {
@@ -13345,6 +13729,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "课表管理"
+          }
+        }
+      }
+    },
+    "课表设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedule Settings"
+          }
+        }
+      }
+    },
+    "课表里还没有课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No courses in this schedule yet"
           }
         }
       }
@@ -13908,6 +14312,16 @@
         }
       }
     },
+    "还剩 %lld 分钟下课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min until class ends"
+          }
+        }
+      }
+    },
     "还剩 %lld 小时" : {
       "localizations" : {
         "en" : {
@@ -14216,6 +14630,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose Your Role"
+          }
+        }
+      }
+    },
+    "选择周次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Week"
           }
         }
       }

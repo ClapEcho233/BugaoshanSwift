@@ -2,21 +2,27 @@ import SwiftUI
 
 /// 详情/编辑两态的呈现槽（单一 sheet(item:) 驱动，消除双 sheet 竞争）
 enum CourseSheet: Identifiable {
-    case detail(Course)
-    /// original = nil 时为新建课程
-    case edit(Course?)
+    /// week = 打开时课表页正在看的教学周
+    case detail(Course, week: Int)
+    case edit(Course)
+    /// 以该课程为模板新建
+    case copy(Course)
+    case create
 
     var id: String {
         switch self {
-        case .detail(let course): return "detail-\(course.id)"
-        case .edit: return "edit"
+        case .detail(let course, _): return "detail-\(course.id)"
+        case .edit(let course): return "edit-\(course.id)"
+        case .copy(let course): return "copy-\(course.id)"
+        case .create: return "create"
         }
     }
 }
 
 /// 课表主页面（对应 course_page.dart）：
-/// 页内顶栏（标题=周次，副标题=日期与状态；标题菜单切换课表/回到本周；
-/// 前导翻周、尾随导入导出/添加）+ 水平翻页周网格 + 假期页 + 空态。
+/// 页内顶栏（标题=周次，副标题=日期与状态；标题菜单回到本周/跳到某周/切换课表；
+/// 前导翻周、尾随更多）+ 水平翻页周网格 + 假期页 + 空态。
+/// 网格只有「点课程卡看详情」一种交互，编辑/删除/创建副本都在详情里（课表主要用来看，见 CourseGridDayColumns）
 struct CoursePage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var config: AppConfig
@@ -32,6 +38,8 @@ struct CoursePage: View {
     @State private var showCalendarExport = false
     @State private var showManagement = false
     @State private var showRecolorConfirm = false
+    @State private var showScheduleSettings = false
+    @State private var showCourseStyle = false
 
     init() {
         // CourseProvider 依赖 environment，占位注入，onAppear 内重建
@@ -53,6 +61,8 @@ struct CoursePage: View {
                     onCreate: {
                         Task {
                             await provider.createSchedule(name: String(localized: "默认课表"))
+                            // 新课表的开学日期是今天，接着打开设置让用户改成真实的
+                            showScheduleSettings = true
                         }
                     }
                 )
@@ -74,31 +84,56 @@ struct CoursePage: View {
                   pageIndex >= scheduleConfig.totalWeeks else { return }
             pageIndex = scheduleConfig.totalWeeks - 1
         }
+        // 总周数改小（课表设置）后页码越界：落回末周
+        .onChange(of: provider.config?.totalWeeks) { _, total in
+            guard let total, !showVacationPage, pageIndex >= total else { return }
+            pageIndex = max(total - 1, 0)
+        }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
-            case .detail(let course):
+            case .detail(let course, let week):
                 CourseDetailSheet(
                     course: course,
                     config: provider.config ?? ScheduleConfig(),
-                    onClose: { activeSheet = nil },
-                    onEdit: { courseToEdit in
-                        activeSheet = .edit(courseToEdit)
-                    },
+                    courses: provider.courses,
+                    week: week,
+                    onEdit: { activeSheet = .edit($0) },
+                    onCopy: { activeSheet = .copy($0) },
                     onDelete: { courseId in
                         activeSheet = nil
                         Task { await provider.deleteCourse(id: courseId) }
                     }
                 )
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
             case .edit(let original):
                 NavigationStack {
-                    CourseEditPage(
-                        provider: provider,
-                        original: original,
-                        prefillDayOfWeek: nil,
-                        prefillSection: nil
-                    )
+                    CourseEditPage(provider: provider, original: original)
                 }
+            case .copy(let template):
+                NavigationStack {
+                    CourseEditPage(provider: provider, original: template, isCopy: true)
+                }
+            case .create:
+                NavigationStack {
+                    CourseEditPage(provider: provider, original: nil)
+                }
+            }
+        }
+        .sheet(isPresented: $showScheduleSettings) {
+            if let scheduleConfig = provider.config {
+                NavigationStack {
+                    ScheduleSettingsPage(provider: provider, schedule: scheduleConfig)
+                }
+            }
+        }
+        .sheet(isPresented: $showCourseStyle) {
+            NavigationStack {
+                CourseStyleSettingsPage()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成", role: .confirm) { showCourseStyle = false }
+                        }
+                    }
             }
         }
         .sheet(isPresented: $showCalendarExport) {
@@ -171,7 +206,8 @@ struct CoursePage: View {
     // MARK: - 顶栏
 
     /// 页内顶栏（根级导航栏隐藏，见 MainTabView）：布局对齐系统导航栏——
-    /// 前导翻周、居中标题菜单（回到本周/切换课表/管理）、尾随更多与添加；
+    /// 前导翻周、居中标题菜单（回到本周/切换课表/管理）、尾随更多（添加课程也收在里面：
+    /// 课表以看为主、课程几乎都来自教务导入，用户不要一点就加课的顶栏按钮）；
     /// 按钮用系统液态玻璃按钮样式
     private func headerBar(title: Text, subtitle: String, pageCount: Int) -> some View {
         HStack(spacing: 8) {
@@ -192,6 +228,12 @@ struct CoursePage: View {
             titleMenu(title: title, subtitle: subtitle)
             Spacer(minLength: 0)
 
+            // 右侧只有「…」：垫一个等大的隐形按钮与左侧两个翻周钮对称，标题保持居中
+            Button {} label: {
+                headerIcon("更多", systemImage: "ellipsis")
+            }
+            .hidden()
+            .accessibilityHidden(true)
             Menu {
                 Button {
                     showImportSheet = true
@@ -203,6 +245,11 @@ struct CoursePage: View {
                 } label: {
                     Label("导出课表", systemImage: "square.and.arrow.up")
                 }
+                Button {
+                    activeSheet = .create
+                } label: {
+                    Label("添加课程", systemImage: "plus")
+                }
                 Divider()
                 Button {
                     showRecolorConfirm = true
@@ -210,6 +257,17 @@ struct CoursePage: View {
                     Label("随机配色", systemImage: "paintpalette")
                 }
                 .disabled(provider.courses.isEmpty)
+                Button {
+                    showCourseStyle = true
+                } label: {
+                    Label("课程样式", systemImage: "square.grid.3x3")
+                }
+                Divider()
+                Button {
+                    showScheduleSettings = true
+                } label: {
+                    Label("课表设置", systemImage: "slider.horizontal.3")
+                }
                 Button {
                     showManagement = true
                 } label: {
@@ -224,11 +282,6 @@ struct CoursePage: View {
                 }
             } message: {
                 Text("为本课表的课程重新随机分配颜色：同一门课同色，不同课程不重复。手动选过的颜色会被替换。")
-            }
-            Button {
-                activeSheet = .edit(nil)
-            } label: {
-                headerIcon("添加课程", systemImage: "plus")
             }
         }
         .labelStyle(.iconOnly)
@@ -249,7 +302,8 @@ struct CoursePage: View {
         }
     }
 
-    /// 标题菜单（对应系统 toolbarTitleMenu 交互）：周次标题 + 日期副标题
+    /// 标题菜单（对应系统 toolbarTitleMenu 交互）：周次标题 + 日期副标题。
+    /// 回到本周 / 跳到任意一周（不用连点翻周）/ 切换课表 / 管理课表
     private func titleMenu(title: Text, subtitle: String) -> some View {
         Menu {
             Button {
@@ -257,6 +311,25 @@ struct CoursePage: View {
             } label: {
                 Label("回到本周", systemImage: "calendar.badge.clock")
             }
+            .disabled(pageIndex == todayPageIndex)
+            if let scheduleConfig = provider.config {
+                Picker(selection: weekSelection) {
+                    ForEach(1...max(scheduleConfig.totalWeeks, 1), id: \.self) { week in
+                        if week == provider.currentWeek {
+                            Text("第 \(week) 周 · 本周").tag(week - 1)
+                        } else {
+                            Text("第 \(week) 周").tag(week - 1)
+                        }
+                    }
+                    if showVacationPage {
+                        Text("放假中").tag(scheduleConfig.totalWeeks)
+                    }
+                } label: {
+                    Label("选择周次", systemImage: "calendar")
+                }
+                .pickerStyle(.menu)
+            }
+            Divider()
             Picker(selection: scheduleSelection) {
                 ForEach(provider.schedules, id: \.id) { schedule in
                     (schedule.semesterName.isEmpty ? Text("默认课表") : Text(verbatim: schedule.semesterName))
@@ -285,10 +358,23 @@ struct CoursePage: View {
                 Text(verbatim: subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .minimumScaleFactor(0.85)
             }
             .lineLimit(1)
         }
         .buttonStyle(.plain)
+    }
+
+    /// 标题菜单的周次选择：选中即翻到该周
+    private var weekSelection: Binding<Int> {
+        Binding(
+            get: { pageIndex },
+            set: { index in
+                withAnimation(config.pageAnimation) {
+                    pageIndex = index
+                }
+            }
+        )
     }
 
     /// 标题菜单的课表选择绑定：选中即切换
@@ -303,21 +389,21 @@ struct CoursePage: View {
     }
 
     /// 导航副标题：今天日期 · 周次状态（未开学/放假中/本周/当前第 N 周）。
-    /// 「放假中」描述今天而非所看的页：假期里翻回各周也照样显示（同 Flutter 顶栏假期徽章）
+    /// 「放假中」描述今天而非所看的页：假期里翻回各周也照样显示（同 Flutter 顶栏假期徽章）。
+    /// 看别的周时状态较长，日期省掉星期，免得被两侧按钮挤成省略号
     private func subtitle(_ scheduleConfig: ScheduleConfig, visibleWeek: Int, isOnVacation: Bool) -> String {
-        let today = Date().formatted(Date.FormatStyle.dateTime.month().day().weekday(.abbreviated).beijingTime)
-        let status: String
+        let dateStyle = Date.FormatStyle.dateTime.month().day()
+        let withWeekday = Date().formatted(dateStyle.weekday(.abbreviated).beijingTime)
         // 与 getCurrentWeek 同一口径：周一开学时，开学前一天的周日已属第 1 周（网格第 1 周周日列）
         if scheduleConfig.teachingWeek(of: Date()) < 1 {
-            status = String(localized: "未开学")
+            return "\(withWeekday) · " + String(localized: "未开学")
         } else if isOnVacation {
-            status = String(localized: "放假中")
+            return "\(withWeekday) · " + String(localized: "放假中")
         } else if visibleWeek == scheduleConfig.getCurrentWeek() {
-            status = String(localized: "本周")
-        } else {
-            status = String(localized: "当前第 \(scheduleConfig.getCurrentWeek()) 周")
+            return "\(withWeekday) · " + String(localized: "本周")
         }
-        return "\(today) · \(status)"
+        let dateOnly = Date().formatted(dateStyle.beijingTime)
+        return "\(dateOnly) · " + String(localized: "当前第 \(scheduleConfig.getCurrentWeek()) 周")
     }
 
     /// 网格体：节次列 + 横向翻周 TabView；行高由调用方定
@@ -349,9 +435,12 @@ struct CoursePage: View {
                         rowHeight: rowHeight,
                         style: style,
                         onTapCourse: { course in
-                            activeSheet = .detail(course)
+                            activeSheet = .detail(course, week: week)
                         }
                     )
+                    .overlay {
+                        emptyWeekHint(week: week)
+                    }
                     .tag(week - 1)
                 }
                 if showVacationPage {
@@ -361,6 +450,22 @@ struct CoursePage: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: gridHeight)
+        }
+    }
+
+    /// 某周没有课时网格中央的提示（不拦截翻页手势）
+    @ViewBuilder
+    private func emptyWeekHint(week: Int) -> some View {
+        if provider.courses.isEmpty {
+            Text("课表里还没有课程")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .allowsHitTesting(false)
+        } else if !provider.courses.contains(where: { $0.isActive(inWeek: week) }) {
+            Text("第 \(week) 周没有课")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .allowsHitTesting(false)
         }
     }
 
@@ -379,13 +484,19 @@ struct CoursePage: View {
 
     // MARK: - 翻周
 
-    /// 落到今天所在的页：放假中直接进放假页（同 Flutter _indexForToday，不再先停末周），
-    /// 否则当前教学周（学期前第 1 周、学期后末周）。冷启动、切换课表、「回到本周」共用
-    private func resetToToday() {
-        guard let scheduleConfig = provider.config else { return }
-        let target = showVacationPage
+    /// 今天所在的页：放假中是放假页（同 Flutter _indexForToday，不再先停末周），
+    /// 否则当前教学周（学期前第 1 周、学期后末周）
+    private var todayPageIndex: Int {
+        guard let scheduleConfig = provider.config else { return 0 }
+        return showVacationPage
             ? scheduleConfig.totalWeeks
             : min(max(provider.currentWeek - 1, 0), scheduleConfig.totalWeeks - 1)
+    }
+
+    /// 落到今天所在的页。冷启动、切换课表、「回到本周」共用
+    private func resetToToday() {
+        guard provider.config != nil else { return }
+        let target = todayPageIndex
         withAnimation(config.pageAnimation) {
             pageIndex = target
         }

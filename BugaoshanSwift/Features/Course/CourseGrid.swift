@@ -131,7 +131,9 @@ struct CourseGridGutter: View {
 }
 
 /// 天列组（仅天列，不带节次列）：供整页使用，也可被按周分页复用；
-/// 每分钟刷新，今天的当前节课程高亮
+/// 每分钟刷新，今天的当前节课程高亮。
+/// 空白格不可点、课程卡没有长按菜单：课表主要用来看，课程几乎都来自教务导入，
+/// 一点就进新建/编辑容易误触（用户否决过点空白格加课、长按编辑/删除）
 struct CourseGridDayColumns: View {
     let courses: [Course]
     let config: ScheduleConfig
@@ -316,7 +318,8 @@ struct CourseCardView: View {
                         .frame(width: 3)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(course.name)
+                    // 课名、教师同主页去噪：去掉教务课序号「 (01)」与主讲标记「*」，多位教师只显示第一位加「等」
+                    Text(course.homeDisplayName)
                         .font(.system(size: style.cardFontSize, weight: isCurrent ? .bold : .semibold))
                         .foregroundStyle(textColor)
                         .lineLimit(6)
@@ -327,7 +330,7 @@ struct CourseCardView: View {
                             detailText(course.location, lines: 4)
                         }
                         if !course.teacher.isEmpty, detailLineBudget >= 2, style.showTeacherName {
-                            detailText(course.teacher, lines: 2)
+                            detailText(course.homeDisplayTeacher, lines: 2)
                         }
                         if detailLineBudget >= 3, style.showWeeks {
                             detailText(weekRangeText, lines: 4)

@@ -5,46 +5,6 @@ import SwiftUI
 // 配置在服务端是整体替换（PUT /config）。每个编辑表单从已保存的配置复制一份草稿，只改自己负责的
 // 部分，点「保存」才写回；有未保存修改时下滑关闭被拦下，「取消」先确认放弃
 
-// MARK: - 编辑表单外壳
-
-/// 取消/保存工具栏 + 未保存修改拦截（两个编辑表单共用）
-private struct ChingaoEditorChrome: ViewModifier {
-    let title: LocalizedStringKey
-    let isDirty: Bool
-    let canSave: Bool
-    let saving: Bool
-    let save: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var confirmDiscard = false
-
-    func body(content: Content) -> some View {
-        content
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消", role: .cancel) {
-                        if isDirty { confirmDiscard = true } else { dismiss() }
-                    }
-                    .disabled(saving)
-                    .confirmationDialog("放弃未保存的修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                        Button("放弃修改", role: .destructive) { dismiss() }
-                        Button("继续编辑", role: .cancel) {}
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if saving {
-                        ProgressView()
-                    } else {
-                        Button("保存", role: .confirm, action: save)
-                            .disabled(!isDirty || !canSave)
-                    }
-                }
-            }
-            .interactiveDismissDisabled(isDirty || saving)
-    }
-}
-
 // MARK: - 跑步配置（场地、路线、参数）
 
 struct ChingaoConfigEditor: View {
@@ -81,7 +41,7 @@ struct ChingaoConfigEditor: View {
                     }
                 }
             }
-            .modifier(ChingaoEditorChrome(
+            .modifier(DraftEditorChrome(
                 title: "跑步配置", isDirty: draft.differs(from: original),
                 canSave: draft.blockingProblem == nil, saving: saving, save: save))
             .task {
@@ -325,7 +285,7 @@ struct ChingaoScheduleEditor: View {
                     }
                 }
             }
-            .modifier(ChingaoEditorChrome(
+            .modifier(DraftEditorChrome(
                 title: "定时", isDirty: isDirty,
                 canSave: draft.blockingProblem == nil, saving: saving, save: save))
             .animation(.default, value: schedule.enabled)

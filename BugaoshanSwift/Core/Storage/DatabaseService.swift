@@ -339,8 +339,10 @@ actor DatabaseService {
     }
 
     /// 纯内存：缓存任一课程冲突
+    /// excludeId 排除的是已有课程（编辑时排除自身）。旧写法把它传给 conflicts(with:excludeId:)，
+    /// 那里比较的是参数 course 的 id——编辑时恰好等于 excludeId，于是永远判不出冲突
     func hasConflict(_ course: Course, excludeId: String? = nil) -> Bool {
-        coursesCache.contains { $0.conflicts(with: course, excludeId: excludeId) }
+        coursesCache.contains { $0.id != excludeId && $0.conflicts(with: course) }
     }
 
     /// 危险区：清空全部课表数据

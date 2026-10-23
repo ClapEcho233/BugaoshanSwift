@@ -114,6 +114,12 @@ final class CourseProvider: ObservableObject {
         await database.hasConflict(course, excludeId: excludeId)
     }
 
+    /// 某个课表的课程（当前课表直接取内存，其他课表读库；课表设置据此限定总周数下限）
+    func courses(ofSchedule id: String) async -> [Course] {
+        if id == currentScheduleId { return courses }
+        return (try? await database.getCoursesAsync(scheduleId: id)) ?? []
+    }
+
     // MARK: - 课表 CRUD
 
     func createSchedule(name: String, totalWeeks: Int = 20) async {
