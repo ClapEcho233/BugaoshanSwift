@@ -44,18 +44,6 @@ struct NetworkDevicePage: View {
             .pageRefreshable {
                 await load()
             }
-            .confirmationDialog(
-                confirmOffline.map { "下线 \($0.ip)？" } ?? "下线设备？",
-                isPresented: Binding(get: { confirmOffline != nil }, set: { if !$0 { confirmOffline = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button("下线", role: .destructive) {
-                    if let device = confirmOffline {
-                        confirmOffline = nil
-                        Task { await offline(device) }
-                    }
-                }
-            }
     }
 
     private var deviceList: some View {
@@ -98,6 +86,20 @@ struct NetworkDevicePage: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(.red)
+                        // 挂在该行按钮上，气泡从按钮弹出
+                        .confirmationDialog(
+                            "下线 \(device.ip)？",
+                            isPresented: Binding(
+                                get: { confirmOffline?.id == device.id },
+                                set: { if !$0 { confirmOffline = nil } }
+                            ),
+                            titleVisibility: .visible
+                        ) {
+                            Button("下线", role: .destructive) {
+                                confirmOffline = nil
+                                Task { await offline(device) }
+                            }
+                        }
                     }
                 }
                 .padding(.vertical, 2)

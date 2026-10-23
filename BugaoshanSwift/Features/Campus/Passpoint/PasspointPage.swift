@@ -13,7 +13,6 @@ struct PasspointPage: View {
     @State private var loadErrorMessage: String?
     @State private var operationMessage: String?
     @State private var cancellingMac: String?
-    @State private var pendingCancel: PasspointDevice?
     @State private var showAddSheet = false
     @State private var privacyHidden = true
 
@@ -36,23 +35,6 @@ struct PasspointPage: View {
             PasspointAddSheet(api: api) {
                 Task { await load(force: true) }
             }
-        }
-        .confirmationDialog(
-            "取消无感认证",
-            isPresented: Binding(
-                get: { pendingCancel != nil },
-                set: { if !$0 { pendingCancel = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("取消无感认证", role: .destructive) {
-                if let device = pendingCancel {
-                    Task { await cancel(device) }
-                }
-            }
-            Button("取消", role: .cancel) { pendingCancel = nil }
-        } message: {
-            Text("确定要取消该设备的无感认证吗？\nMAC 地址: \(pendingCancel?.userMac ?? "")")
         }
         .alert(
             "操作结果",
@@ -119,7 +101,7 @@ struct PasspointPage: View {
                         isCancelling: cancellingMac == device.userMac,
                         disabled: cancellingMac != nil
                     ) {
-                        pendingCancel = device
+                        Task { await cancel(device) }
                     }
                 }
                 Button {
@@ -208,7 +190,10 @@ private struct PasspointDeviceRow: View {
     let device: PasspointDevice
     let isCancelling: Bool
     let disabled: Bool
+    /// 用户在确认对话框里确认取消后调用
     let onCancel: () -> Void
+
+    @State private var confirmCancel = false
 
     private var expireText: String {
         guard let date = device.macExpireTime else { return String(localized: "最长有效期6年") }
@@ -252,7 +237,9 @@ private struct PasspointDeviceRow: View {
                 }
             }
             Spacer()
-            Button(action: onCancel) {
+            Button {
+                confirmCancel = true
+            } label: {
                 if isCancelling {
                     ProgressView().controlSize(.small)
                 } else {
@@ -262,6 +249,13 @@ private struct PasspointDeviceRow: View {
             }
             .buttonStyle(.borderless)
             .disabled(disabled)
+            // 挂在该行按钮上，气泡从按钮弹出
+            .confirmationDialog("取消无感认证", isPresented: $confirmCancel, titleVisibility: .visible) {
+                Button("取消无感认证", role: .destructive, action: onCancel)
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("确定要取消该设备的无感认证吗？\nMAC 地址: \(device.userMac)")
+            }
         }
         .padding(.vertical, 2)
     }

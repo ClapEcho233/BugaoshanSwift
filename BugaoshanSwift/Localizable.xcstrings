@@ -1648,16 +1648,6 @@
         }
       }
     },
-    "下线设备？" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Take this device offline?"
-          }
-        }
-      }
-    },
     "下课时间" : {
       "localizations" : {
         "en" : {

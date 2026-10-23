@@ -219,17 +219,19 @@ struct ProfilePage: View {
                         confirmLogout = true
                     }
                     .frame(maxWidth: .infinity)
+                    // 对话框挂在按钮上：iOS 26+ 以气泡形式从来源视图弹出，
+                    // 挂在 List 上会从页底弹出、压住 tab bar
+                    .confirmationDialog("退出统一身份认证登录？", isPresented: $confirmLogout, titleVisibility: .visible) {
+                        Button("退出登录", role: .destructive) {
+                            Task { await environment.logout() }
+                        }
+                    }
                 }
             }
         }
         // 下拉刷新资料与标签（未登录时 fetchUserInfo 直接返回）
         .pageRefreshable {
             await environment.fetchUserInfo()
-        }
-        .confirmationDialog("退出统一身份认证登录？", isPresented: $confirmLogout, titleVisibility: .visible) {
-            Button("退出登录", role: .destructive) {
-                Task { await environment.logout() }
-            }
         }
         .sheet(isPresented: $showLogin) {
             NavigationStack {
@@ -386,20 +388,21 @@ struct SoftwareSettingsPage: View {
                     }
                 }
                 .disabled(isWiping)
+                // 挂在按钮上，气泡从按钮弹出
+                .confirmationDialog("清除所有数据？", isPresented: $confirmWipe, titleVisibility: .visible) {
+                    Button("清除所有数据", role: .destructive) {
+                        Task { await wipeAllData() }
+                    }
+                    Button("取消", role: .cancel) {}
+                } message: {
+                    Text("课表、凭据与设置将被永久删除，且无法恢复。")
+                }
             } footer: {
                 Text("退出登录并删除本机全部课表、账号与个性化设置。")
             }
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("清除所有数据？", isPresented: $confirmWipe, titleVisibility: .visible) {
-            Button("清除所有数据", role: .destructive) {
-                Task { await wipeAllData() }
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("课表、凭据与设置将被永久删除，且无法恢复。")
-        }
     }
 
     /// 危险区（software_setting_page.dart 清除所有数据）：

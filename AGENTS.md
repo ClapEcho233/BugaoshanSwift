@@ -283,7 +283,7 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 ### SwiftUI / iOS 27 实测坑
 
 - List 行内复合布局里不要用 `Label`（放进 HStack 或 LabeledContent 值位会吞标题、行高暴涨、图标被放大成行图标尺寸）：手排 `Image + Text`，参考 `CcylPages.swift` 的 `CcylInfoRow`；小状态点用 `Circle().frame(width: 8, height: 8)`。整行就是一个 Label 时照常用
-- `confirmationDialog` 在 iOS 26+ 是从来源视图弹出的气泡：挂在触发它的按钮上，挂页面根部会指向顶部卡片
+- `confirmationDialog` 在 iOS 26+ 是从来源视图弹出的气泡：挂在触发它的按钮上，挂页面根部会指向顶部卡片，或从页底弹出、压住 tab bar（「我的」页退出登录踩过，2026-10-23 连同设置页清除数据、报修撤回、校园网设备下线、无感认证取消一并改到按钮上）。列表里每行一个按钮时，对话框挂在该行按钮上，`isPresented` 用 `Binding(get: { pending?.id == item.id }, set: …)`，或把确认状态下放到行视图里
 - List 增删行后，变动处与上一行之间可能漏出一条 1px 页面底色（看着像残留的通栏分隔线，滚动也不消失；重新进页面就没了）：是亚像素取整问题，那一格比应有位置少了一个像素。与动画、编辑态、ForEach 身份、分区 `.id` 都无关（逐一实测排除过）。Dock 设置页让预览、分区页眉与行内容的高度向上取整到整点后消失（`.integralHeight()`，定义在 `App/ListPageSupport.swift`）；分区起点此后仍是 280.667pt，所以起作用的多半是行内容取整。不增删行也会出现：二课详情页「报名时间」的值折成两行后，下一行上方常驻一条通栏线（2026-10-22），`CcylInfoRow` 自带 `.integralHeight()` 后消失。验证方法：`xcrun simctl io booted screenshot` 后逐像素扫分区内是否有整行底色（是 `(242,242,247)` 页面底色就是这个问题，分隔线色是 `(232,232,232)` 且内缩）
 - `List(selection:)` 绑 `ObservableObject` 属性的投影（`$store.selectedIds`）时，勾选只改列表自己的显示、不回写 store（二课成绩单底栏计数一直是 0）：改用显式 `Binding(get:set:)`
 - 切换选择模式的动画坑（二课成绩单 2026-10-23 逐帧实测）：① 系统编辑态（`editMode` + `List(selection:)`）让行首勾选圈滑入、行变窄，多行标题当场重新折行、跳一下——要稳就别改行宽，在行尾固定宽度的一栏里叠放两种内容只换透明度；② 选择时插入/移除 `safeAreaBar` 会改底部安全区，tab bar 下的滚动边缘模糊在动画结束后才跳到新位置，整条模糊带一闪、底部几行跟着跳，临时操作栏改用 `.overlay(alignment: .bottom)`（不要 `.move(edge: .bottom)` 转场：玻璃按钮滑过 tab bar 的玻璃会糊成一团，用缩放 + 淡入）；③ 给操作栏让滚动余量不能用 `contentMargins`/inset：滚动视图不给 inset 变化做动画，滚到底时退出选择内容会瞬间回弹，改为列表末尾一个只在选择时存在的透明占位行（行的增删列表会带动画）；④ 导航栏按钮标签是纯 `Text` 时换字（选择/完成）走 UIKit 的标题替换，胶囊里的字整个淡出再淡入，改为两段 Text 叠放只换透明度。点按时字变淡几帧是系统玻璃按钮的按下高亮，不是 bug

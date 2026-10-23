@@ -532,6 +532,15 @@ struct RepairDetailPage: View {
                             } label: {
                                 Label("撤回工单", systemImage: "arrow.uturn.backward")
                             }
+                            // 挂在按钮上，气泡从按钮弹出
+                            .confirmationDialog("撤回该工单？", isPresented: $showWithdrawConfirm, titleVisibility: .visible) {
+                                Button("撤回", role: .destructive) {
+                                    Task {
+                                        try? await api.withdrawTicket(id: ticketId)
+                                        await load()
+                                    }
+                                }
+                            }
                         }
                         if detail.canEvaluate {
                             Button {
@@ -566,14 +575,6 @@ struct RepairDetailPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await load()
-        }
-        .confirmationDialog("撤回该工单？", isPresented: $showWithdrawConfirm, titleVisibility: .visible) {
-            Button("撤回", role: .destructive) {
-                Task {
-                    try? await api.withdrawTicket(id: ticketId)
-                    await load()
-                }
-            }
         }
         .sheet(isPresented: $showEvaluate) {
             NavigationStack {
