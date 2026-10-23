@@ -305,8 +305,18 @@ struct CcylApiService {
 
     // MARK: - API 表面（转发到 CcylService 静态方法）
 
-    func searchActivities(pageNum: Int = 1, pageSize: Int = 10, name: String = "") async throws -> [CyclActivity] {
-        try await run { try await CcylService.searchActivities(token: $0, pageNum: pageNum, pageSize: pageSize, name: name) }
+    /// 筛选取值同 H5 活动库页：status SIGNUPING/DOING/SUBSCRIBED/UNSUBSCRIBE、quality 五育代码、
+    /// scoreType/level 取字典 value、order star/classHour/avgRank（均降序），空串 = 不限
+    func searchActivities(
+        pageNum: Int = 1, pageSize: Int = 10, name: String = "",
+        status: String = "", quality: String = "", scoreType: String = "", level: String = "", order: String = ""
+    ) async throws -> [CyclActivity] {
+        try await run {
+            try await CcylService.searchActivities(
+                token: $0, pageNum: pageNum, pageSize: pageSize, name: name,
+                level: level, scoreType: scoreType, order: order, status: status, quality: quality
+            )
+        }
     }
 
     func getMyActivities(pageNum: Int = 1, pageSize: Int = 10) async throws -> [CyclActivity] {

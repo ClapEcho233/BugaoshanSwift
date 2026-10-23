@@ -123,6 +123,7 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 - 字段语义拿不准时去 H5 前端源码查判定逻辑：移动 UA 可直接下载 JS（如 `xsc.scu.edu.cn/QEPhone/Phone/static/js/`，manifest 里有 chunk 表），grep 端点名即可；查不到宁可不展示
 - H5 里 `this.$qs.stringify({model: obj})` 是 qs 方括号嵌套表单（`model[Id]=…&model[FileList][0][Address]=…`），**不是** JSON 字符串：照抄成 `model=<JSON>` 服务端绑定不到字段（综测签到曾因此对所有签到方式都报「没有活动信息」）。移植这类提交用 `QsFormEncoding`（复刻 qs 默认选项，单测期望值已用真实 qs 6.x 核对）；同理，H5 axios 发 FormData 时会删掉手设的 Content-Type，实际是 multipart
 - 综测五育活动数**自算，不用** `GetIndex.FiveEduColumn`（服务端统计与实际签到对不上）：已报名，且需要签到的已签到、需要签退的已签退才计入，实现为 `QeFiveEduTally.byAcademicYear(getAllParticipatedActivities())`；活动列表 status 1=可参与、2=已参与。将来若发现能直接标明「已计入」的字段，改用它并告知用户
+- 二课（dekt.scu.edu.cn/ccyl-api）字段实测（2026-10-22，H5 前端 `ccylmp/static/js/pages-main-activity-*.js` 对照）：活动系列（list-activity-library）星级/级别叫 `star`/`level`，具体活动（list-mine、get-detail、系列下的 activities）叫 `activityStar`/`activityLevel`，星级代码 `A0N` = N 星（H5 取 `star.substr(2)`），级别 A1 院级/A2 校级/A3 省级/A4 国家级/A5 市级；活动 `status` A03 报名中、A04 进行中（组织方点了开始）、A05 已结束，`statusName` 为中文，组织方常不点开始/结束，所以除 A05 外按报名/活动时段判断（`CcylPhase`）。系列的 `doing` 是「有未结束的活动」，H5 文案 进行中 / 已预约 / 可预约——旧版把 `doing=false` 译成「已结束」是错的。字典（SCORE_TYPE 能力类型、ACTIVITY_LEVEL）项是 `{name, value}`，`code` 恒为 null。list-mine/list-credit/list-ordered 不给总数、各页 10 条且顺序无规律，要逐页拉全（`CcylPaging.fetchAll`）；成绩单 `activityId` 与 list-mine 同一 ID 空间，`creditStatus` C0 = 发放
 - 正则移植坑：HTML 属性值要按引号类型分组匹配——单引号属性（`value='…'`）内可合法含双引号（JSON），`[^'"]*` 会截断，须用 `([^']*)`；zhjw `xkxx` 数组元素是多门课的 map，需遍历全部 key/value
 - **已知环境限制（非代码 bug）**：service.scu.edu.cn、dekt.scu.edu.cn 的创宇盾 WAF 按出口 IP 拦截（HTTP 483，与 UA/客户端无关），代理/VPN 下办事大厅、无感认证、第二课堂绑定不可用，校园网/移动数据正常；App 对 483 已给「断代理换网」提示
 
@@ -176,6 +177,16 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 - 真实树形态（2026-10 网安方案实测）：根级混着课程组 002（通用英语、美育等，直接挂课程或无课程）与大类 001；大类下通常只有一个与父级数字完全相同的「必修」/「选修」组再挂课程，另有「选修(最低修读学分:0)」这种无子节点的空组。`PlanOutline` 展开时跳过唯一的中间层、丢掉 0 学分空组，确有多个子组才出小标题（单测 `PlanCompletionTests` 覆盖）。课程节点 `sfwc` 恒为否、`yxxf/zsxf` 为空，通过与否只能看 rawName 图标（`fa-smile-o green` 通过 / `fa-meh-o light-grey` 未修）；课程名后的学期是培养方案的**计划学期**，不是实际修读学期（已过课程的成绩日期可早于它），不要据此推断「在修」
 - 摘要「计入学分」= 各根模块 min(已获, 最低) 之和：某模块超出的学分不抵别的模块缺口，所以「还差」= 各模块缺口之和，与「合计 − 计入」一致
 - 展开不用系统 `DisclosureGroup`：它只给可展开行加箭头，可展开与不可展开（美育等）行的学分、进度条右端对不齐。现为 Button 行 + 自绘箭头列（不可展开行隐藏占位），Button 内文字显式 `Color.primary/secondary`；课程行按模块图标列宽缩进，课程号放不下就省掉（`ViewThatFits`），不截断学期
+
+### 第二课堂（`Features/Campus/Ccyl/`）
+
+- 2026-10-22 用户要求「优化二课页的所有 UI」后重做（`CcylPages` 外壳与列表 tab、`CcylDetailPages` 两个详情、`CcylCreditPage` 成绩单、`CcylComponents` 共用组件；展示口径在 `CcylModels` 末尾，单测 `CcylDisplayTests`）。旧版问题：系列状态把「可预约」误标「已结束」、系列下未开始的活动也标「已结束」，成绩单学时统计只算第一页 10 条，已报名列表无序、每行都挂「已结束」，「已预约」为空时整页白底无提示，长描述把系列下的活动挤到页底
+- 外壳：未绑定时页内一步「绑定第二课堂」（授权码由统一认证登录态后台换取，原先多一个 sheet 和「打开统一认证授权页」按钮，实际不打开网页）。tab 为 活动 / 已报名 / 已预约 / 成绩单（原「活动搜索 / 我参与的活动 / 预约的活动」过长）。已报名与成绩单交叉引用，数据放页面级 `CcylStore`；成绩单的「选择」挂在页面 toolbar（tab 内容的导航偏好传不到外层导航栏）
+- 活动 tab：顶栏 = 搜索框 + 玻璃圆形筛选菜单（五育 / 能力类型 / 级别 / 排序，取值同 H5 活动库）+ 状态分段（全部 / 报名中 / 进行中，服务端筛选）。系列行 = 五育图标块（德旗、智灯泡、体跑步、美调色板、劳锤子，各一色）+ 名称 + 主办方·级别 + 五育·「★ N」·学时；只标「进行中/已预约」，不标默认态。列表星级用紧凑「★ N」，五颗星只在详情页。滚到底自动翻页
+- 已报名 tab：自动签到开关（两行文字，页脚写明只在 App 打开时运行）→ 进行中 / 即将开始 / 已结束三组（`CcylSessionOrder`：未结束按开始正序，已结束倒序）。活动行 = 主页同款日期块（按阶段着色，已结束灰）+ 名称 + 星期与时段 + 去掉「四川省成都市XX区」的地点 + 签到要求/本机签到结果 +「学时已发放」（成绩单里有这场活动的 C0 记录）。已结束分区内不再逐行标「已结束」；不推断「漏签」（可能在官方小程序签过）
+- 活动详情：海报（H5 同款头图；比例不一，完整显示 + 同图模糊铺底，点开看原图，加载失败整块隐去）→ 标题 + 阶段/已报名/级别/五育徽标 → 学时 | 星级 | 名额 三栏 →「时间地点」（「10月25日 周日 18:30–23:00」，地点点按用苹果地图打开，坐标是 gcj02、国内苹果地图同坐标系）→ 签到区 →「活动信息」（电话可拨）→ 可展开的活动介绍。底栏按 H5 规则（未报名且 A03，或 A04 且在报名期内）：可报名「报名」，报名期外为不可点的「X 开始报名 / 报名已截止」，已报名或已结束不占底栏；取消报名仍在列表末尾 + 二次确认（同前）。**未报名时不显示两列签到区**（服务端必拒），改为「时间地点」里一行「签到要求」；已报名或本机签过才显示两列签到区（布局同前）
+- 系列详情：头部（五育图标 + 名称 + 主办方·级别）+ 学时 | 星级 | 活动场数 →「活动安排」排在介绍之前 → 介绍 → 系列信息（负责人、指导老师电话可拨）。「预约」= 本系列发布新活动时通知（H5 只在系列还没有活动时显示「我要预约」）：没有活动时是底部通栏主操作；已有活动时退到末尾一行「预约本系列」；已预约为末尾红字「取消预约」+ 二次确认（撤销型操作不占底栏）
+- 成绩单：「已获学时」大数字 + 记录数 → 能力类型 4 列网格（字典拉到时列全部 11 类，没学时的淡显，同综测五育统计）→ 按学年分组（9 月起算，分区标题带该学年学时）→ 行尾绿色「+N」。只统计 C0（发放）。多选：导航栏「选择」→ 每行尾的「+N」原地换成勾选圈（不用系统编辑态，见「SwiftUI / iOS 27 实测坑」），tab bar 上方浮出「全选 / 导出 N 条到邮箱」。导出是**铺满宽度的 large sheet**（2026-10-23 用户拍板，半屏浮动 sheet 会从左往右漂，见「SwiftUI / iOS 27 实测坑」）：接收邮箱（记住上次输入，没填过时自动弹键盘，一滚动就收起）→「导出内容」记录数 | 学时 | 能力类型三栏 + 按能力类型分项 →「记录」列出所选记录（带年份的日期、行尾「+N」）；用户要求大弹窗里加上要发送内容的概览，免得显得空。sheet 与结果提示挂在 `CcylPage`，状态在 `CcylStore`。2026-10-23 用户反馈连点「选择」时下方「各种闪烁和跳跃」，录屏逐帧查出四处并已修（录法：`simctl io recordVideo` + ffmpeg 按 30fps 拆帧拼图、相邻帧灰度差找突变帧）
 
 ### 原生化 ≠ 全部塞进列表
 
@@ -252,7 +263,10 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 
 - List 行内复合布局里不要用 `Label`（放进 HStack 或 LabeledContent 值位会吞标题、行高暴涨、图标被放大成行图标尺寸）：手排 `Image + Text`，参考 `CcylPages.swift` 的 `CcylInfoRow`；小状态点用 `Circle().frame(width: 8, height: 8)`。整行就是一个 Label 时照常用
 - `confirmationDialog` 在 iOS 26+ 是从来源视图弹出的气泡：挂在触发它的按钮上，挂页面根部会指向顶部卡片
-- List 增删行后，变动处与上一行之间可能漏出一条 1px 页面底色（看着像残留的通栏分隔线，滚动也不消失；重新进页面就没了）：是亚像素取整问题，那一格比应有位置少了一个像素。与动画、编辑态、ForEach 身份、分区 `.id` 都无关（逐一实测排除过）。Dock 设置页让预览、分区页眉与行内容的高度向上取整到整点后消失（`SettingsPages.swift` 的 `IntegralHeightLayout` / `.integralHeight()`）；分区起点此后仍是 280.667pt，所以起作用的多半是行内容取整。验证方法：`xcrun simctl io booted screenshot` 后逐像素扫分区内是否有整行底色
+- List 增删行后，变动处与上一行之间可能漏出一条 1px 页面底色（看着像残留的通栏分隔线，滚动也不消失；重新进页面就没了）：是亚像素取整问题，那一格比应有位置少了一个像素。与动画、编辑态、ForEach 身份、分区 `.id` 都无关（逐一实测排除过）。Dock 设置页让预览、分区页眉与行内容的高度向上取整到整点后消失（`.integralHeight()`，定义在 `App/ListPageSupport.swift`）；分区起点此后仍是 280.667pt，所以起作用的多半是行内容取整。不增删行也会出现：二课详情页「报名时间」的值折成两行后，下一行上方常驻一条通栏线（2026-10-22），`CcylInfoRow` 自带 `.integralHeight()` 后消失。验证方法：`xcrun simctl io booted screenshot` 后逐像素扫分区内是否有整行底色（是 `(242,242,247)` 页面底色就是这个问题，分隔线色是 `(232,232,232)` 且内缩）
+- `List(selection:)` 绑 `ObservableObject` 属性的投影（`$store.selectedIds`）时，勾选只改列表自己的显示、不回写 store（二课成绩单底栏计数一直是 0）：改用显式 `Binding(get:set:)`
+- 切换选择模式的动画坑（二课成绩单 2026-10-23 逐帧实测）：① 系统编辑态（`editMode` + `List(selection:)`）让行首勾选圈滑入、行变窄，多行标题当场重新折行、跳一下——要稳就别改行宽，在行尾固定宽度的一栏里叠放两种内容只换透明度；② 选择时插入/移除 `safeAreaBar` 会改底部安全区，tab bar 下的滚动边缘模糊在动画结束后才跳到新位置，整条模糊带一闪、底部几行跟着跳，临时操作栏改用 `.overlay(alignment: .bottom)`（不要 `.move(edge: .bottom)` 转场：玻璃按钮滑过 tab bar 的玻璃会糊成一团，用缩放 + 淡入）；③ 给操作栏让滚动余量不能用 `contentMargins`/inset：滚动视图不给 inset 变化做动画，滚到底时退出选择内容会瞬间回弹，改为列表末尾一个只在选择时存在的透明占位行（行的增删列表会带动画）；④ 导航栏按钮标签是纯 `Text` 时换字（选择/完成）走 UIKit 的标题替换，胶囊里的字整个淡出再淡入，改为两段 Text 叠放只换透明度。点按时字变淡几帧是系统玻璃按钮的按下高亮，不是 bug
+- **iOS 27.0 模拟器上所有「两侧留边的浮动 sheet」出现时会从左往右漂**（2026-10-23 用户反馈二课「导出到邮箱」弹窗「从偏左一点的地方开始往上的时候向右到达居中位置」，录屏 60fps 逐帧量 sheet 左右边缘）：起始帧宽度已是最终宽度、x≈1pt（应为 8pt 左右的两侧留边），约 0.2 秒内随上升滑回居中。App 里所有 medium/height 检测点的 sheet 都这样（课程详情、校历导出等），**纯 UIKit**（`UIViewController` + `sheetPresentationController.detents = [.medium()]`，不经 SwiftUI）也一样，所以是系统转场，不是页面代码。实测无效：sheet 挂到 TabView 外层、`.presentationPlacement(.center)`（iOS 27 新 API）、`.height()` 检测点、`.formSheet`、`prefersPageSizing = false`、`widthFollowsPreferredContentSizeWhenEdgeAttached`；`preferredTransition = .zoom` 会无视检测点变成全高 sheet。铺满宽度的 large sheet 是笔直上升的、不漂。真机 27.1 上是否同样未验证。用户在意这段漂移的地方改用 large sheet 并补足内容（二课导出到邮箱），当时另一个方案是带输入框的 alert（居中弹出、不漂），用户选了全宽弹窗
 - 与系统灰底控件（如 compact DatePicker）并排的 `.bordered` 按钮不要 `.tint(.primary)`：tint 会把底色染成 primary 低透明度填充、深一档；要黑字就用 `.foregroundStyle(.primary)`
 - `ShapeStyle` 没有 `.accent` 成员，用 `Color.accentColor`；tab bar 收起用 `.tabBarMinimizeBehavior`
 - 修饰符挂在空视图上不占位：`if let x { Text(x) }` 再 `.frame(width: 34)`，x 为 nil 时整列消失，网格里那一行整体左移。定宽列先垫 `Color.clear.frame(width: w, height: 0)` 再叠内容（校历 `GridColumns.column`）

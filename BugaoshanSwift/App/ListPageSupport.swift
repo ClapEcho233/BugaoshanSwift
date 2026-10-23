@@ -60,6 +60,26 @@ extension View {
     }
 }
 
+/// 把高度向上取整到整点。列表行高度带小数时，该行与上一行之间会漏出 1px 页面底色
+///（亚像素取整，看着像一条残留的通栏分隔线；与动画、编辑态、行身份无关，均实测排除）。
+/// Dock 设置页增删行后、二课详情页多行折行的信息行下都出现过，行内容高度落在整点后消失
+struct IntegralHeightLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: size.width, height: size.height.rounded(.up))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+extension View {
+    func integralHeight() -> some View {
+        IntegralHeightLayout { self }
+    }
+}
+
 private struct PageRefreshModifier: ViewModifier {
     let action: @MainActor @Sendable () async -> Void
     @State private var isRefreshing = false

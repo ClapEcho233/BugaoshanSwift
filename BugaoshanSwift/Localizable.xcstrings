@@ -186,16 +186,6 @@
         }
       }
     },
-    "%.1f 学时" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%.1f hrs"
-          }
-        }
-      }
-    },
     "%.2f 元" : {
       "localizations" : {
         "en" : {
@@ -388,6 +378,16 @@
         }
       }
     },
+    "%@ 学时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hrs"
+          }
+        }
+      }
+    },
     "%@ 年" : {
       "localizations" : {
         "en" : {
@@ -408,6 +408,16 @@
         }
       }
     },
+    "%@ 开始报名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-Up Opens %@"
+          }
+        }
+      }
+    },
     "%@ 开学" : {
       "localizations" : {
         "en" : {
@@ -424,6 +434,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ was blocked by the campus network firewall (483). Turn off your proxy/VPN and try again on the campus network or mobile data."
+          }
+        }
+      }
+    },
+    "%@–%@ 学年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@–%2$@ Academic Year"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@–%2$@ 学年"
           }
         }
       }
@@ -576,6 +602,28 @@
         }
       }
     },
+    "%lld 场" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld activity"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld activities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld 天后" : {
       "localizations" : {
         "en" : {
@@ -628,6 +676,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld stars"
+          }
+        }
+      }
+    },
+    "%lld 星级" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld star"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stars"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld 条记录" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld record"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld records"
+                }
+              }
+            }
           }
         }
       }
@@ -1018,18 +1110,12 @@
         }
       }
     },
-    "QQ邮箱" : {
+    "QQ 邮箱" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "QQ Email"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QQ邮箱"
           }
         }
       }
@@ -2276,6 +2362,16 @@
         }
       }
     },
+    "全部五育" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Domains"
+          }
+        }
+      }
+    },
     "全部发送" : {
       "localizations" : {
         "en" : {
@@ -2322,6 +2418,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collapse All"
+          }
+        }
+      }
+    },
+    "全部级别" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Levels"
+          }
+        }
+      }
+    },
+    "全部能力类型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Ability Types"
           }
         }
       }
@@ -2461,12 +2577,32 @@
         }
       }
     },
+    "其他" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        }
+      }
+    },
     "其他设备" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other Device"
+          }
+        }
+      }
+    },
+    "最新发布" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest"
           }
         }
       }
@@ -2934,22 +3070,6 @@
         }
       }
     },
-    "加载更多" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Load More"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加载更多"
-          }
-        }
-      }
-    },
     "加载校区列表…" : {
       "localizations" : {
         "en" : {
@@ -3112,6 +3232,16 @@
         }
       }
     },
+    "即将开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming"
+          }
+        }
+      }
+    },
     "历年综测报告" : {
       "localizations" : {
         "en" : {
@@ -3154,6 +3284,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "去登录"
+          }
+        }
+      }
+    },
+    "参与对象" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open To"
+          }
+        }
+      }
+    },
+    "参加活动并完成签到签退后，学时发放到这里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hours appear here after you attend activities and complete sign-in and sign-out."
           }
         }
       }
@@ -3278,6 +3428,16 @@
         }
       }
     },
+    "取消后，本系列发布新活动时不再通知你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will no longer be notified when this series publishes new activities."
+          }
+        }
+      }
+    },
     "取消后不会提交这次成绩。" : {
       "localizations" : {
         "en" : {
@@ -3380,16 +3540,6 @@
         }
       }
     },
-    "取消选择" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deselect"
-          }
-        }
-      }
-    },
     "取消预约" : {
       "localizations" : {
         "en" : {
@@ -3472,6 +3622,16 @@
         }
       }
     },
+    "只在 App 打开时运行，进入后台即暂停。签到位置取活动地点，与扫码签到等效。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs only while the app is open and pauses in the background. It submits the activity’s own location, equivalent to scanning the QR code."
+          }
+        }
+      }
+    },
     "只查询创高运动列表，不会重新提交成绩。" : {
       "localizations" : {
         "en" : {
@@ -3498,6 +3658,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only checks the Chingao run list and re-uploads failed sensor data. Never resubmits the run."
+          }
+        }
+      }
+    },
+    "只统计已发放的学时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only granted hours are counted."
+          }
+        }
+      }
+    },
+    "只需签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in only"
+          }
+        }
+      }
+    },
+    "只需签退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-out only"
           }
         }
       }
@@ -3687,6 +3877,16 @@
         }
       }
     },
+    "国家级" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "National"
+          }
+        }
+      }
+    },
     "图书借阅量" : {
       "localizations" : {
         "en" : {
@@ -3739,6 +3939,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Get Bark on the App Store"
+          }
+        }
+      }
+    },
+    "在「活动」里报名后会显示在这里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activities you sign up for in “Activities” appear here."
+          }
+        }
+      }
+    },
+    "在活动系列详情里预约后，本系列发布新活动时第二课堂会通知你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe on a series page and Second Classroom will notify you when it publishes a new activity."
           }
         }
       }
@@ -4114,12 +4334,22 @@
         }
       }
     },
-    "学时统计" : {
+    "学时最多" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Class Hours"
+            "value" : "Most Hours"
+          }
+        }
+      }
+    },
+    "学时已发放" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hours Granted"
           }
         }
       }
@@ -4675,6 +4905,38 @@
         }
       }
     },
+    "导出 %lld 条到邮箱" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Email %lld Record"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Email %lld Records"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "导出内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contents"
+          }
+        }
+      }
+    },
     "导出到日历" : {
       "localizations" : {
         "en" : {
@@ -4793,6 +5055,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No room bound"
+          }
+        }
+      }
+    },
+    "展开全文" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show More"
           }
         }
       }
@@ -5254,6 +5526,16 @@
         }
       }
     },
+    "已获学时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hours Earned"
+          }
+        }
+      }
+    },
     "已跳过" : {
       "localizations" : {
         "en" : {
@@ -5294,12 +5576,42 @@
         }
       }
     },
+    "已选中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected"
+          }
+        }
+      }
+    },
+    "已预约" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribed"
+          }
+        }
+      }
+    },
     "已验证" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verified"
+          }
+        }
+      }
+    },
+    "市级" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Municipal"
           }
         }
       }
@@ -5486,22 +5798,22 @@
         }
       }
     },
+    "当前 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current %@"
+          }
+        }
+      }
+    },
     "当前位置" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current Location"
-          }
-        }
-      }
-    },
-    "当前值: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current: %@"
           }
         }
       }
@@ -5744,22 +6056,6 @@
         }
       }
     },
-    "性质" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quality"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "性质"
-          }
-        }
-      }
-    },
     "总分" : {
       "localizations" : {
         "en" : {
@@ -5887,22 +6183,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Score Type"
-          }
-        }
-      }
-    },
-    "我参与的活动" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My Activities"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我参与的活动"
           }
         }
       }
@@ -6142,22 +6422,6 @@
         }
       }
     },
-    "打开统一认证授权页" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open OAuth Authorization"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开统一认证授权页"
-          }
-        }
-      }
-    },
     "扫码签到" : {
       "localizations" : {
         "en" : {
@@ -6247,6 +6511,16 @@
         }
       }
     },
+    "报名中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enrolling"
+          }
+        }
+      }
+    },
     "报名失败" : {
       "localizations" : {
         "en" : {
@@ -6257,12 +6531,32 @@
         }
       }
     },
+    "报名已截止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-Up Closed"
+          }
+        }
+      }
+    },
     "报名成功" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signed up successfully"
+          }
+        }
+      }
+    },
+    "报名成功后，这场活动的学时计入所选能力类型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once you sign up, this activity’s hours count toward the selected ability type."
           }
         }
       }
@@ -6279,6 +6573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "报名时间"
+          }
+        }
+      }
+    },
+    "报名未开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Open Yet"
           }
         }
       }
@@ -6326,6 +6630,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drag to reorder. Course and Profile always stay in the Dock; other features are shortcuts that open the page directly when tapped."
+          }
+        }
+      }
+    },
+    "指导老师" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advisor"
           }
         }
       }
@@ -6380,16 +6694,6 @@
         }
       }
     },
-    "按活动开始/结束时间自动签到、签退已报名的活动" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatically check in and out of signed-up activities at their start and end times"
-          }
-        }
-      }
-    },
     "按距离结束" : {
       "localizations" : {
         "en" : {
@@ -6406,12 +6710,42 @@
         }
       }
     },
+    "换个筛选条件试试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try different filters."
+          }
+        }
+      }
+    },
+    "排序" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
+          }
+        }
+      }
+    },
     "接收方式" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delivery"
+          }
+        }
+      }
+    },
+    "接收邮箱" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recipient"
           }
         }
       }
@@ -7246,6 +7580,16 @@
         }
       }
     },
+    "无需签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not required"
+          }
+        }
+      }
+    },
     "日" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7339,6 +7683,16 @@
         }
       }
     },
+    "时间地点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time & Place"
+          }
+        }
+      }
+    },
     "时间均为北京时间" : {
       "localizations" : {
         "en" : {
@@ -7417,6 +7771,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "星级"
+          }
+        }
+      }
+    },
+    "星级最高" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most Stars"
           }
         }
       }
@@ -8180,6 +8544,16 @@
         }
       }
     },
+    "未发放的记录也会导出，但不计入学时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records not yet granted are exported too but don’t count toward hours."
+          }
+        }
+      }
+    },
     "未完成" : {
       "localizations" : {
         "en" : {
@@ -8412,6 +8786,16 @@
         }
       }
     },
+    "未选中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Selected"
+          }
+        }
+      }
+    },
     "未选择" : {
       "localizations" : {
         "en" : {
@@ -8580,6 +8964,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This device's connection is no longer valid (the SSO password may have been updated, server data deleted, or this device removed from another device). Please reconnect."
+          }
+        }
+      }
+    },
+    "本系列还没有发布活动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activities published in this series yet"
           }
         }
       }
@@ -8893,6 +9287,16 @@
         }
       }
     },
+    "校级" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "University"
+          }
+        }
+      }
+    },
     "校验失败" : {
       "localizations" : {
         "en" : {
@@ -8977,6 +9381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mode"
+          }
+        }
+      }
+    },
+    "模拟定位用活动地点的坐标提交，与扫码签到等效；也可在「已报名」开启自动签到签退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulated location submits the activity’s own coordinates, equivalent to scanning the QR code. You can also turn on automatic sign-in and sign-out under “Signed Up”."
           }
         }
       }
@@ -9235,6 +9649,16 @@
         }
       }
     },
+    "每分钟检查一次已报名的活动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks your activities every minute"
+          }
+        }
+      }
+    },
     "每台设备各自持有独立的连接密钥，有效期 90 天，到期前用本机保存的统一认证密码自动续期。左滑可移除其他设备，被移除的设备需重新验证统一认证密码才能连接。" : {
       "localizations" : {
         "en" : {
@@ -9301,12 +9725,52 @@
         }
       }
     },
+    "没有符合条件的活动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Matching Activities"
+          }
+        }
+      }
+    },
+    "没有预约的活动系列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Subscribed Series"
+          }
+        }
+      }
+    },
+    "活动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activities"
+          }
+        }
+      }
+    },
     "活动介绍" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Description"
+          }
+        }
+      }
+    },
+    "活动信息" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
           }
         }
       }
@@ -9321,28 +9785,32 @@
         }
       }
     },
+    "活动安排" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedule"
+          }
+        }
+      }
+    },
+    "活动开始后自动签到，结束后自动签退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signs in when an activity starts and signs out when it ends"
+          }
+        }
+      }
+    },
     "活动报名" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activity Sign-up"
-          }
-        }
-      }
-    },
-    "活动搜索" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activity Search"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动搜索"
           }
         }
       }
@@ -9379,6 +9847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The activity has no location coordinates, so check-in/out is unavailable"
+          }
+        }
+      }
+    },
+    "活动海报" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity Poster"
           }
         }
       }
@@ -9869,6 +10347,16 @@
         }
       }
     },
+    "用统一身份认证授权一次，即可在这里报名活动、签到和查看学时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authorize once with Unified Identity Authentication to sign up for activities, check in, and view your hours here."
+          }
+        }
+      }
+    },
     "由你自己部署的服务器在后台代办，不打开 App 也照常运行。" : {
       "localizations" : {
         "en" : {
@@ -10082,6 +10570,16 @@
         }
       }
     },
+    "登录统一身份认证后即可使用第二课堂" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in with Unified Identity Authentication to use Second Classroom."
+          }
+        }
+      }
+    },
     "登录请求失败(HTTP %lld)" : {
       "localizations" : {
         "en" : {
@@ -10129,6 +10627,16 @@
         }
       }
     },
+    "省级" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provincial"
+          }
+        }
+      }
+    },
     "短信" : {
       "localizations" : {
         "en" : {
@@ -10161,6 +10669,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel Sign-Up?"
+          }
+        }
+      }
+    },
+    "确定取消预约？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Subscription?"
           }
         }
       }
@@ -10290,22 +10808,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "离线"
-          }
-        }
-      }
-    },
-    "积分类型" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Score Type"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "积分类型"
           }
         }
       }
@@ -10648,6 +11150,16 @@
         }
       }
     },
+    "第二课堂服务器会把下面的记录生成一份 PDF 成绩单，发送到这个邮箱" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Second Classroom server will turn the records below into a PDF transcript and send it to this address."
+          }
+        }
+      }
+    },
     "第二课堂未登录" : {
       "localizations" : {
         "en" : {
@@ -10726,6 +11238,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign-in Closing Soon"
+          }
+        }
+      }
+    },
+    "签到和签退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in and sign-out"
           }
         }
       }
@@ -10876,18 +11398,12 @@
         }
       }
     },
-    "系列活动" : {
+    "系列信息" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activities"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系列活动"
+            "value" : "Series Info"
           }
         }
       }
@@ -11010,22 +11526,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "绑定第二课堂"
-          }
-        }
-      }
-    },
-    "绑定第二课堂账号后即可查看活动信息" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bind your Second Classroom account to view activities"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "绑定第二课堂账号后即可查看活动信息"
           }
         }
       }
@@ -11639,16 +12139,6 @@
         }
       }
     },
-    "联系人" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contact"
-          }
-        }
-      }
-    },
     "联系电话" : {
       "localizations" : {
         "en" : {
@@ -11725,6 +12215,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "背景图设置失败"
+          }
+        }
+      }
+    },
+    "能力类型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ability Type"
           }
         }
       }
@@ -12458,22 +12958,6 @@
         }
       }
     },
-    "请先绑定第二课堂账号" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Please bind your Second Classroom account first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先绑定第二课堂账号"
-          }
-        }
-      }
-    },
     "请先选校区" : {
       "localizations" : {
         "en" : {
@@ -12602,22 +13086,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the QR code content"
-          }
-        }
-      }
-    },
-    "请输入接收成绩单的QQ邮箱" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter QQ email to receive the report"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请输入接收成绩单的QQ邮箱"
           }
         }
       }
@@ -13486,6 +13954,26 @@
         }
       }
     },
+    "还没有学时记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Hours Yet"
+          }
+        }
+      }
+    },
+    "还没有报名的活动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Sign-Ups Yet"
+          }
+        }
+      }
+    },
     "还没有课表" : {
       "localizations" : {
         "en" : {
@@ -14090,6 +14578,16 @@
         }
       }
     },
+    "院级" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "College"
+          }
+        }
+      }
+    },
     "随机波动" : {
       "localizations" : {
         "en" : {
@@ -14263,6 +14761,16 @@
         }
       }
     },
+    "预约后，本系列发布新活动时第二课堂会通知你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After subscribing, Second Classroom notifies you when this series publishes a new activity."
+          }
+        }
+      }
+    },
     "预约成功" : {
       "localizations" : {
         "en" : {
@@ -14283,28 +14791,22 @@
         }
       }
     },
+    "预约本系列" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe to Series"
+          }
+        }
+      }
+    },
     "预约活动失败" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to reserve the activity"
-          }
-        }
-      }
-    },
-    "预约的活动" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reserved"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "预约的活动"
           }
         }
       }

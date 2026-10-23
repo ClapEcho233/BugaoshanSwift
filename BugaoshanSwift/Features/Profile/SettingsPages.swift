@@ -317,26 +317,6 @@ private struct DockPreview: View {
     }
 }
 
-/// 把高度向上取整到整点。「已添加」分区增删行后，变动处与上一行之间会漏出 1px 页面底色
-///（亚像素取整，看着像一条残留的通栏分隔线；与动画、编辑态、行身份无关，均实测排除）；
-/// 预览、页眉与行内容的高度都落在整点后不再出现
-private struct IntegralHeightLayout: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
-        return CGSize(width: size.width, height: size.height.rounded(.up))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size))
-    }
-}
-
-private extension View {
-    func integralHeight() -> some View {
-        IntegralHeightLayout { self }
-    }
-}
-
 /// Dock 项图标：与校园页功能格同一视觉（主题色浅底圆角块）
 struct DockItemIcon: View {
     let item: DockItem
