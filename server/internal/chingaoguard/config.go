@@ -2,7 +2,10 @@
 package chingaoguard
 
 import (
+	"crypto/hmac"
 	cryptorand "crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -41,12 +44,18 @@ var (
 
 func invalid(message string) error { return fmt.Errorf("%w: %s", ErrValidation, message) }
 
+// MaxJitterMinutes 定时波动上限：前后各一小时足以打散开始时刻，再大就等于换了时段。
+const MaxJitterMinutes = 60
+
 type Schedule struct {
-	Enabled   bool   `json:"enabled"`
-	Time      string `json:"time"`
-	Weekdays  []int  `json:"weekdays"` // 周一=1，周日=7
-	StartDate string `json:"start_date,omitempty"`
-	EndDate   string `json:"end_date,omitempty"`
+	Enabled bool   `json:"enabled"`
+	Time    string `json:"time"`
+	// JitterMinutes 每天在 Time 前后各 N 分钟内随机选定开始时刻（精确到秒），0 = 准点。
+	// 不加 omitempty：App 据状态回包里有无此字段判断服务端是否支持波动。
+	JitterMinutes int    `json:"jitter_minutes"`
+	Weekdays      []int  `json:"weekdays"` // 周一=1，周日=7
+	StartDate     string `json:"start_date,omitempty"`
+	EndDate       string `json:"end_date,omitempty"`
 }
 
 type Config struct {
@@ -71,12 +80,19 @@ func (c Config) Validate() error {
 		return invalid("坐标系由上传路线指定，无需在 options 中设置")
 	}
 	s := c.Schedule
-	if !s.Enabled && s.Time == "" && len(s.Weekdays) == 0 && s.StartDate == "" && s.EndDate == "" {
+	if !s.Enabled && s.Time == "" && s.JitterMinutes == 0 && len(s.Weekdays) == 0 && s.StartDate == "" && s.EndDate == "" {
 		return nil
 	}
 	parsed, err := time.Parse("15:04", s.Time)
 	if err != nil || parsed.Format("15:04") != s.Time || len(s.Weekdays) == 0 {
 		return invalid("定时配置需要 HH:mm 时间和至少一个星期日编号")
+	}
+	if s.JitterMinutes < 0 || s.JitterMinutes > MaxJitterMinutes {
+		return invalid(fmt.Sprintf("jitter_minutes 须为 0...%d", MaxJitterMinutes))
+	}
+	// 波动窗口限定在同一北京日内，开始时刻才能唯一归属到当天的星期与日期范围。
+	if minute := parsed.Hour()*60 + parsed.Minute(); minute-s.JitterMinutes < 0 || minute+s.JitterMinutes > 23*60+59 {
+		return invalid("定时时刻加减波动后不能跨过午夜")
 	}
 	seen := map[int]bool{}
 	for _, day := range s.Weekdays {
@@ -100,28 +116,63 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// slot 只在目标分钟内触发，错过不追补；同一北京日期只有一个持久化任务键。
-func (s Schedule) slot(now time.Time) string {
-	now = now.In(beijing)
-	date := now.Format("2006-01-02")
-	if !s.Enabled || now.Format("15:04") != s.Time || (s.StartDate != "" && date < s.StartDate) || (s.EndDate != "" && date > s.EndDate) {
-		return ""
-	}
-	day := (int(now.Weekday())+6)%7 + 1
-	for _, d := range s.Weekdays {
-		if d == day {
-			return "schedule/" + date
-		}
-	}
-	return ""
+// jitterSeedLabel 从 KEK 派生波动种子：外部无法预测，同一实例每天的开始时刻在重启前后一致。
+const jitterSeedLabel = "chingao schedule jitter v1"
+
+func jitterSeed(kek []byte) []byte {
+	mac := hmac.New(sha256.New, kek)
+	mac.Write([]byte(jitterSeedLabel))
+	return mac.Sum(nil)
 }
 
-func (s Schedule) next(now time.Time) int64 {
-	if !s.Enabled {
-		return 0
-	}
+// at 返回某个北京日期的计划开始时刻；不在所选星期或日期范围内时返回 false。
+// 波动偏移由 HMAC(种子, 日期) 均匀落在 [-N, +N] 分钟（按秒），不持久化也能在 slot 与 next 间保持一致。
+func (s Schedule) at(day time.Time, seed []byte) (time.Time, bool) {
 	clock, err := time.Parse("15:04", s.Time)
-	if err != nil {
+	if !s.Enabled || err != nil {
+		return time.Time{}, false
+	}
+	day = day.In(beijing)
+	date := day.Format("2006-01-02")
+	if (s.StartDate != "" && date < s.StartDate) || (s.EndDate != "" && date > s.EndDate) {
+		return time.Time{}, false
+	}
+	weekday := (int(day.Weekday())+6)%7 + 1
+	matched := false
+	for _, d := range s.Weekdays {
+		matched = matched || d == weekday
+	}
+	if !matched {
+		return time.Time{}, false
+	}
+	planned := time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, beijing)
+	if s.JitterMinutes > 0 {
+		mac := hmac.New(sha256.New, seed)
+		mac.Write([]byte(date))
+		span := uint64(2*s.JitterMinutes*60 + 1)
+		offset := int64(binary.BigEndian.Uint64(mac.Sum(nil))%span) - int64(s.JitterMinutes*60)
+		planned = planned.Add(time.Duration(offset) * time.Second)
+	}
+	return planned, true
+}
+
+// slot 只在计划时刻起的一分钟内触发，错过不追补；同一北京日期只有一个持久化任务键。
+func (s Schedule) slot(now time.Time, seed []byte) string {
+	now = now.In(beijing)
+	planned, ok := s.at(now, seed)
+	if !ok || now.Before(planned) || !now.Before(planned.Add(time.Minute)) {
+		return ""
+	}
+	return scheduleKey(planned)
+}
+
+func scheduleKey(planned time.Time) string {
+	return "schedule/" + planned.In(beijing).Format("2006-01-02")
+}
+
+// next 返回下一次计划开始时刻（毫秒）；done 报告某日的定时键是否已有任务（改配置后当天不会再跑）。
+func (s Schedule) next(now time.Time, seed []byte, done func(key string) bool) int64 {
+	if !s.Enabled {
 		return 0
 	}
 	base := now.In(beijing)
@@ -129,10 +180,9 @@ func (s Schedule) next(now time.Time) int64 {
 		base, _ = time.ParseInLocation("2006-01-02", s.StartDate, beijing)
 	}
 	for offset := 0; offset <= 7; offset++ {
-		date := base.AddDate(0, 0, offset)
-		candidate := time.Date(date.Year(), date.Month(), date.Day(), clock.Hour(), clock.Minute(), 0, 0, beijing)
-		if candidate.After(now) && s.slot(candidate) != "" {
-			return candidate.UnixMilli()
+		planned, ok := s.at(base.AddDate(0, 0, offset), seed)
+		if ok && planned.After(now) && (done == nil || !done(scheduleKey(planned))) {
+			return planned.UnixMilli()
 		}
 	}
 	return 0

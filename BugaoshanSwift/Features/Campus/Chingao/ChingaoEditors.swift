@@ -279,14 +279,31 @@ struct ChingaoScheduleEditor: View {
                     Toggle("定时自动跑步", isOn: enabled)
                     if schedule.enabled {
                         DatePicker("开始时间", selection: time, displayedComponents: .hourAndMinute)
+                        if schedule.supportsJitter {
+                            Picker("随机波动", selection: jitter) {
+                                ForEach(jitterChoices, id: \.self) { minutes in
+                                    (minutes == 0 ? Text("不波动") : Text("±\(minutes) 分钟")).tag(minutes)
+                                }
+                            }
+                        }
                         ChingaoWeekdayPicker(selection: $schedule.weekdays)
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        if !isDirty, schedule.enabled, let next = model.status?.nextRunDate {
+                        if schedule.enabled, schedule.jitterCrossesMidnight {
+                            Text("开始时间加减波动后不能跨过午夜")
+                                .foregroundStyle(.red)
+                        } else if !isDirty, schedule.enabled, let next = model.status?.nextRunDate {
                             Text("下次自动开始：\(ChingaoFormat.dateTime(next))")
                         }
-                        Text("按北京时间在所选日子的该时刻开始，每天最多一次，错过不补；修改配置不影响正在进行的跑步。")
+                        if schedule.enabled, let minutes = schedule.jitterMinutes, minutes > 0 {
+                            Text("按北京时间在所选日子开始，具体时刻每天在开始时间前后 \(minutes) 分钟内随机选定（精确到秒），不会天天准点；每天最多一次，错过不补；修改配置不影响正在进行的跑步。")
+                        } else {
+                            Text("按北京时间在所选日子的该时刻开始，每天最多一次，错过不补；修改配置不影响正在进行的跑步。")
+                        }
+                        if schedule.enabled, !schedule.supportsJitter {
+                            Text("服务器版本过旧，更新镜像后可设置随机波动。")
+                        }
                     }
                 }
                 if schedule.enabled {
@@ -320,9 +337,29 @@ struct ChingaoScheduleEditor: View {
             schedule.enabled
         } set: { on in
             schedule.enabled = on
-            // 首次打开给出可直接保存的默认值
-            if on && schedule.time.isEmpty { schedule.time = "19:00" }
+            // 首次打开给出可直接保存的默认值（默认带 ±10 分钟波动，免得天天准点开始）
+            if on && schedule.time.isEmpty {
+                schedule.time = "19:00"
+                if schedule.supportsJitter { schedule.jitterMinutes = Self.defaultJitterMinutes }
+            }
             if on && schedule.weekdays.isEmpty { schedule.weekdays = [1, 3, 5] }
+        }
+    }
+
+    private static let defaultJitterMinutes = 10
+
+    /// 波动档位；经接口设成别的值时也列出来以显示选中
+    private var jitterChoices: [Int] {
+        let presets = [0, 5, 10, 15, 20, 30, 45, ChingaoConfig.Schedule.maxJitterMinutes]
+        let current = schedule.jitterMinutes ?? 0
+        return presets.contains(current) ? presets : (presets + [current]).sorted()
+    }
+
+    private var jitter: Binding<Int> {
+        Binding {
+            schedule.jitterMinutes ?? 0
+        } set: {
+            schedule.jitterMinutes = $0
         }
     }
 
@@ -379,7 +416,8 @@ struct ChingaoScheduleEditor: View {
 }
 
 extension ChingaoConfig.Schedule {
-    /// 19:30 · 周一、周三和周五 / 19:30 · 每天 / 19:30 · 工作日（北京时间；时间在前，行宽不够时截掉星期尾部）
+    /// 19:30 · 周一、周三和周五 / 19:30 · 每天 / 19:20–19:40 · 工作日（北京时间；有波动时写开始时刻所在的窗口；
+    /// 时间在前，行宽不够时截掉星期尾部。「19:30 ±10 分钟」太长，常把星期挤成省略号）
     var summary: String {
         let days = weekdays.sorted()
         let dayText: String
@@ -395,6 +433,13 @@ extension ChingaoConfig.Schedule {
             let symbols = calendar.shortWeekdaySymbols
             dayText = days.map { symbols[$0 % 7] }.formatted(.list(type: .and, width: .narrow))
         }
-        return "\(time) · \(dayText)"
+        var clock = time
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        if let minutes = jitterMinutes, minutes > 0, parts.count == 2 {
+            let center = parts[0] * 60 + parts[1]
+            let format = { (minute: Int) in String(format: "%02d:%02d", minute / 60, minute % 60) }
+            clock = "\(format(max(0, center - minutes)))–\(format(min(23 * 60 + 59, center + minutes)))"
+        }
+        return "\(clock) · \(dayText)"
     }
 }

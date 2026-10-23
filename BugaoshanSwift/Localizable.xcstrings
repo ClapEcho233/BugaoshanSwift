@@ -34,46 +34,6 @@
         }
       }
     },
-    "照明余额趋势" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lighting Balance Trend"
-          }
-        }
-      }
-    },
-    "空调余额趋势" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AC Balance Trend"
-          }
-        }
-      }
-    },
-    "轻点查看该类型的趋势" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to show its trend"
-          }
-        }
-      }
-    },
-    "轻点重新查询" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to check again"
-          }
-        }
-      }
-    },
     "（单）" : {
       "localizations" : {
         "en" : {
@@ -718,6 +678,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld-%lld Weeks"
+          }
+        }
+      }
+    },
+    "±%lld 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "±%lld min"
           }
         }
       }
@@ -1628,6 +1598,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outside Sign-in Window"
+          }
+        }
+      }
+    },
+    "不波动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
           }
         }
       }
@@ -5434,6 +5414,16 @@
         }
       }
     },
+    "开始时间加减波动后不能跨过午夜" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The start time plus or minus the offset can't cross midnight"
+          }
+        }
+      }
+    },
     "开始节次" : {
       "localizations" : {
         "en" : {
@@ -6356,6 +6346,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Runs on your behalf with your settings and submits the result to Chingao, optionally on a schedule"
+          }
+        }
+      }
+    },
+    "按北京时间在所选日子开始，具体时刻每天在开始时间前后 %lld 分钟内随机选定（精确到秒），不会天天准点；每天最多一次，错过不补；修改配置不影响正在进行的跑步。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts on the selected days in Beijing time, at a moment picked at random each day (to the second) within %lld minutes before or after the start time, so it never starts at exactly the same time. At most once a day; missed runs aren't made up, and changing the setup doesn't affect a run in progress."
           }
         }
       }
@@ -8050,6 +8050,16 @@
         }
       }
     },
+    "服务器版本过旧，更新镜像后可设置随机波动。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is out of date. Update its image to set a random offset."
+          }
+        }
+      }
+    },
     "服务器版本过旧，需更新镜像" : {
       "localizations" : {
         "en" : {
@@ -9683,6 +9693,16 @@
         }
       }
     },
+    "照明余额趋势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lighting Balance Trend"
+          }
+        }
+      }
+    },
     "照明或空调余额低于提醒阈值时" : {
       "localizations" : {
         "en" : {
@@ -10398,6 +10418,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Air Conditioning"
+          }
+        }
+      }
+    },
+    "空调余额趋势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AC Balance Trend"
           }
         }
       }
@@ -13243,6 +13273,26 @@
         }
       }
     },
+    "轻点查看该类型的趋势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to show its trend"
+          }
+        }
+      }
+    },
+    "轻点重新查询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to check again"
+          }
+        }
+      }
+    },
     "输入二维码内容" : {
       "localizations" : {
         "en" : {
@@ -14036,6 +14086,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit Date Range"
+          }
+        }
+      }
+    },
+    "随机波动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Random Offset"
           }
         }
       }

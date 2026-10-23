@@ -124,7 +124,7 @@ func (e *Engine) tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	key := c.Schedule.slot(e.now())
+	key := c.Schedule.slot(e.now(), e.jitterSeed)
 	if key == "" {
 		if run == nil {
 			return e.followReviews(ctx)

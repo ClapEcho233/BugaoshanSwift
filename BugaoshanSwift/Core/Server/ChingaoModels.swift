@@ -36,21 +36,29 @@ struct ChingaoConfig: Codable, Equatable {
     struct Schedule: Codable, Equatable {
         var enabled: Bool
         var time: String
+        /// 每天在 time 前后各 N 分钟内随机开始（服务端按秒选定，0 = 准点）。
+        /// nil = 服务端旧版不支持波动：新版状态回包总带此键（零值也不省略），旧版没有且会以未知字段拒收，所以 nil 时不编码
+        var jitterMinutes: Int?
         var weekdays: [Int]
         var startDate: String?
         var endDate: String?
 
         enum CodingKeys: String, CodingKey {
             case enabled, time, weekdays
+            case jitterMinutes = "jitter_minutes"
             case startDate = "start_date"
             case endDate = "end_date"
         }
 
         static let off = Schedule(enabled: false, time: "", weekdays: [], startDate: nil, endDate: nil)
 
-        init(enabled: Bool, time: String, weekdays: [Int], startDate: String?, endDate: String?) {
+        /// 服务端 MaxJitterMinutes
+        static let maxJitterMinutes = 60
+
+        init(enabled: Bool, time: String, jitterMinutes: Int? = nil, weekdays: [Int], startDate: String?, endDate: String?) {
             self.enabled = enabled
             self.time = time
+            self.jitterMinutes = jitterMinutes
             self.weekdays = weekdays
             self.startDate = startDate
             self.endDate = endDate
@@ -61,9 +69,20 @@ struct ChingaoConfig: Codable, Equatable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
             time = try c.decodeIfPresent(String.self, forKey: .time) ?? ""
+            jitterMinutes = try c.decodeIfPresent(Int.self, forKey: .jitterMinutes)
             weekdays = try c.decodeIfPresent([Int].self, forKey: .weekdays) ?? []
             startDate = try c.decodeIfPresent(String.self, forKey: .startDate).flatMap { $0.isEmpty ? nil : $0 }
             endDate = try c.decodeIfPresent(String.self, forKey: .endDate).flatMap { $0.isEmpty ? nil : $0 }
+        }
+
+        var supportsJitter: Bool { jitterMinutes != nil }
+
+        /// 波动窗口跨过午夜（服务端 Validate 同口径：time ± N 须在同一北京日内）
+        var jitterCrossesMidnight: Bool {
+            let parts = time.split(separator: ":").compactMap { Int($0) }
+            guard let jitter = jitterMinutes, jitter > 0, parts.count == 2 else { return false }
+            let minute = parts[0] * 60 + parts[1]
+            return minute - jitter < 0 || minute + jitter > 23 * 60 + 59
         }
     }
 
@@ -81,6 +100,7 @@ struct ChingaoConfig: Codable, Equatable {
         if routeID.isEmpty { return String(localized: "请选择路线") }
         if fieldID <= 0 { return String(localized: "请选择运动场地") }
         if schedule.enabled && schedule.weekdays.isEmpty { return String(localized: "定时至少选择一天") }
+        if schedule.jitterCrossesMidnight { return String(localized: "开始时间加减波动后不能跨过午夜") }
         if let start = schedule.startDate, let end = schedule.endDate, end < start {
             return String(localized: "结束日期不能早于开始日期")
         }

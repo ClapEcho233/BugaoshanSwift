@@ -46,6 +46,7 @@ type Engine struct {
 	store          *store.Store
 	client         Client
 	kek            []byte
+	jitterSeed     []byte // 定时波动种子，由 KEK 派生
 	account        *chingao.Account
 	log            httpclient.Logger
 	notifier       notify.Notifier // nil = 不推送（测试）
@@ -58,7 +59,7 @@ type Engine struct {
 const sessionRefreshLeeway = 30 * time.Second
 
 func New(st *store.Store, client Client, kek []byte, log httpclient.Logger, notifier notify.Notifier) *Engine {
-	return &Engine{store: st, client: client, kek: kek, log: log, notifier: notifier, now: time.Now, chooseDistance: naturalDistanceTarget}
+	return &Engine{store: st, client: client, kek: kek, jitterSeed: jitterSeed(kek), log: log, notifier: notifier, now: time.Now, chooseDistance: naturalDistanceTarget}
 }
 
 func principal(a *chingao.Account) string { return a.Info.UID + ":" + a.Info.XH }
@@ -262,7 +263,7 @@ func (e *Engine) SetConfig(c Config) error {
 	if err := e.store.PutChingaoConfig(raw); err != nil {
 		return err
 	}
-	e.store.Audit(store.SingleUserID, "chingao_config_updated", fmt.Sprintf("schedule_enabled=%t", c.Schedule.Enabled))
+	e.store.Audit(store.SingleUserID, "chingao_config_updated", fmt.Sprintf("schedule_enabled=%t jitter_minutes=%d", c.Schedule.Enabled, c.Schedule.JitterMinutes))
 	return nil
 }
 
@@ -472,7 +473,10 @@ func (e *Engine) Status() (Status, error) {
 	if err != nil {
 		return s, err
 	}
-	s.Config, s.NextRunAt = c, c.Schedule.next(now)
+	s.Config, s.NextRunAt = c, c.Schedule.next(now, e.jitterSeed, func(key string) bool {
+		_, err := e.store.ChingaoRunByKey(key)
+		return err == nil
+	})
 	cred, err := e.store.GetChingaoCredentials()
 	if err == nil {
 		s.CredentialsSet, s.Username = true, cred.Username

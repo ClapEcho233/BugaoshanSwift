@@ -84,6 +84,10 @@ func TestChingaoAPIFlow(t *testing.T) {
 	if code != 200 || status["credentials_set"] != false || status["time_zone"] != "Asia/Shanghai" || status["config"].(map[string]any)["schedule"].(map[string]any)["enabled"] != false {
 		t.Fatalf("初始状态错误: %d %v", code, status)
 	}
+	// App 据此键判断服务端支持定时波动，零值也必须出现
+	if jitter, ok := status["config"].(map[string]any)["schedule"].(map[string]any)["jitter_minutes"]; !ok || jitter != float64(0) {
+		t.Fatalf("状态回包应带 jitter_minutes: %v", status)
+	}
 	code, result := doJSON(t, "PUT", srv.URL+"/v1/chingao/credentials", testSessionKey, map[string]string{"username": "student", "password": "private-password"})
 	if code != 200 || result["info"].(map[string]any)["xh"] != "student" {
 		t.Fatalf("绑定失败: %d %v", code, result)

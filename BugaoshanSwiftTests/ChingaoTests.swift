@@ -159,6 +159,42 @@ final class ChingaoTests: XCTestCase {
         XCTAssertEqual(schedule["weekdays"] as? [Int], [1, 3, 5], "星期升序")
     }
 
+    func testScheduleJitterRoundTripAndServerSupport() throws {
+        // 新版服务端总带 jitter_minutes（零值也不省略）；旧版没有这个键 → nil，表示不支持
+        let modern = try JSONDecoder().decode(ChingaoConfig.Schedule.self, from: Data(
+            #"{"enabled":true,"time":"19:30","jitter_minutes":0,"weekdays":[1]}"#.utf8))
+        XCTAssertEqual(modern.jitterMinutes, 0)
+        XCTAssertTrue(modern.supportsJitter)
+        let legacy = try JSONDecoder().decode(ChingaoConfig.Schedule.self, from: Data(
+            #"{"enabled":true,"time":"19:30","weekdays":[1]}"#.utf8))
+        XCTAssertNil(legacy.jitterMinutes)
+        XCTAssertFalse(legacy.supportsJitter)
+
+        // 旧版服务端 DisallowUnknownFields：不支持时不能编码该键；支持时零值也照常上传
+        let legacyBody = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        XCTAssertNil(legacyBody["jitter_minutes"])
+        var jittered = modern
+        jittered.jitterMinutes = 15
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(jittered)) as? [String: Any])
+        XCTAssertEqual(body["jitter_minutes"] as? Int, 15)
+        XCTAssertTrue(jittered.summary.hasPrefix("19:15–19:45 · "), "有波动时摘要写开始时刻的窗口：\(jittered.summary)")
+        XCTAssertTrue(modern.summary.hasPrefix("19:30 · "), "不波动时摘要只写时刻")
+    }
+
+    func testJitterMustStayWithinBeijingDay() {
+        var config = ChingaoModel.emptyDraft
+        config.routeID = "r"
+        config.fieldID = 27
+        // 与服务端 Validate 同口径：time ± N 不能跨过午夜
+        for (time, jitter, ok) in [("23:55", 10, false), ("00:05", 10, false), ("23:49", 10, true),
+                                   ("00:10", 10, true), ("23:55", 0, true)] {
+            config.schedule = .init(enabled: true, time: time, jitterMinutes: jitter, weekdays: [1], startDate: nil, endDate: nil)
+            XCTAssertEqual(config.blockingProblem == nil, ok, "\(time) ±\(jitter)")
+        }
+        config.schedule = .init(enabled: true, time: "23:55", weekdays: [1], startDate: nil, endDate: nil)
+        XCTAssertNil(config.blockingProblem, "服务端不支持波动时不检查")
+    }
+
     func testNormalizeClearsPartialDisabledSchedule() {
         var config = ChingaoModel.emptyDraft
         // 关闭且没选星期：整体清空（服务端对部分填写的定时报参数错误）

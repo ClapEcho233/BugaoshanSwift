@@ -44,12 +44,12 @@ actor ChingaoMockService: ChingaoService {
         switch scenario {
         case "setup":
             credentialsSet = false
-            config = ChingaoConfig(routeID: "", fieldID: 0, options: .init(speedKmh: 0, cadence: 0, durationSeconds: 0), schedule: .off)
+            config = ChingaoConfig(routeID: "", fieldID: 0, options: .init(speedKmh: 0, cadence: 0, durationSeconds: 0), schedule: Self.zeroSchedule)
             routes = []
             runs = []
         case "running":
             credentialsSet = true
-            config = ChingaoConfig(routeID: route.id, fieldID: 27, options: .suggested, schedule: .off)
+            config = ChingaoConfig(routeID: route.id, fieldID: 27, options: .suggested, schedule: Self.zeroSchedule)
             routes = [route]
             let running = ChingaoRun(
                 id: "mock-run-active", source: "manual", state: .running, sportID: "mock-sport-2",
@@ -59,7 +59,7 @@ actor ChingaoMockService: ChingaoService {
             credentialsSet = true
             config = ChingaoConfig(
                 routeID: route.id, fieldID: 27, options: .suggested,
-                schedule: .init(enabled: true, time: "19:30", weekdays: [1, 3, 5], startDate: nil, endDate: nil))
+                schedule: .init(enabled: true, time: "19:30", jitterMinutes: 10, weekdays: [1, 3, 5], startDate: nil, endDate: nil))
             routes = [route]
             runs = [reviewing, invalid, completed]
         }
@@ -117,7 +117,10 @@ actor ChingaoMockService: ChingaoService {
 
     func putChingaoConfig(_ config: ChingaoConfig) async throws {
         try await Task.sleep(for: .milliseconds(400))
-        self.config = config
+        // 服务端回包总带 jitter_minutes（未上传即 0）
+        var stored = config
+        stored.schedule.jitterMinutes = stored.schedule.jitterMinutes ?? 0
+        self.config = stored
     }
 
     func startChingaoRun(idempotencyKey: String) async throws -> ChingaoRun {
@@ -169,21 +172,31 @@ actor ChingaoMockService: ChingaoService {
 
     func clearChingao() async throws {
         credentialsSet = false
-        config = ChingaoConfig(routeID: "", fieldID: 0, options: .init(speedKmh: 0, cadence: 0, durationSeconds: 0), schedule: .off)
+        config = ChingaoConfig(routeID: "", fieldID: 0, options: .init(speedKmh: 0, cadence: 0, durationSeconds: 0), schedule: Self.zeroSchedule)
         routes = []
         runs = []
     }
 
     // MARK: - 合成数据
 
+    /// 新版服务端的零值定时（带 jitter_minutes: 0）
+    private static let zeroSchedule = ChingaoConfig.Schedule(
+        enabled: false, time: "", jitterMinutes: 0, weekdays: [], startDate: nil, endDate: nil)
+
     private func nextRun(after now: Date) -> Int64 {
         let schedule = config.schedule
         guard schedule.enabled else { return 0 }
         let parts = schedule.time.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2 else { return 0 }
+        let jitterSeconds = (schedule.jitterMinutes ?? 0) * 60
         for offset in 0...7 {
             let day = BeijingTime.calendar.date(byAdding: .day, value: offset, to: now) ?? now
-            let candidate = BeijingTime.date(on: day, minuteOfDay: parts[0] * 60 + parts[1])
+            var candidate = BeijingTime.date(on: day, minuteOfDay: parts[0] * 60 + parts[1])
+            if jitterSeconds > 0 {
+                // 服务端按 HMAC(种子, 日期) 选偏移；这里按日期序号取一个固定的伪随机偏移
+                let dayNumber = Int(candidate.timeIntervalSince1970 / 86_400)
+                candidate += TimeInterval(dayNumber * 7_919 % (2 * jitterSeconds + 1) - jitterSeconds)
+            }
             if candidate > now, schedule.weekdays.contains(BeijingTime.weekday(candidate)) {
                 return Int64(candidate.timeIntervalSince1970 * 1000)
             }
