@@ -71,6 +71,16 @@ actor AcademicCalendarService {
         return AcademicCalendarData(semesters: result)
     }
 
+    /// 同步取本地校历（缓存 → 内置），不触发远程更新。校历页用它在构造时就备好数据：
+    /// 推入转场开始时副标题、学期菜单、工具栏按钮已就位，不在转场中途变化
+    static func localCalendar(defaults: UserDefaults = .standard) -> AcademicCalendarData {
+        if let raw = defaults.string(forKey: StorageKeys.cachedAcademicCalendarJson),
+           let cached = expandCalendarJson(raw) {
+            return cached
+        }
+        return loadBundled() ?? AcademicCalendarData()
+    }
+
     /// 取校历：缓存 → 内置（启动即同步可用）；再异步尝试远程更新
     func loadCalendar() async -> AcademicCalendarData {
         if let cached = await cachedCalendar() {

@@ -18,8 +18,8 @@ extension AcademicCalendarEvent {
 /// 直接列在它开始的那一周下方，不用再去页底对照图例。进页面定位到本周，「今天」随时回到本周；
 /// 学期经导航标题菜单切换。排版逻辑见 `AcademicCalendarLayout`
 struct AcademicCalendarPage: View {
-    @State private var calendar: AcademicCalendarData?
-    @State private var selectedSemesterIndex = 0
+    @State private var calendar: AcademicCalendarData
+    @State private var selectedSemesterIndex: Int
     /// 今天所在的学期；没有（寒暑假中段）时不显示「今天」按钮
     @State private var todaySemesterIndex: Int?
     @State private var showExportSheet = false
@@ -27,8 +27,30 @@ struct AcademicCalendarPage: View {
     /// 定位到本周时本周所在行的位置：靠上，留出上一周的一角作上下文
     private static let todayAnchor = UnitPoint(x: 0.5, y: 0.15)
 
+    /// 本地校历在构造时同步读好（缓存 → 内置）：推入转场开始时副标题、学期菜单、「今天」「导出」
+    /// 与星期表头都已就位。原先在 task 里异步读，数据恰在转场中途到达时导航栏中途变化、
+    /// 学期菜单修饰符切分支把整页重建（真机录屏里返回键与页面脱钩跳动的同类问题）
+    init() {
+        let data = Self.localCalendar()
+        let now = Date()
+        _calendar = State(initialValue: data)
+        _todaySemesterIndex = State(initialValue: AcademicCalendarLayout.semesterIndex(containing: now, in: data.semesters))
+        _selectedSemesterIndex = State(initialValue: AcademicCalendarLayout.defaultSemesterIndex(on: now, in: data.semesters) ?? 0)
+    }
+
+    /// NavigationLink(destination:) 每次渲染都会构造本页（校园页、主页校历卡），按缓存原文复用解析结果
+    private static var localCache: (raw: String?, data: AcademicCalendarData)?
+
+    private static func localCalendar() -> AcademicCalendarData {
+        let raw = UserDefaults.standard.string(forKey: StorageKeys.cachedAcademicCalendarJson)
+        if let localCache, localCache.raw == raw { return localCache.data }
+        let data = AcademicCalendarService.localCalendar()
+        localCache = (raw, data)
+        return data
+    }
+
     private var semesters: [AcademicCalendarSemester] {
-        calendar?.semesters ?? []
+        calendar.semesters
     }
 
     private var currentSemester: AcademicCalendarSemester? {
@@ -93,21 +115,15 @@ struct AcademicCalendarPage: View {
                 )
             }
         }
-        .task {
-            guard calendar == nil else { return }
-            let data = await AcademicCalendarService().loadCalendar()
-            let now = Date()
-            todaySemesterIndex = AcademicCalendarLayout.semesterIndex(containing: now, in: data.semesters)
-            selectedSemesterIndex = AcademicCalendarLayout.defaultSemesterIndex(on: now, in: data.semesters) ?? 0
-            calendar = data
+        // 远程更新只写缓存，下次进入生效（同此前）；不绑在页面生命周期上，离开页面也不打断
+        .onAppear {
+            Task { await AcademicCalendarService().refreshFromRemote() }
         }
     }
 
     @ViewBuilder
     private var stateOverlay: some View {
-        if calendar == nil {
-            ProgressView()
-        } else if semesters.isEmpty {
+        if semesters.isEmpty {
             ContentUnavailableView("暂无校历数据", systemImage: "calendar")
         }
     }
@@ -413,16 +429,17 @@ private struct SemesterSwitcherMenu: ViewModifier {
     @Binding var selection: Int
 
     func body(content: Content) -> some View {
-        if semesters.count > 1 {
-            content.toolbarTitleMenu {
-                Picker("学期", selection: $selection) {
-                    ForEach(Array(semesters.enumerated()).reversed(), id: \.offset) { index, semester in
-                        Text(verbatim: semester.name).tag(index)
+        // 条件放在工具栏内容里，不切修饰符分支（会把整页视图重建，见计划完成度页 PlanSwitcherMenu）
+        content.toolbar {
+            if semesters.count > 1 {
+                ToolbarTitleMenu {
+                    Picker("学期", selection: $selection) {
+                        ForEach(Array(semesters.enumerated()).reversed(), id: \.offset) { index, semester in
+                            Text(verbatim: semester.name).tag(index)
+                        }
                     }
                 }
             }
-        } else {
-            content
         }
     }
 }

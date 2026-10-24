@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 校园功能聚合页（对应 campus_page.dart）：三节分组图标网格。
-/// 大标题由页面内容承担（根级导航栏隐藏，见 MainTabView），随内容滚动；
+/// 大标题由页面内容承担（根级导航栏无标题且不占版面，见 MainTabView），随内容滚动；
 /// 标题、分组头与网格共用系统默认内容边距，功能项只保留图标与名称，不加卡片底。
 struct CampusPage: View {
 
@@ -15,7 +15,7 @@ struct CampusPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                // 根级导航栏隐藏（见 MainTabView），大标题由内容承担，随内容滚动
+                // 根级导航栏无标题（见 MainTabView），大标题由内容承担，随内容滚动
                 Text("校园")
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
@@ -187,7 +187,7 @@ struct ProfilePage: View {
                     .padding(.vertical, 4)
                 }
             } header: {
-                // 根级导航栏隐藏（见 MainTabView）：大标题作为首个分组的页眉，
+                // 根级导航栏无标题（见 MainTabView）：大标题作为首个分组的页眉，
                 // 随内容滚动；清零页眉水平内缩，左缘对齐分组卡片边缘
                 //（与校园页标题、系统大标题同一左缘）
                 Text("我的")

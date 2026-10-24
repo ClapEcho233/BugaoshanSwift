@@ -52,8 +52,10 @@ struct PlanCompletionPage: View {
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(PlanSwitcherMenu(plans: plans, selection: $currentPlanIndex))
+        // 「全部展开」常驻、没有可展开模块时置灰：数据恰在推入转场中途到达时，导航栏中途插入按钮
+        // 会把返回键从页面上拉开再弹回（搜索中隐藏是用户操作触发，不受影响）
         .toolbar {
-            if !isSearching, let outline, !expandableIds(outline).isEmpty {
+            if !isSearching {
                 ToolbarItem(placement: .topBarTrailing) {
                     expandAllButton(outline)
                 }
@@ -197,9 +199,9 @@ struct PlanCompletionPage: View {
         Set(outline.modules.filter { !$0.groups.isEmpty }.map(\.id))
     }
 
-    private func expandAllButton(_ outline: PlanOutline) -> some View {
-        let ids = expandableIds(outline)
-        let allExpanded = ids.isSubset(of: expanded)
+    private func expandAllButton(_ outline: PlanOutline?) -> some View {
+        let ids = outline.map(expandableIds) ?? []
+        let allExpanded = !ids.isEmpty && ids.isSubset(of: expanded)
         return Button {
             withAnimation {
                 expanded = allExpanded ? [] : ids
@@ -211,6 +213,7 @@ struct PlanCompletionPage: View {
                 Label("全部展开", systemImage: "rectangle.expand.vertical")
             }
         }
+        .disabled(ids.isEmpty)
     }
 
     // MARK: 数据
@@ -273,17 +276,19 @@ private struct PlanSwitcherMenu: ViewModifier {
     @Binding var selection: Int
 
     func body(content: Content) -> some View {
-        if plans.count > 1 {
-            content.toolbarTitleMenu {
-                Picker("培养方案", selection: $selection) {
-                    ForEach(Array(plans.enumerated()), id: \.element.uid) { index, plan in
-                        (plan.name.isEmpty ? Text("方案 \(index + 1)") : Text(verbatim: plan.name))
-                            .tag(index)
+        // 条件放在工具栏内容里（ToolbarTitleMenu）：在 content 与 content.toolbarTitleMenu 之间切分支，
+        // 方案数据到达时整页视图会被销毁重建；空的 toolbarTitleMenu 又照样显示箭头
+        content.toolbar {
+            if plans.count > 1 {
+                ToolbarTitleMenu {
+                    Picker("培养方案", selection: $selection) {
+                        ForEach(Array(plans.enumerated()), id: \.element.uid) { index, plan in
+                            (plan.name.isEmpty ? Text("方案 \(index + 1)") : Text(verbatim: plan.name))
+                                .tag(index)
+                        }
                     }
                 }
             }
-        } else {
-            content
         }
     }
 }

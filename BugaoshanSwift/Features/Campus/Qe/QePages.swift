@@ -1306,14 +1306,15 @@ private struct QeYearTitleMenu: ViewModifier {
     @Binding var selection: String
 
     func body(content: Content) -> some View {
-        if options.isEmpty {
-            content
-        } else {
-            content.toolbarTitleMenu {
-                Picker("学年", selection: $selection) {
-                    Text("全部学年").tag("")
-                    ForEach(options) { option in
-                        Text(verbatim: option.text).tag(option.value)
+        // 条件放在工具栏内容里，不切修饰符分支（学年选项到达时会把整页视图重建，见 PlanSwitcherMenu）
+        content.toolbar {
+            if !options.isEmpty {
+                ToolbarTitleMenu {
+                    Picker("学年", selection: $selection) {
+                        Text("全部学年").tag("")
+                        ForEach(options) { option in
+                            Text(verbatim: option.text).tag(option.value)
+                        }
                     }
                 }
             }

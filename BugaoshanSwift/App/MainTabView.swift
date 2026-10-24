@@ -65,13 +65,14 @@ struct MainTabView: View {
                 guard let pending else { return }
                 open(pending, visibleIds: visibleIds)
             }
-            // 根级所有 tab 统一隐藏导航栏：标题由页面内容承担。
-            // 规避单栈架构下共享导航栏大标题的滚动跟踪在 tab 间切换不重绑的
-            // 系统缺陷，以及按 tab 切换导航栏显隐造成的中间帧闪烁。
-            // push 二级页自带系统导航栏（标题+返回键），不受根级隐藏影响。
-            .toolbar(.hidden, for: .navigationBar)
-            // 右滑返回根页面时导航栏由显示变隐藏，iOS 27.1 起返回键/标题会脱离退出页跳位
-            .anchorsNavigationBarOnInteractivePop()
+            // 根级保留一条透明、空的导航栏（同「设置」App）：推入/返回两侧都有导航栏，
+            // 返回键原地出现/消失、标题随页面移动；若根级隐藏导航栏，系统会把整条栏从隐藏滑入，
+            // 与页面脱钩。标题仍由页面内容承担（不用导航栏大标题：单栈架构下共享导航栏的
+            // 大标题滚动跟踪在 tab 间切换不重绑），这条栏占的高度在根页面抵消掉，版面不变
+            // 显式 visible：没有标题和按钮时 SwiftUI 会自动把导航栏隐藏掉
+            .toolbar(.visible, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.inline)
+            .rootNavigationBarTakesNoSpace()
         }
     }
 
