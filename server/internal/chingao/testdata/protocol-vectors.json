@@ -6,7 +6,7 @@
   },
   "username": "fixture-student",
   "password": "fixture-password",
-  "payload": "{\"sportId\":\"fixture-run\",\"name\":\"离线测试+空 格\",\"coordinate\":[{\"t\":1791987078000,\"a\":30.55,\"o\":104.0}],\"activeTime\":\"00:16:34\"}",
+  "payload": "{\"sportId\":\"fixture-run\",\"name\":\"离线测试+空 格\",\"coordinate\":[{\"t\":1791987078000,\"a\":30.55,\"o\":104.0}],\"activeTime\":\"00:16:34\",\"odometer\":\"3.04\"}",
   "samples": "[9.80665,11.2345,0.1,4.987654]",
   "sport_id": "fixture-run",
   "requests": [
@@ -18,7 +18,12 @@
       "query": "app_key=cgsoft&page=-1&sign=7de23ac21d0a190f9e2360817c4f6083&timestamp=1791987078000",
       "body": "",
       "headers": {
-        "User-Agent": "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)"
+        "User-Agent": "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)",
+        "App-Key": "cgsoft",
+        "Timestamp": "1791987078000",
+        "Sign": "7de23ac21d0a190f9e2360817c4f6083",
+        "V1": "a45de158a50c1507aa0a29254dffc007",
+        "Client": ""
       },
       "multipart": false,
       "http_status": 200,
@@ -36,6 +41,8 @@
         "App-Key": "azk3t4jrcfm5772t",
         "Timestamp": "1791987078017",
         "Sign": "4c25c80055abb94efde2595aecc1762c",
+        "V1": "e354afb8f55befbe40288ebf4038e27d",
+        "Client": "",
         "Content-Type": "application/x-www-form-urlencoded"
       },
       "multipart": false,
@@ -56,7 +63,7 @@
         "Timestamp": "4853917860908612560",
         "Sign": "4dde19aac5a217e89aee608936c79546adc996s4d1f1395730b01bfc2btaf68083bc9",
         "V1": "104f45aefffb024bc709b35cc0207d66",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5fHSfxwwE6aaL1D1jH1KM0Q"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5bPmrwzmT6WEFGBfJGqk61x"
       },
       "multipart": false,
       "http_status": 200,
@@ -76,7 +83,7 @@
         "Timestamp": "7670932594042019713",
         "Sign": "832a3329a43d11875a403bece5e4952e8e7f91sb3d22487d753c6a76e9t1c8fea9b77",
         "V1": "d8dc8d39a0fb18f9b7823324f772f062",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5eTwFVol/0LIoJWLdMkrTZ0"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5aiMxUCv6C0esn7s/uJPMZR"
       },
       "multipart": false,
       "http_status": 200,
@@ -96,7 +103,7 @@
         "Timestamp": "4560424780088730463",
         "Sign": "380155c71c0010dbb33b43500dee97d4a3f19fs4c127390e7d963ee845td55bb47527",
         "V1": "367a5748500a24cd54c5b50b3449b6e0",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5dmQuISnZU6kdDyZV7UKUpJ"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5YRPg/b1qpWDt4YEcv+ZTyM"
       },
       "multipart": false,
       "http_status": 200,
@@ -116,7 +123,7 @@
         "Timestamp": "14105932815249854672",
         "Sign": "5bc6547a7f5514fd1bd8ff5c3a769b882fab95sa40bc13f5867900fa94t51d3ab4ca2",
         "V1": "ce82c33c3d8fbb33b7ad932390a409e7",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5dgcBk6tX2GGtJrHbq4KxuD"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5aotu3cUQ8jF3drRHflCm+x"
       },
       "multipart": false,
       "http_status": 200,
@@ -136,7 +143,7 @@
         "Timestamp": "8608978544802240843",
         "Sign": "b0e52691fdf3139c5646d5e76cf093d9fc0891s48a69fbfdb1363fd7a3t8bcf5d0610",
         "V1": "93ffc06401078fb7b5ced3020dc2d98b",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5csJGEUKXYFCSlIA4QM2BGT"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5Y7yhOYnfj7Oa6deQlUJr/R"
       },
       "multipart": false,
       "http_status": 200,
@@ -156,7 +163,7 @@
         "Timestamp": "17073866664047215986",
         "Sign": "9388b5d350191ede7af4d02bfb3896b33e1493s68425a0b3f120d258f3t676872cb6e",
         "V1": "c04cedf5698e451af7364d61a84d6b42",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5c79GR1IL2sg1n3M5jg6Xbd"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5aYokZ7SNa+M/U7VhIkZmlL"
       },
       "multipart": false,
       "http_status": 200,
@@ -168,15 +175,15 @@
       "method": "POST",
       "path": "/cgapp-server/api/l/v6.1/prejudgment",
       "query": "",
-      "body": "jsonsports=AGAOMtbkdNYIzR5lf7EY7b10JJi4om2nPCWqPQ2cqHjmIz9bDUgbea4EOAc6KSAGmWlKPyAJGK%2BQ81wDKUsEgSGwlVdfikLpjaii2SuzzBa5T%2FUPWGcybZA%2FF95Rx2sKFF8It76EFGEzF4Uflmb%2BcotSDqKwNXmwthU%2BgRIBbE8DX7JSulUKsIWY%2BrNIIDqj",
+      "body": "jsonsports=AGAOMtbkdNYIzR5lf7EY7b10JJi4om2nPCWqPQ2cqHjmIz9bDUgbea4EOAc6KSAGmWlKPyAJGK%2BQ81wDKUsEgSGwlVdfikLpjaii2SuzzBa5T%2FUPWGcybZA%2FF95Rx2sKFF8It76EFGEzF4Uflmb%2BcotSDqKwNXmwthU%2BgRIBbE9Ps8%2Bd5ovkMZoSBLc5uO3CC0Yv1pShUY%2BcR5A3Nk0xhA%3D%3D",
       "headers": {
         "User-Agent": "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)",
         "App-Key": "azk3t4jrcfm5772t",
         "Cgauthorization": "p0.p1.p2",
         "Timestamp": "1276016942713222644",
-        "Sign": "bb94c00ac99611ceae85219cd3539eeee37299sa41217248582a516b80ta382077a42",
+        "Sign": "b50e7b4b561c16dd0f43ec8ece1b959e718592sc8e8f537f70152579f5tcacec5d883",
         "V1": "da26f905f3d36c8e3747aff69b7a5d3a",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5fOUUqIBzqFpPYRZ9Riyq32",
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5ZzR10l1u14rdPvUvUmVly7",
         "Content-Type": "application/x-www-form-urlencoded"
       },
       "multipart": false,
@@ -189,15 +196,15 @@
       "method": "POST",
       "path": "/cgapp-server/api/l/v7/savesports",
       "query": "",
-      "body": "jsonsports=AGAOMtbkdNYIzR5lf7EY7b10JJi4om2nPCWqPQ2cqHjmIz9bDUgbea4EOAc6KSAGmWlKPyAJGK%2BQ81wDKUsEgSGwlVdfikLpjaii2SuzzBa5T%2FUPWGcybZA%2FF95Rx2sKFF8It76EFGEzF4Uflmb%2BcotSDqKwNXmwthU%2BgRIBbE8DX7JSulUKsIWY%2BrNIIDqj",
+      "body": "jsonsports=AGAOMtbkdNYIzR5lf7EY7b10JJi4om2nPCWqPQ2cqHjmIz9bDUgbea4EOAc6KSAGmWlKPyAJGK%2BQ81wDKUsEgSGwlVdfikLpjaii2SuzzBa5T%2FUPWGcybZA%2FF95Rx2sKFF8It76EFGEzF4Uflmb%2BcotSDqKwNXmwthU%2BgRIBbE9Ps8%2Bd5ovkMZoSBLc5uO3CC0Yv1pShUY%2BcR5A3Nk0xhA%3D%3D",
       "headers": {
         "User-Agent": "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)",
         "App-Key": "azk3t4jrcfm5772t",
         "Cgauthorization": "p0.p1.p2",
         "Timestamp": "2421135940033879853",
-        "Sign": "8c94f21bd7881ae27ba93d77b23b9c6648f593s59aa562c6b343cb5b2et4a0a25dc8c",
-        "V1": "41b670edbb35cd08108938a273761d7e",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5cSRKKNRZJjXgEztaZzvmi9",
+        "Sign": "c5e11019e70211468ef376033ed39a29143193s62f3f546a8e30fd1a7et9f229a5065",
+        "V1": "f316c11a8ed434c596323ec515ff4779",
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5bdG6aLtP4JnpNrODEwirff",
         "Content-Type": "application/x-www-form-urlencoded"
       },
       "multipart": false,
@@ -209,7 +216,7 @@
       "timestamp_ms": 1791987078170,
       "method": "POST",
       "path": "/cgapp-server/api/l/v7/upload/sensorZipFile",
-      "query": "",
+      "query": "sensorZipFile=fixture-run.txt&sportId=fixture-run",
       "body": "",
       "headers": {
         "User-Agent": "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)",
@@ -218,7 +225,7 @@
         "Timestamp": "10761959793417691948",
         "Sign": "8dd8b3345c701589b0545d93c42a978538b69bs2c6260d6830093b139at02e854ee69",
         "V1": "b1752087628e59740727e13e39efac77",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5cMHCgLoxTFVZ6VAi7Z9zP6"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5bgxewwOd70IIaDsPgTHbwX"
       },
       "multipart": true,
       "http_status": 200,
@@ -229,7 +236,7 @@
       "timestamp_ms": 1791987078187,
       "method": "POST",
       "path": "/cgapp-server/api/l/v7/upload/sensorZipFile",
-      "query": "",
+      "query": "sensorZipFile=fixture-run.txt&sportId=fixture-run",
       "body": "",
       "headers": {
         "User-Agent": "cgapp/3.0.1(Linux;Android 13;Xiaomi/TKQ1.220829.002)",
@@ -238,7 +245,7 @@
         "Timestamp": "10272895519618969626",
         "Sign": "7aab3ec135521b4863b0f8e272829722ad839esb95d5efdffffa7087f8t378a4351e4",
         "V1": "85d522f1dc5da3078faf1724bf6eb5bd",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5fUpbLHpJpuSLGHXJNl7PPm"
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5bmBo6oJuUHPGNZ1EHEYjD0"
       },
       "multipart": true,
       "http_status": 500,
@@ -258,7 +265,7 @@
         "Timestamp": "16865743888353285228",
         "Sign": "d41523b761b21b2435b25709b9ac9c048a9698seb6b6670245c2e227aft73071b8ff4",
         "V1": "80de7b4cc5535d6731dadaa1de5fd82c",
-        "Client": "ynjCnBNvzxJTXhQ8w2dQd6Qy7U8ZbyuHbl/D1zVrU5fY0ONdnvhb2u/vfeRGsdMa",
+        "Client": "J8D8MBzfaF/bXoar99JWyqcpVw2+brOy0IJ7ySLEw5bx/fzqFnzAA9aPISwoz0QK",
         "Content-Type": "application/x-www-form-urlencoded"
       },
       "multipart": false,

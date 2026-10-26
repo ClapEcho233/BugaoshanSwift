@@ -604,9 +604,11 @@
     3641.85
   ],
   "expected_pace": [
-    "05'17''",
-    "05'21''",
+    "05'18''",
+    "05'19''",
     "05'37''"
   ],
-  "expected_last_odometer_time": "00:03:45"
+  "expected_last_odometer_time": "00:03:47",
+  "note": "2026-10-26 起配速/末段按官方 3.0.1 口径重算：整公里按秒计数器 ceil 登记（m2249），配速显示用 C0813.m5236 分钟两位小数拆位、秒位向下截断；activeTime 含按停延迟（endDate 晚于末点）。cumulative_meters 仍为 2026-10-17 联调原始数据。",
+  "expected_active_seconds": 1202
 }

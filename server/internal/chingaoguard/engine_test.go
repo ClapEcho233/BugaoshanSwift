@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,7 +106,11 @@ func (f *fakeClient) Prejudge(_ context.Context, account *chingao.Account, paylo
 	return f.judgment, nil
 }
 
-func (f *fakeClient) Save(_ context.Context, account *chingao.Account, payload json.RawMessage) (json.RawMessage, error) {
+func (f *fakeClient) Issue(context.Context, *chingao.Account) error { return nil }
+
+func (f *fakeClient) DeviceID() string { return "ffffffff-cce7-2bea-cce7-2bea00000000" }
+
+func (f *fakeClient) Save(_ context.Context, account *chingao.Account, payload json.RawMessage, _ string) (json.RawMessage, error) {
 	f.saveAccount = account
 	f.savePayload = append(json.RawMessage(nil), payload...)
 	f.saves++
@@ -125,11 +130,12 @@ func (f *fakeClient) UploadSensor(_ context.Context, _ *chingao.Account, _ strin
 	f.sensors++
 	f.sensorPayloads = append(f.sensorPayloads, string(raw))
 	var samples []float64
-	expected := f.expectedSensorSamples
-	if expected == 0 {
-		expected = 1200
+	if json.Unmarshal(raw, &samples) != nil {
+		return "", errors.New("传感器样本不是合法数组")
 	}
-	if json.Unmarshal(raw, &samples) != nil || len(samples) != expected {
+	// 样本数 = activeTime×10（含按停延迟）；默认只做范围检查，关心精确计数的测试自行设置。
+	expected := f.expectedSensorSamples
+	if expected > 0 && len(samples) != expected || expected <= 0 && (len(samples) < 1200 || len(samples) > 1500) {
 		return "", errors.New("传感器样本数不符合本次实际运动时长")
 	}
 	return "zip", f.sensorError
@@ -213,7 +219,8 @@ func TestManualLifecycleAndIdempotency(t *testing.T) {
 	if err := e.tick(ctx); err != nil || f.saves != 0 {
 		t.Fatal("未到结束时刻不能提交")
 	}
-	*now = now.Add(time.Second)
+	// 结束时刻含首定位延迟与按停延迟（0.5~2.4s），直接对齐任务实际 EndAt。
+	*now = time.UnixMilli(run.EndAt)
 	if err := e.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +254,7 @@ func TestDistanceTargetSelectedOnceAndAllOutputsFollowActualEnd(t *testing.T) {
 	if err != nil || duplicate.ID != run.ID || selections != 1 {
 		t.Fatal("同一任务不能重新选择目标里程")
 	}
-	actualSeconds := int((run.EndAt - run.BeginAt) / 1000)
+	actualSeconds := int(math.Round(float64(run.EndAt-run.BeginAt) / 1000))
 	if actualSeconds >= 1200 || actualSeconds < 900 {
 		t.Fatalf("距离驱动时长异常: %d", actualSeconds)
 	}
@@ -264,8 +271,14 @@ func TestDistanceTargetSelectedOnceAndAllOutputsFollowActualEnd(t *testing.T) {
 	}
 	last := len(payload.Coordinate) - 1
 	wantTime := fmt.Sprintf("%02d:%02d:%02d", actualSeconds/3600, actualSeconds/60%60, actualSeconds%60)
-	if payload.ActiveTime != wantTime || last != actualSeconds/2 || payload.Coordinate[last].Time != run.EndAt {
-		t.Fatal("载荷、GPS 数量与结束时间应统一使用实际时长")
+	// activeTime 覆盖首定位→按停的墙上时长；末点时刻早于 EndAt 不超过 2.5 秒（按停延迟）。
+	lastGap := run.EndAt - payload.Coordinate[last].Time
+	if payload.ActiveTime != wantTime || lastGap <= 0 || lastGap > 2500 {
+		t.Fatalf("载荷与结束时刻不吻合: activeTime=%s lastGap=%dms", payload.ActiveTime, lastGap)
+	}
+	// 墙上时长 = 名义时长 + 首定位延迟 + 按停延迟 + 偶发回调丢失（每次 +2s）。
+	if nominal := last * 2; actualSeconds < nominal || actualSeconds-nominal > 16 {
+		t.Fatalf("名义采样时长 %ds 与墙上时长 %ds 偏差过大", nominal, actualSeconds)
 	}
 	if payload.Coordinate[last].Total < 3034 || payload.Coordinate[last-1].Total >= 3034 {
 		t.Fatal("应在首次跨过目标里程的采样点停止")
@@ -275,8 +288,14 @@ func TestDistanceTargetSelectedOnceAndAllOutputsFollowActualEnd(t *testing.T) {
 		Target  float64         `json:"target_distance_meters"`
 		Options chingao.Options `json:"options"`
 	}
-	if json.Unmarshal(run.Diagnostics.Inputs, &inputs) != nil || inputs.Max != 1200 || inputs.Target != 3034 || inputs.Options.DurationSeconds != actualSeconds {
-		t.Fatal("诊断应保存上限、目标距离和实际时长")
+	var nominal struct {
+		Coordinate []json.RawMessage `json:"coordinate"`
+	}
+	if err := json.Unmarshal(run.Payload, &nominal); err != nil {
+		t.Fatal(err)
+	}
+	if json.Unmarshal(run.Diagnostics.Inputs, &inputs) != nil || inputs.Max != 1200 || inputs.Target != 3034 || inputs.Options.DurationSeconds != (len(nominal.Coordinate)-1)*2 {
+		t.Fatal("诊断应保存上限、目标距离和名义采样时长")
 	}
 	restarted := New(e.store, f, e.kek, quietLog{}, nil)
 	restarted.now = e.now
@@ -305,7 +324,7 @@ func TestRunInputsSurviveConfigChanges(t *testing.T) {
 	if err := e.SetConfig(config); err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(2 * time.Minute)
+	*now = now.Add(3 * time.Minute)
 	if err := e.tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +421,7 @@ func TestUnknownSaveOnlyReconciles(t *testing.T) {
 	f.saveError = errors.New("模拟保存后丢失响应")
 	f.records = json.RawMessage(`[]`)
 	run, _ := e.Start(context.Background(), "lost-response")
-	*now = now.Add(2 * time.Minute)
+	*now = now.Add(3 * time.Minute)
 	if err := e.tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +460,7 @@ func TestRecoveryAcrossRestart(t *testing.T) {
 			if state == "expired" {
 				*now = now.Add(time.Hour)
 			} else {
-				*now = now.Add(2 * time.Minute)
+				*now = now.Add(3 * time.Minute)
 			}
 			// 使用同一数据库的新引擎，丢弃原会话与全部内存任务状态。
 			restarted := New(e.store, f, e.kek, quietLog{}, nil)
@@ -474,7 +493,7 @@ func TestPanicDoesNotRepeatOrResubmit(t *testing.T) {
 			e, f, now, _ := setup(t)
 			f.panicSave, f.panicPrejudge = saving, !saving
 			run, _ := e.Start(context.Background(), "panic")
-			*now = now.Add(2 * time.Minute)
+			*now = now.Add(3 * time.Minute)
 			e.tickSafely(context.Background())
 			want := "interrupted"
 			if saving {
@@ -600,7 +619,7 @@ func TestRunStartsWithFreshLogin(t *testing.T) {
 	if _, err := e.Start(ctx, "fresh-login"); err != nil || f.logins != 2 {
 		t.Fatal("同键重试返回原任务，不应再次登录")
 	}
-	*now = now.Add(2 * time.Minute)
+	*now = now.Add(3 * time.Minute)
 	if err := e.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -618,8 +637,8 @@ func TestRunStartsWithFreshLogin(t *testing.T) {
 			reasons = append(reasons, entry.Detail)
 		}
 	}
-	if len(reasons) != 1 || reasons[0] != "reason=run_start" {
-		t.Fatalf("跑前登录应记审计: %v", reasons)
+	if len(reasons) != 1 || !strings.HasPrefix(reasons[0], "reason=run_start imei=") {
+		t.Fatalf("跑前登录应记审计（含设备标识）: %v", reasons)
 	}
 }
 
@@ -647,7 +666,7 @@ func TestRunChecksRecoverAuthenticationAndUseFreshSession(t *testing.T) {
 			if err != nil || run.State != "running" {
 				t.Fatalf("只读检查失效后应恢复任务: %+v / %v", run, err)
 			}
-			*now = now.Add(2 * time.Minute)
+			*now = now.Add(3 * time.Minute)
 			if err := e.tick(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -679,7 +698,7 @@ func TestRunDoesNotRepeatMutationsAfterAuthenticationFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			*now = now.Add(2 * time.Minute)
+			*now = now.Add(3 * time.Minute)
 			for range 2 {
 				if err := e.tick(context.Background()); err != nil {
 					t.Fatal(err)
@@ -723,7 +742,7 @@ func TestVerificationAndInvalidRecord(t *testing.T) {
 	e, f, now, _ := setup(t)
 	f.records = json.RawMessage(`[]`)
 	run, _ := e.Start(context.Background(), "verify")
-	*now = now.Add(2 * time.Minute)
+	*now = now.Add(3 * time.Minute)
 	for range 5 {
 		if err := e.tick(context.Background()); err != nil {
 			t.Fatal(err)
@@ -753,7 +772,8 @@ func TestRealInvalidRecordKeepsReasonVisible(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(2 * time.Minute)
+	// 精确对齐 EndAt，保证下方“运动 ID 持有时长”证据可核对。
+	*now = time.UnixMilli(run.EndAt)
 	if err := e.tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -774,8 +794,8 @@ func TestRealInvalidRecordKeepsReasonVisible(t *testing.T) {
 	if invalid.Diagnostics.SaveFinishedAt > invalid.Diagnostics.SensorStartedAt || invalid.Diagnostics.SensorFinishedAt > invalid.Diagnostics.FirstRecordObservedAt {
 		t.Fatal("各阶段的发生顺序应可核对")
 	}
-	if invalid.Diagnostics.SaveStartedAt-invalid.Diagnostics.SportsIDReceivedAt != 120000 {
-		t.Fatal("应能从证据中核对运动 ID 的持有时长")
+	if held := invalid.Diagnostics.SaveStartedAt - invalid.Diagnostics.SportsIDReceivedAt; held < 120000 || held > 136000 {
+		t.Fatalf("应能从证据中核对运动 ID 的持有时长: %dms", held)
 	}
 	if len(invalid.SensorPayload) == 0 || len(invalid.Diagnostics.SensorSHA256) != 64 || len(invalid.Diagnostics.PayloadSHA256) != 64 {
 		t.Fatal("原始载荷及传感器样本应可在本地复核")
@@ -799,7 +819,7 @@ func TestSaveRejectionRemainsDistinguishableFromLaterInvalidation(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(2 * time.Minute)
+	*now = now.Add(3 * time.Minute)
 	if err := e.tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -817,7 +837,7 @@ func TestSensorFailureCanBeRetriedWithoutResaving(t *testing.T) {
 	e, f, now, _ := setup(t)
 	f.sensorError = errors.New("模拟辅助上传失败")
 	run, _ := e.Start(context.Background(), "sensor-retry")
-	*now = now.Add(2 * time.Minute)
+	*now = now.Add(3 * time.Minute)
 	if err := e.tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}

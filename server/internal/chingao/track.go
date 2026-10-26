@@ -354,6 +354,9 @@ func ConservativeDistanceMeters(opts Options, field Field) float64 {
 	return lowerDistance
 }
 
+// coordinate 对应官方 SportLatLngBean：a/o 六位小数经纬度、ac 定位精度（原始 float）、
+// d 该段位移、da 累计里程（官方均为原始 double，带浮点噪声）、s 瞬时速度（km/h，round2）、
+// st 距上一点步数增量、sta 累计步数、t 处理时刻毫秒时间戳（官方首点为 0 占位）、v 点状态。
 type coordinate struct {
 	Lat      float64 `json:"a"`
 	Lon      float64 `json:"o"`
@@ -366,6 +369,26 @@ type coordinate struct {
 	Time     int64   `json:"t"`
 	Valid    int     `json:"v"`
 }
+
+// MarshalJSON 按 Java Double.toString 风格输出浮点（整数值带 .0，Gson 与之一致），
+// 与官方 Gson 序列化字节形态对齐（APK 逆向 2026-10-26）。
+func (c coordinate) MarshalJSON() ([]byte, error) {
+	return []byte(fmt.Sprintf(`{"a":%s,"o":%s,"ac":%s,"d":%s,"da":%s,"s":%s,"st":%d,"sta":%d,"t":%d,"v":%d}`,
+		javaDouble(c.Lat), javaDouble(c.Lon), javaDouble(c.Accuracy), javaDouble(c.Distance),
+		javaDouble(c.Total), javaDouble(c.Speed), c.State, c.Status, c.Time, c.Valid)), nil
+}
+
+// javaDouble 复刻 Java Double.toString：最短十进制表示，整数值补 .0。
+func javaDouble(v float64) string {
+	text := strconv.FormatFloat(v, 'f', -1, 64)
+	if !strings.Contains(text, ".") {
+		text += ".0"
+	}
+	return text
+}
+
+// javaSpeed 复刻官方 s 字段：round(round(v_m/s,2)×3.6,2)，单位 km/h（C0796.m5108/m5109）。
+func javaSpeed(mps float64) float64 { return round(round(mps, 2)*3.6, 2) }
 
 func (point coordinate) position() TrackPoint { return TrackPoint{Lat: point.Lat, Lon: point.Lon} }
 
@@ -408,21 +431,28 @@ func simulateCoordinatesUntil(path routePath, opts Options, field Field, random 
 		north, east = north*1.8/offset, east*1.8/offset
 	}
 	first := roundedPoint(offsetPoint(path.at(0), north, east))
-	accuracyBase := 4 + random.Float64()*3.5
-	result = append(result, coordinate{Lat: first.Lat, Lon: first.Lon, Accuracy: round(accuracyBase, 1), Valid: 1})
+	// 官方首点走三参构造器 SportLatlng(lat,lng,1)：t/s/ac/d/da/st/sta 全为零值（AMAPLocationService_）。
+	result = append(result, coordinate{Lat: first.Lat, Lon: first.Lon, Valid: 1})
 	slowSpeed := correlatedNoise{value: (random.Float64() - 0.5) * 0.2, retention: 0.985, diffusion: 0.035, limit: 0.35}
 	fastSpeed := correlatedNoise{retention: 0.55, diffusion: 0.18, limit: speedNoiseLimitKMH - slowSpeed.limit}
-	accuracyNoise := correlatedNoise{retention: 0.97, diffusion: 0.08, limit: 1}
+	accuracyNoise := correlatedNoise{retention: 0.97, diffusion: 0.1, limit: 1.8}
+	speedNoise := correlatedNoise{retention: 0.9, diffusion: 0.05, limit: 0.22} // s 的独立测量噪声（m/s，多普勒与位移差的分歧）
 	cadenceNoise := correlatedNoise{retention: 0.95, diffusion: 0.2, limit: 2}
 	cadenceBias := (random.Float64() - 0.5) * 3
-	along, steps, total := 0.0, 0.0, 0.0
+	accuracyBase := 6 + random.Float64()*5
+	along, steps, stepsCarry, total := 0.0, 0, 0.0, 0.0
 	minimum, maximum := speedLimits(field)
+	// 首个有效定位回调约在开跑一秒后（官方 postDelayed(1000) 起跑流程），此后每个点
+	// 的时刻按真实回调抖动累积，不再落在完美 2000ms 网格上（HandlerC1118 系统钟）。
+	// 抖动带均值回归：高德 SDK 会向调度间隔重新对齐，累计漂移保持在亚秒级。
+	offset := int64(1000 + random.Intn(1800))
+	gapDrift := 0.0
 	for i := 1; i < count; i++ {
 		progress := float64(i) / float64(count-1)
 		// 直接叠加长短期扰动，增大两秒间的速度变化；总扰动不超过 ±1 km/h。
 		noise := slowSpeed.next(random) + fastSpeed.next(random)
 		desired := targetSpeed(opts.SpeedKMH, progress, noise, field) / 3.6 * trackInterval
-		accuracy := math.Max(3.5, math.Min(8.5, accuracyBase+accuracyNoise.next(random)))
+		accuracy := math.Max(3, math.Min(32, accuracyBase+accuracyNoise.next(random)))
 		north = math.Max(-2, math.Min(2, north*0.94+random.NormFloat64()*accuracy*0.02))
 		east = math.Max(-2, math.Min(2, east*0.94+random.NormFloat64()*accuracy*0.02))
 		// 在围栏容差内为坐标舍入预留空间。
@@ -434,23 +464,41 @@ func simulateCoordinatesUntil(path routePath, opts Options, field Field, random 
 			return nil, 0, err
 		}
 		along = next
-		segment := round(distance(result[i-1].position(), position), 2)
+		// 官方 d/da 是原始 double 累计（f1576 += …），保留浮点噪声、不做两位小数舍入。
+		segment := distance(result[i-1].position(), position)
 		actualSpeed := segment / trackInterval * 3.6
-		if actualSpeed < minimum || actualSpeed > maximum {
+		// 未舍入段距存在毫米级误差，限速判定保留与官方两位小数舍入同级的容差。
+		if actualSpeed < minimum-0.005 || actualSpeed > maximum+0.005 {
 			return nil, 0, errors.New("坐标精度无法满足场地的速度限制，请调整速度或路线")
 		}
-		total = round(total+segment, 2)
-		result = append(result, coordinate{Lat: position.Lat, Lon: position.Lon, Accuracy: round(accuracy, 1), Distance: segment, Total: total, Speed: segment / trackInterval, Time: int64(i * trackInterval * 1000), Valid: 1})
-		// 每段位移只累计一次步数，首个 GPS 定位不计步。
-		// 短期步频随速度轻微变化，另有整次活动偏差和连续漂移，避免整周期噪声积分抵消。
+		total += segment
+		// 步数按官方硬件计步器口径整数累计，st=该段增量、sta=累计，与 stepCount 自洽。
 		baselineSpeed := targetSpeed(opts.SpeedKMH, progress, 0, field)
 		cadence := opts.Cadence*(1-0.04*progress) + cadenceBias + cadenceNoise.next(random) + opts.Cadence*0.25*(actualSpeed/baselineSpeed-1)
-		steps += math.Max(0, math.Min(300, cadence)) * trackInterval / 60
+		stepsCarry += math.Max(0, math.Min(300, cadence)) * trackInterval / 60
+		stepDelta := int(stepsCarry)
+		stepsCarry -= float64(stepDelta)
+		steps += stepDelta
+		result = append(result, coordinate{
+			Lat: position.Lat, Lon: position.Lon,
+			Accuracy: accuracy, Distance: segment, Total: total,
+			Speed: javaSpeed(segment/trackInterval + speedNoise.next(random)),
+			State: stepDelta, Status: steps, Time: offset, Valid: 1,
+		})
+		// 相邻点间隔 2000ms±抖动（向零回归），偶发回调丢失时接近双倍间隔。
+		if random.Float64() < 0.006 {
+			offset += 3950 + random.Int63n(200)
+			gapDrift = 0
+		} else {
+			gap := 2000 + random.NormFloat64()*115 - gapDrift*0.4
+			gapDrift += gap - 2000
+			offset += int64(gap)
+		}
 		if targetMeters > 0 && total >= targetMeters && float64(i*trackInterval) >= field.MinMinutes*60 {
 			break
 		}
 	}
-	return result, int(math.Round(steps)), nil
+	return result, steps, nil
 }
 
 // nextPosition 搜索下一处舍入后的坐标，补偿拐角与往返转向造成的弦长损失。
@@ -481,7 +529,9 @@ func nextPosition(path routePath, along float64, previous TrackPoint, north, eas
 				high = middle
 			}
 		}
-		if bestError <= 0.08 {
+		// 六位小数量化（约 0.1m 网格）下，斜向移动的可达距离存在 ~0.15m 的量化间距，
+		// 容差需覆盖该间距；对应速度偏差不超过 ±0.27 km/h，远小于噪声幅度。
+		if bestError <= 0.15 {
 			return best, along + bestAdvance, nil
 		}
 		return TrackPoint{}, 0, errors.New("坐标精度不足以生成当前速度的轨迹，请调整速度")
@@ -553,7 +603,10 @@ func generateTrackUntil(points []TrackPoint, opts Options, field Field, random *
 // DurationSeconds 返回生成轨迹的实际时长，而不是输入的安全上限。
 func (track *Track) DurationSeconds() int { return track.duration }
 
-// Payload 生成未加密载荷，结束时刻为整秒开始时刻加运动时长。
+// Payload 生成未加密载荷。数值语义全部对齐官方 3.0.1 逆向（AMAPLocationService_/m2270，
+// 见 docs/notes/chingao-anomaly-audit.md 2026-10-26 一节）：s 为 km/h、st/sta 为步数、
+// 首点 t=0、时间戳带真实回调抖动、endTime 晚于末点、max/minSpeed 采用官方 ÷5 窗口缺陷语义、
+// calorie 按官方 5 秒分段公式累加、数值字符串用 Java Double.toString 形态。
 func (track *Track) Payload(account *Account, sportID string, begin time.Time) (json.RawMessage, time.Time, error) {
 	if account == nil || account.Info.XH == "" || account.Info.Name == "" || sportID == "" {
 		return nil, time.Time{}, errors.New("运动记录缺少账号信息或运动 ID")
@@ -561,73 +614,167 @@ func (track *Track) Payload(account *Account, sportID string, begin time.Time) (
 	if begin.IsZero() {
 		return nil, time.Time{}, errors.New("运动开始时间不能为空")
 	}
-	// 上游时间使用北京时间，精度为整秒。
-	begin = begin.Truncate(time.Second).In(time.FixedZone("Asia/Shanghai", 8*60*60))
-	end := begin.Add(time.Duration(track.duration) * time.Second)
+	begin = begin.In(time.FixedZone("Asia/Shanghai", 8*60*60))
+	last := track.points[len(track.points)-1]
+	lastOffset := last.Time
+	// 按停晚于最后一个定位回调一小段（官方 endDate 是点击结束时刻）；由轨迹确定性推导，重试一致。
+	stopDelay := 500 + lastOffset%1900
+	activeMs := lastOffset + stopDelay
+	activeSeconds := int(math.Round(float64(activeMs) / 1000))
+	end := begin.Add(time.Duration(activeMs) * time.Millisecond)
+
 	points := make([]coordinate, len(track.points))
-	for i, point := range track.points {
-		point.Time += begin.UnixMilli()
-		points[i] = point
+	copy(points, track.points)
+	// 官方首点 t 为零值占位，其余点是 HandlerC1118 处理时刻的绝对毫秒时间戳。
+	points[0].Time = 0
+	for i := 1; i < len(points); i++ {
+		points[i].Time += begin.UnixMilli()
 	}
-	duration := float64(track.duration)
-	distanceMeters := points[len(points)-1].Total
-	km := distanceMeters / 1000
-	minuteSpeed, pace, lastOdometerSeconds := summarizeTrack(points, track.duration)
-	maximum := 0.0
-	for _, point := range points {
-		maximum = math.Max(maximum, point.Speed*3.6)
-	}
-	first, last := points[0], points[len(points)-1]
+
+	distanceMeters := last.Total
+	avgSpeed := round(distanceMeters/float64(activeSeconds)*3.6, 2)
+	maxSpeed, minSpeed := officialSpeedWindows(track.points, lastOffset, track.field.MaxSpeedKMH)
+	pace, lastKMSeconds := officialPace(track.points)
+	minuteSpeed := officialMinuteSpeed(track.points, activeSeconds)
+	first := points[0]
 	dateFormat := "2006-01-02 15:04:05"
 	payload := androidSportPayload{
 		XH: account.Info.XH, SportID: sportID, Name: account.Info.Name,
 		BeginTime: begin.Format(dateFormat), EndTime: end.Format(dateFormat),
-		Calorie: round(km*57.2, 1), Odometer: fmt.Sprintf("%.2f", km), AvgSpeed: fmt.Sprintf("%.2f", distanceMeters/duration*3.6),
-		ActiveTime: formatDuration(track.duration), BeganPoint: formatPoint(first.position()), EndPoint: formatPoint(last.position()),
+		Calorie: officialCalorie(track.points), Odometer: javaDouble(round(distanceMeters/1000, 2)), AvgSpeed: javaDouble(avgSpeed),
+		ActiveTime: formatDuration(activeSeconds), BeganPoint: formatPoint(first.position()), EndPoint: formatPoint(last.position()),
 		IsValid: 1, PlanRouteName: track.field.Name, ModementMode: strconv.Itoa(track.field.SportType), RouteID: strconv.Itoa(track.field.ID),
-		RoutePolylineBh: "", Indoor: 0, PhoneVersion: androidPhoneVersion,
-		AlreadyPassPoint: "", StepCount: track.steps, IsValidReason: "", Pace: pace, AvgPace: formatPace(duration / km),
+		Indoor: 0, PhoneVersion: androidPhoneVersion,
+		AlreadyPassPoint: "", StepCount: last.Status, IsValidReason: "", Pace: pace,
+		AvgPace: officialPaceFromSpeed(avgSpeed),
 		// 平台用此字段展示最后不足一公里的耗时，起点是最后一个整公里边界。
-		LastOdometerTime: formatDuration(lastOdometerSeconds),
-		MinuteSpeed:      minuteSpeed, MaxSpeedPerHour: fmt.Sprintf("%.2f", maximum), MinSpeedPerHour: "0.00",
-		StepMinute: fmt.Sprintf("%.2f", float64(track.steps)/(duration/60)), AlreadyPassPointResult: "", NeedPassPointCount: "0",
-		RandomPointStr: "[]", SportImages: "", Coordinate: points,
+		LastOdometerTime: formatDuration(activeSeconds - lastKMSeconds),
+		MinuteSpeed:      minuteSpeed, MaxSpeedPerHour: javaDouble(maxSpeed), MinSpeedPerHour: javaDouble(minSpeed),
+		StepMinute: javaDouble(round(float64(last.Status)/round(float64(activeSeconds)/60, 2), 2)),
+		AlreadyPassPointResult: "", NeedPassPointCount: "0",
+		Coordinate: points,
 	}
 	raw, err := json.Marshal(payload)
 	return raw, end, err
 }
 
-func summarizeTrack(track []coordinate, duration int) ([]map[string]string, []map[string]string, int) {
-	minuteSpeed := make([]map[string]string, 0, (duration+59)/60)
-	pace := make([]map[string]string, 0, int(track[len(track)-1].Total/1000))
-	minuteStart, previousDistance, previousKMTime := 0, 0.0, 0
-	nextKM := 1000.0
-	for i := 1; i < len(track); i++ {
-		point, previous := track[i], track[i-1]
-		elapsed := i * trackInterval
-		if elapsed%60 == 0 || elapsed == duration {
-			minuteSpeed = append(minuteSpeed, map[string]string{"min": strconv.Itoa(len(minuteSpeed) + 1), "v": fmt.Sprintf("%.2f", (point.Total-previousDistance)/float64(elapsed-minuteStart)*3.6)})
-			minuteStart, previousDistance = elapsed, point.Total
+// officialSpeedWindows 复刻官方 max/minSpeedPerHour 的采样缺陷（m2251 只被 10 秒周期的
+// m2270 调用，窗口内仅累计 1 个样本却除以 5）：每 10 秒取当时瞬时速度，窗口值 = round(v/5, 2)。
+// min 只在严格小于当前 max 时才记录，否则保持 0，由调用方兜底为 0.10（build() 的官方行为）。
+func officialSpeedWindows(points []coordinate, lastOffsetMs int64, fieldMaxKMH float64) (maximum, minimum float64) {
+	sample := func(tick int64) float64 {
+		index := 0
+		for index+1 < len(points) && points[index+1].Time <= tick {
+			index++
 		}
-		for point.Total >= nextKM {
-			// 插值得到整公里时刻后统一舍入到秒，再相减，避免各段独立舍入丢失总时长。
-			crossing := int(math.Round(float64((i-1)*trackInterval) + (nextKM-previous.Total)/(point.Total-previous.Total)*trackInterval))
-			pace = append(pace, map[string]string{"km": strconv.Itoa(len(pace) + 1), "t": formatPace(float64(crossing - previousKMTime))})
-			previousKMTime, nextKM = crossing, nextKM+1000
+		if index == 0 {
+			return 0
+		}
+		return round(points[index].Speed/5, 2)
+	}
+	for tick := int64(10000); tick <= lastOffsetMs; tick += 10000 {
+		w := sample(tick)
+		if w > maximum {
+			maximum = w
+		}
+		if minimum == 0 {
+			if w > 0 && w < maximum {
+				minimum = w
+			}
+		} else if w < minimum {
+			minimum = w
 		}
 	}
-	return minuteSpeed, pace, duration - previousKMTime
+	if w := sample(lastOffsetMs); w > 0 { // 结束时 m2270 再采样一次
+		if w > maximum {
+			maximum = w
+		}
+		if minimum == 0 {
+			if w > 0 && w < maximum {
+				minimum = w
+			}
+		} else if w < minimum {
+			minimum = w
+		}
+	}
+	if minimum >= maximum {
+		minimum = 0.10
+	}
+	// build() 的服务端限速封顶：达到或超过场地最大速度时用配置值。
+	if fieldMaxKMH > 0 && maximum >= fieldMaxKMH {
+		maximum = round(fieldMaxKMH, 2)
+	}
+	return maximum, minimum
 }
 
-func formatPoint(point TrackPoint) string { return fmt.Sprintf("%.6f|%.6f", point.Lat, point.Lon) }
+// officialPace 用官方口径计算每公里配速：整公里穿越按秒计数器向上取整登记（m2249），
+// 每段耗时字符串按 C0813.m5236（分钟两位小数、秒向下取整）。
+func officialPace(points []coordinate) ([]map[string]string, int) {
+	pace := make([]map[string]string, 0, int(points[len(points)-1].Total/1000))
+	previousKMSeconds, nextKM := 0, 1000.0
+	for i := 1; i < len(points); i++ {
+		point, previous := points[i], points[i-1]
+		for point.Total >= nextKM {
+			crossingMs := float64(previous.Time) + (nextKM-previous.Total)/(point.Total-previous.Total)*float64(point.Time-previous.Time)
+			crossingSeconds := int(math.Ceil(crossingMs / 1000))
+			pace = append(pace, map[string]string{"km": strconv.Itoa(len(pace) + 1), "t": officialPaceFromSeconds(crossingSeconds - previousKMSeconds)})
+			previousKMSeconds, nextKM = crossingSeconds, nextKM+1000
+		}
+	}
+	return pace, previousKMSeconds
+}
+
+// officialMinuteSpeed 复刻 m2202：整分钟边界记录当时瞬时速度（km/h），无不足一分钟的末段条目。
+func officialMinuteSpeed(points []coordinate, activeSeconds int) []map[string]string {
+	minuteSpeed := make([]map[string]string, 0, activeSeconds/60)
+	for minute := 1; minute <= activeSeconds/60; minute++ {
+		tick := int64(minute) * 60000
+		index := 1
+		for index+1 < len(points) && points[index+1].Time <= tick {
+			index++
+		}
+		minuteSpeed = append(minuteSpeed, map[string]string{"min": strconv.Itoa(minute), "v": javaDouble(points[index].Speed)})
+	}
+	return minuteSpeed
+}
+
+// officialCalorie 复刻 HandlerC1135：每 5 秒按段累加 round(体重×Δkm×1.036,1)，体重默认 55.0。
+func officialCalorie(points []coordinate) float64 {
+	calorie, previousTotal, index := 0.0, 0.0, 0
+	lastOffset := points[len(points)-1].Time
+	for tick := int64(5000); tick <= lastOffset; tick += 5000 {
+		for index+1 < len(points) && points[index+1].Time <= tick {
+			index++
+		}
+		calorie = round(calorie+round(55.0*(points[index].Total-previousTotal)/1000*1.036, 1), 1)
+		previousTotal = points[index].Total
+	}
+	return calorie
+}
+
+// officialPaceFromSpeed 复刻 C0813.m5230：60/速度保留两位小数后按位拆分，秒向下取整。
+func officialPaceFromSpeed(speedKMH float64) string {
+	if speedKMH <= 0.7 {
+		return "00'00''"
+	}
+	return paceFromDecimalMinutes(round(60/speedKMH, 2))
+}
+
+// officialPaceFromSeconds 复刻 C0813.m5236：秒数转分钟保留两位小数后按位拆分。
+func officialPaceFromSeconds(seconds int) string {
+	return paceFromDecimalMinutes(round(float64(seconds)/60, 2))
+}
+
+func paceFromDecimalMinutes(minutes float64) string {
+	hundredths := int(math.Round(minutes * 100))
+	minute, fraction := hundredths/100, hundredths%100
+	return fmt.Sprintf("%02d'%02d''", minute, fraction*60/100)
+}
+
+func formatPoint(point TrackPoint) string { return javaDouble(point.Lat) + "|" + javaDouble(point.Lon) }
 
 func formatDuration(seconds int) string {
 	return fmt.Sprintf("%02d:%02d:%02d", seconds/3600, (seconds%3600)/60, seconds%60)
-}
-
-func formatPace(seconds float64) string {
-	value := int(math.Round(seconds))
-	return fmt.Sprintf("%02d'%02d''", value/60, value%60)
 }
 
 func validPoint(point TrackPoint) bool {

@@ -112,7 +112,10 @@ func signedHeaders(secret, path, business string, timestampMS int64) (sign, time
 	h := hex.EncodeToString(digest[:])
 	sign = h[:12] + "1" + h[12:27] + "9" + h[27:34] + "9" + h[34:35] + "s" + h[35:54] + "t" + h[54:]
 	timestamp = strconv.FormatUint(seg1(uint64(timestampMS)), 10)
-	clientJSON := []byte(fmt.Sprintf(`{"root":0,"heap":1,"t":%d}`, timestampMS))
+	// 官方 3.0.1（DeviceUtils.m4593 + library/model/Client.java）的 client 头明文是
+	// 全字符串字段 {"heap":"0","root":"0","t":"毫秒"}，键序 heap,root,t；
+	// heap 仅在「进入过上传页后用户离开该页」时为 "1"，其余场景（含登录、上传序列）恒 "0"。
+	clientJSON := []byte(fmt.Sprintf(`{"heap":"0","root":"0","t":%q}`, strconv.FormatInt(timestampMS, 10)))
 	client, err = encryptECB(clientJSON, []byte(secret[:16]))
 	return sign, timestamp, client, err
 }

@@ -36,7 +36,7 @@ func completedPending(t *testing.T) (*Engine, *fakeClient, *time.Time, *recordin
 	if err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(2 * time.Minute)
+	*now = now.Add(3 * time.Minute)
 	if err := e.tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}

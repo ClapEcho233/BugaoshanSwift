@@ -408,3 +408,68 @@ Go 和 Swift 的保守估算均改用 −1.0 km/h；否则增大噪声后，旧�
 - 每次登录写审计 `chingao_login`（`reason=run_start/session`），下次结果可与登录时刻对照。
 - **imei 格式**：官方 Android 客户端发的 `imei` 请求头不是硬件 IMEI。公开逆向 `youngestdriver/fuckcg`（8a5a8dc，`http.java`）写死 `ffffffff-cce7-2bea-cce7-2bea00000000`（Android 常见的 android_id 哈希拼 UUID 形态），cg-api `API.md` 记为「MD5(android_id) 或 UUID」，两者都含十六进制字母；当前实现的 32 位小写十六进制对应 MD5 形态。用户说自己手机上的值没有字母，来源未核实（硬件 IMEI 是 15 位纯数字，但 Android 10+ 与 iOS 应用都读不到），改格式前先确认那个值是官方 App 实际发出的请求头。
 - 上线由用户决定；改动是否消除原因码 24 要等下一次真实跑步的结果，本轮没有真实提交。
+
+## 2026-10-26 官方 APK 完整逆向与载荷对齐（本轮修复）
+
+用户要求「检查后端代码并再次完整逆向 APK 分析并修复」。取得官方 `创高体育_3.0.1_APKPure.apk`（`net.crigh.cgsport` v3.0.1，versionCode 119，targetSdk 28）。APK 被 `com.security.shell.V5App` 壳保护（DVMP 虚拟机在 `libstub000.so`，加密载荷 `assets/csnb854f953.data` 27MB）。本轮在本机 Android 模拟器（cmdline-tools + arm64 镜像）动态脱壳：启动 App（断网）后从 `/data/data/net.crigh.cgsport/code_cache/dsn0` 拉回解密产物，jadx 反编译出全部业务源码（产物留存 `/tmp/chingao-unpacked/`）。**未登录真实账号、未发任何真实请求、未访问远程服务器**。
+
+### 逆向确认的官方实现（关键证据均经人工二次核验）
+
+载荷组装 `UploadJsonSports.build()`、坐标生成 `AMAPLocationService_`（高德定位 `setInterval(2000)`）、汇总 `m2270/m2251`、网络层 `DeviceUtils(C0713)`/`RetrofitFactory(C0629)`、传感器 `C1187/RunnableC1193`：
+
+| 项 | 官方 3.0.1 实测行为 |
+|---|---|
+| `coordinate.s` | `round(round(AMap速度 m/s,2)×3.6,2)`，**单位 km/h**，独立于 d/时长（C0796.m5108/m5109） |
+| `coordinate.st/sta` | st=距上点步数增量、sta=硬件计步器累计步数，与 stepCount 自洽 |
+| 首个坐标点 | 三参构造器 `SportLatlng(lat,lng,1)`：**t=0（纪元占位）**、s/ac/d/da/st/sta 全零 |
+| 坐标点 t | HandlerC1118 处理时刻 `System.currentTimeMillis()`，毫秒抖动、偶发回调丢失；endTime（点击按停）晚于末点 t |
+| `d/da` | 原始 double 累计（带浮点噪声），无效段 d=0；坐标 6 位小数 |
+| `ac` | `aMapLocation.getAccuracy()` 原始 float，常见 3~40 |
+| `maxSpeedPerHour` | **官方缺陷语义**：m2251 仅被 10 秒周期的 m2270 调用、窗口只累计 1 个样本却 ÷5 → 数值 ≈ 瞬时速度/5（约 2.x km/h），再与服务端 max_speed 封顶 |
+| `minSpeedPerHour` | ÷5 窗口最小值；未记录时兜底 `"0.10"`（**从不出现 "0.00"**） |
+| `minuteSpeed` | 整分钟边界的**瞬时**速度，无不足一分钟末段条目（m2202） |
+| `avgPace/pace[].t` | C0813：分钟两位小数拆位、秒位向下截断（显示丢 ≤0.6s/段，分段之和不精确等于总时长） |
+| `calorie` | 每 5 秒累加 `round(体重kg×Δkm×1.036,1)`，体重取服务器档案默认 55.0 |
+| 数值字符串 | `String.valueOf(double)`（Java Double.toString 最短表示，整数带 `.0`，如 `"3.05"`/`"8.5"`） |
+| null 字段 | Gson 默认省略：自由跑**不含** `sportImages`/`randomPointStr`/`routePolylineBh` 键 |
+| `phoneVersion` | `Build.MODEL,SDK,RELEASE|versionName` = `"M2012K11AC,33,13|3.0.1"`（无厂商前缀；UA 另用 MANUFACTURER+Build.ID） |
+| imei 头 | `new UUID(androidId.hashCode(), ((long)hashCode)<<32).toString()`，36 字符 UUID、**设备级长期稳定**（fuckcg 写死值正是该公式输出） |
+| client 头 | 明文 `{"heap":"0","root":"0","t":"毫秒"}` 全字符串、键序 heap,root,t；heap 仅在「进过上传页后离开」时为 "1"，其余（含登录、提交序列）恒 "0" |
+| v1 头 | 平时 MD5(毫秒)；**保存序列期间（build 置 key_v1=里程 → 保存回包）= MD5(里程字符串)** |
+| 登录/学校发现头 | 同样携带 v1/client/imei；首装 SECRET 为空 → client 头为空串 |
+| 传感器上传 | Android 形态：`sportId`/`sensorZipFile` 走 **query 参数**、正文单一文件部件 `application/octet-stream`（此前实现的 multipart 文本字段 + `image/txt` 是 iOS 5.2.7 抓包形态） |
+| 结束序列 | 正常时钟下先 `POST api/l/v6/issue`（无参，失败重试 10 次不阻断）再 prejudgment；跑步期间对创高服务器零请求 |
+| 传感器采集 | 10Hz 合模 6 位小数一致；样本覆盖「首定位→按停」墙上时长（含暂停静止段），非 activeTime×10 |
+| 学校发现 | 安装后一次（ServerURL/provinceCode/randomCode 入库），登录非每跑一次 |
+
+### 与旧实现的差异（本次修复清单）
+
+此前 10-18—10-23 通过、10-24 起失败的载荷存在以下与官方真机的系统性偏差（全部有官方源码证据，均已在 `server/internal/chingao` 对齐）：
+
+1. **`s` 单位错误**（最重大）：旧实现发 m/s（3.03），官方发 km/h（10.9）——对上游按点校验速度的规则，旧值形同 3 km/h 慢走。
+2. **`st/sta` 恒 0**：与 stepCount≈2784 直接矛盾（官方逐点累计步数）。
+3. **时间戳完美 2000ms 网格 + endTime==末点 t**：官方毫秒抖动 + endTime 晚于末点 0.5~2.4s（按停延迟）。
+4. **首点形态**：官方 t=0/s=0/ac=0 占位，旧实现发真实时间戳与非零精度。
+5. **maxSpeedPerHour 数量级**：旧发真实最大速度（~11-12），官方发 ÷5 窗口值（~2.x）；minSpeedPerHour 旧恒 "0.00"，官方从不为 0.00。
+6. **载荷键集合**：旧恒发 `sportImages:""`/`randomPointStr:"[]"`/`routePolylineBh:""`，官方省略这三个键。
+7. **phoneVersion 多 "Xiaomi " 前缀**；odometer/avgSpeed 等定宽两位小数 vs 官方最短表示。
+8. **minuteSpeed 分钟均值+末段** vs 官方整分钟瞬时、无末段；calorie 57.2×km vs 官方按体重分段累加。
+9. **client 头**数字型/恒 heap=1 vs 官方字符串型 heap="0"；**v1 头**保存序列应为 MD5(里程)。
+10. **imei** 每进程随机 32hex vs 官方设备级稳定 UUID；**传感器上传**形态改 Android query+octet-stream；**结束序列补 issue 请求**。
+11. **学校发现每次登录都拉全量列表** → 已缓存（SCU 参数静态，登录业务失败时清缓存重拉）。
+
+### 实现与验证
+
+- `track.go`：坐标生成/汇总全部改官方口径（含 `coordinate.MarshalJSON` 输出 Java Double 形态）；时间戳带均值回归抖动（模拟 SDK 重锚定，累计漂移亚秒级）与 0.6% 概率回调丢失（+2s）。
+- `client.go`：`Save` 增加 v1 里程参数；`Issue` 端点；传感器 zip 改 query 签名 + octet-stream；school 缓存；`NewDeviceID`（UUID 公式）+ `SetDeviceID` 注入持久化标识；登录/学校发现补 v1/client 头。
+- `sign.go`：client 头 `{"heap":"0","root":"0","t":"…"}`。
+- `store`：新表 `chingao_device` 持久化设备标识（清空创高数据不删除——设备身份如同真机 android_id 跨账号保留）；`chingao_login` 审计 detail 增补 imei。
+- `worker.go`：提交序列先 issue（失败仅记 `diagnostics.issue_error`）；保存带 v1。
+- 协议向量生成器与 `protocol-vectors.json` 按新语义重生成（Python 独立计算）；`summary-20261017.json` 期望值按官方 ceil/截断口径重算（累计里程原始数据不变）。
+- 验证：`go test ./...` 全绿（15 包），`go -race ./internal/chingao ./internal/chingaoguard ./internal/api ./internal/store` 通过，`-count=4` 无抖动。
+
+### 与既有决策的关系
+
+- **imei 持久化**：用户 2026-10-26 曾否决「固定 imei」（当时指写死常量）。本次改为**首次启动随机生成官方 UUID 形态并持久化**（等价真机的 android_id 派生值，重启/部署不变），与写死常量不同；如需回退为进程随机，删掉 `main.go` 的 `GetChingaoDeviceID` 注入即可。
+- **每跑一次登录一次**（ff4577b）保留；学校发现已缓存，每跑上游足迹降为登录 1 个请求 + issue 1 个 + 原有业务链。
+- **归因限制**：以上是「对官方真机行为的一一对齐」，仍不能断言某一项就是原因码 24 的根因；24 的具体规则依旧未知。是否部署上线由用户决定，下一次真实跑步（需授权）是最终检验。

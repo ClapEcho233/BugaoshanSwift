@@ -161,6 +161,11 @@ func (e *Engine) submit(ctx context.Context, run *store.ChingaoRun) error {
 	if principal(a) != run.Principal {
 		return e.transition(run, "failed", "任务账号与当前登录身份不一致")
 	}
+	// 官方结束序列在正常时钟下先 POST api/l/v6/issue 再预判（TokenIssueUtils.m4487）；
+	// 该请求失败不阻断提交，只记诊断。
+	if err := e.client.Issue(ctx, a); err != nil && ctx.Err() == nil {
+		ensureDiagnostics(run).IssueError = err.Error()
+	}
 	diagnostics.PrejudgeStartedAt = e.now().UnixMilli()
 	if err := e.transition(run, "running", ""); err != nil {
 		return err
@@ -192,7 +197,12 @@ func (e *Engine) submit(ctx context.Context, run *store.ChingaoRun) error {
 	if err := e.transition(run, "submitting", ""); err != nil {
 		return err
 	}
-	result, err := e.client.Save(ctx, a, run.Payload)
+	// 官方在保存序列期间把 v1 头换成 MD5(里程字符串)（UploadJsonSports.build 置入 key_v1）。
+	var payloadSummary struct {
+		Odometer string `json:"odometer"`
+	}
+	_ = json.Unmarshal(run.Payload, &payloadSummary)
+	result, err := e.client.Save(ctx, a, run.Payload, payloadSummary.Odometer)
 	diagnostics.SaveFinishedAt = e.now().UnixMilli()
 	diagnostics.SaveResult = result
 	if err != nil {

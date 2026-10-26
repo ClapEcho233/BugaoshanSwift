@@ -149,7 +149,14 @@ func serve() error {
 	go courses.Run(ctx)
 	qeEngine := qeguard.New(st, qe.NewClient(), qeguard.NewSCUAuthenticator(st, cfg.KEK, cfg.OCRURL, log), hub, log)
 	go qeEngine.Run(ctx)
-	chingaoEngine := chingaoguard.New(st, chingao.NewClient(), cfg.KEK, log, hub)
+	chingaoClient := chingao.NewClient()
+	// 官方 imei 是设备级稳定 UUID；持久化后重启不变，避免每次部署都换设备标识。
+	if deviceID, err := st.GetChingaoDeviceID(chingao.NewDeviceID); err == nil {
+		chingaoClient.SetDeviceID(deviceID)
+	} else {
+		log.Warn("创高设备标识恢复失败，本次运行将使用进程内随机标识: %v", err)
+	}
+	chingaoEngine := chingaoguard.New(st, chingaoClient, cfg.KEK, log, hub)
 	if err := chingaoEngine.Recover(); err != nil {
 		return fmt.Errorf("恢复创高守护任务失败: %w", err)
 	}

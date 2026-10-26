@@ -139,8 +139,20 @@ func TestSensorSamplesReadSavedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if samples := decodeSensor(t, raw); len(samples) != opts.DurationSeconds*sensorRate {
-		t.Errorf("got %d samples for %d seconds", len(samples), opts.DurationSeconds)
+	var summary struct {
+		ActiveTime string `json:"activeTime"`
+	}
+	if err := json.Unmarshal(payload, &summary); err != nil {
+		t.Fatal(err)
+	}
+	var hours, minutes, seconds int
+	if _, err := fmt.Sscanf(summary.ActiveTime, "%d:%d:%d", &hours, &minutes, &seconds); err != nil {
+		t.Fatal(err)
+	}
+	activeSeconds := hours*3600 + minutes*60 + seconds
+	// 传感器覆盖首定位到按停的墙上时长（官方口径），略多于名义运动时长。
+	if samples := decodeSensor(t, raw); len(samples) != activeSeconds*sensorRate || activeSeconds < opts.DurationSeconds {
+		t.Errorf("got %d samples for %d seconds (nominal %d)", len(samples), activeSeconds, opts.DurationSeconds)
 	}
 	// 各分钟的冲击随速度变化；缺失分钟速度时使用平均速度。
 	raw, err = SensorSamples(json.RawMessage(`{"activeTime":"00:03:00","stepCount":510,"avgSpeed":"16.00","minuteSpeed":[{"min":"1","v":"8.00"}]}`))
@@ -212,44 +224,36 @@ func TestUploadSensor(t *testing.T) {
 		if err != nil || mediaType != "multipart/form-data" {
 			t.Fatalf("content type %q", request.Header.Get("Content-Type"))
 		}
-		reader := multipart.NewReader(request.Body, params["boundary"])
-		var parts []string
-		for {
-			part, err := reader.NextPart()
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			body, _ := io.ReadAll(part)
-			parts = append(parts, part.FormName()+"|"+part.FileName())
-			switch {
-			case part.FormName() == "sensorZipFile" && string(body) != sportID+".txt",
-				part.FormName() == "sportId" && string(body) != sportID:
-				t.Errorf("field %s = %q", part.FormName(), body)
-			case part.FileName() != "":
-				if part.Header.Get("Content-Type") != "image/txt" {
-					t.Errorf("file type %q", part.Header.Get("Content-Type"))
-				}
-				compressed, err := base64.StdEncoding.DecodeString(string(body))
-				if err != nil {
-					t.Fatal(err)
-				}
-				unzipper, err := gzip.NewReader(bytes.NewReader(compressed))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if plain, _ := io.ReadAll(unzipper); !bytes.Equal(plain, samples) {
-					t.Errorf("file holds %s", plain)
-				}
-			}
-		}
+		// 官方 Android：sportId/sensorZipFile 走 query，正文只有一个文件部件（octet-stream）。
 		file := sportID + ".txt"
-		if strings.Join(parts, ",") != "sensorZipFile|,sportId|,"+file+"|"+file {
-			t.Errorf("parts %v", parts)
+		if request.URL.Query().Get("sensorZipFile") != file || request.URL.Query().Get("sportId") != sportID {
+			t.Errorf("query %v", request.URL.Query())
 		}
-		signed(t, request, "sensorZipFile"+file+"sportId"+sportID)
+		reader := multipart.NewReader(request.Body, params["boundary"])
+		part, err := reader.NextPart()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(part)
+		if part.FormName() != file || part.FileName() != file || part.Header.Get("Content-Type") != "application/octet-stream" {
+			t.Errorf("part %q %q %q", part.FormName(), part.FileName(), part.Header.Get("Content-Type"))
+		}
+		compressed, err := base64.StdEncoding.DecodeString(string(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		unzipper, err := gzip.NewReader(bytes.NewReader(compressed))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plain, _ := io.ReadAll(unzipper); !bytes.Equal(plain, samples) {
+			t.Errorf("file holds %s", plain)
+		}
+		part.Close()
+		if _, err = reader.NextPart(); err != io.EOF {
+			t.Error("multipart 含额外部件")
+		}
+		signed(t, request, querySignValues(queryString(request.URL.Query())))
 	}
 	checkForm := func(t *testing.T, request *http.Request) {
 		t.Helper()

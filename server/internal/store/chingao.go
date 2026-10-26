@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS chingao_credentials (
  enc_dek BLOB NOT NULL, body BLOB NOT NULL
 );
 CREATE TABLE IF NOT EXISTS chingao_config (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS chingao_device (id INTEGER PRIMARY KEY CHECK(id=1), imei TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS chingao_routes (id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS chingao_runs (
  id TEXT PRIMARY KEY, request_key TEXT NOT NULL UNIQUE, state TEXT NOT NULL, data TEXT NOT NULL
@@ -28,6 +29,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_chingao_one_active ON chingao_runs((1))
 type ChingaoCredentials struct {
 	Username, Principal string
 	EncDEK, Body        []byte
+}
+
+// GetChingaoDeviceID 读取持久化设备标识；不存在时创建并写回（官方 imei 是设备级稳定值）。
+func (s *Store) GetChingaoDeviceID(generate func() string) (string, error) {
+	var imei string
+	err := s.db.QueryRow(`SELECT imei FROM chingao_device WHERE id=1`).Scan(&imei)
+	if err == nil && imei != "" {
+		return imei, nil
+	}
+	if err != nil && err != sql.ErrNoRows {
+		return "", err
+	}
+	imei = generate()
+	if imei == "" {
+		return "", errors.New("设备标识生成失败")
+	}
+	if _, err = s.db.Exec(`INSERT INTO chingao_device VALUES(1,?) ON CONFLICT(id) DO NOTHING`, imei); err != nil {
+		return "", err
+	}
+	if err = s.db.QueryRow(`SELECT imei FROM chingao_device WHERE id=1`).Scan(&imei); err != nil {
+		return "", err
+	}
+	return imei, nil
 }
 
 func (s *Store) PutChingaoCredentials(c ChingaoCredentials) error {
@@ -135,6 +159,7 @@ type ChingaoRunDiagnostics struct {
 	SportsIDRequestedAt   int64           `json:"sports_id_requested_at,omitempty"`
 	SportsIDReceivedAt    int64           `json:"sports_id_received_at,omitempty"`
 	PayloadPreparedAt     int64           `json:"payload_prepared_at,omitempty"`
+	IssueError            string          `json:"issue_error,omitempty"` // 结束序列 issue 请求失败（不阻断提交）
 	PrejudgeStartedAt     int64           `json:"prejudge_started_at,omitempty"`
 	PrejudgeFinishedAt    int64           `json:"prejudge_finished_at,omitempty"`
 	PrejudgeResult        json.RawMessage `json:"prejudge_result,omitempty"`

@@ -38,7 +38,7 @@ func TestSigningReferenceVectors(t *testing.T) {
 		if sign != vector.sign || timestamp != "3671542319119185268" {
 			t.Errorf("signing %s: %q, %q", vector.path, sign, timestamp)
 		}
-		if plain := decryptTestECB(t, client, []byte(testSecret[:16])); string(plain) != `{"root":0,"heap":1,"t":1791987078000}` {
+		if plain := decryptTestECB(t, client, []byte(testSecret[:16])); string(plain) != `{"heap":"0","root":"0","t":"1791987078000"}` {
 			t.Errorf("client plaintext = %s", plain)
 		}
 	}

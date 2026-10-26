@@ -5,7 +5,6 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -65,8 +64,9 @@ func TestClientWireMatchesIndependentProtocolVectors(t *testing.T) {
 		if device == "" {
 			device = req.Header.Get("imei")
 		}
-		if value, err := hex.DecodeString(device); err != nil || len(value) != 16 || req.Header.Get("imei") != device {
-			t.Error("同一客户端的设备标识应在登录和运动全程保持一致")
+		// 官方 DeviceUtils 的 imei 是 UUID(androidId.hashCode(), hash<<32) 形态（36 字符带连字符）。
+		if !validDeviceID(device) || req.Header.Get("imei") != device {
+			t.Error("同一客户端的设备标识应为官方 UUID 形态并在全程保持一致")
 		}
 		var body []byte
 		var err error
@@ -80,48 +80,42 @@ func TestClientWireMatchesIndependentProtocolVectors(t *testing.T) {
 			t.Errorf("%s Content-Length 与发送字节不一致", want.Name)
 		}
 		if want.Multipart {
+			// 官方 Android 只传一个文件部件；sportId/sensorZipFile 在 query（由 RawQuery 比对覆盖）。
 			req.Body = io.NopCloser(bytes.NewReader(body))
 			reader, err := req.MultipartReader()
 			if err != nil {
 				t.Fatal(err)
 			}
 			filename := vectors.SportID + ".txt"
-			for _, field := range [][2]string{{"sensorZipFile", filename}, {"sportId", vectors.SportID}, {filename, vectors.Samples}} {
-				part, err := reader.NextPart()
-				if err != nil {
-					t.Fatal(err)
-				}
-				value, err := io.ReadAll(part)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if part.FormName() != field[0] {
-					t.Fatal("multipart 字段顺序或名称错误")
-				}
-				if field[0] == filename {
-					if part.FileName() != filename || part.Header.Get("Content-Type") != "image/txt" {
-						t.Fatal("传感器文件部件元信息不一致")
-					}
-					compressed, err := base64.StdEncoding.DecodeString(string(value))
-					if err != nil {
-						t.Fatal(err)
-					}
-					zip, err := gzip.NewReader(bytes.NewReader(compressed))
-					if err != nil {
-						t.Fatal(err)
-					}
-					value, err = io.ReadAll(zip)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if err = zip.Close(); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if string(value) != field[1] {
-					t.Fatal("multipart 内容与原始样本不一致")
-				}
-				part.Close()
+			part, err := reader.NextPart()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if part.FormName() != filename || part.FileName() != filename || part.Header.Get("Content-Type") != "application/octet-stream" {
+				t.Fatal("传感器文件部件元信息与官方形态不一致")
+			}
+			value, err := io.ReadAll(part)
+			if err != nil {
+				t.Fatal(err)
+			}
+			part.Close()
+			compressed, err := base64.StdEncoding.DecodeString(string(value))
+			if err != nil {
+				t.Fatal(err)
+			}
+			zip, err := gzip.NewReader(bytes.NewReader(compressed))
+			if err != nil {
+				t.Fatal(err)
+			}
+			inflated, err := io.ReadAll(zip)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = zip.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if string(inflated) != vectors.Samples {
+				t.Fatal("multipart 内容与原始样本不一致")
 			}
 			if _, err = reader.NextPart(); err != io.EOF {
 				t.Fatal("multipart 含有额外部件")
@@ -160,7 +154,15 @@ func TestClientWireMatchesIndependentProtocolVectors(t *testing.T) {
 		func() (json.RawMessage, error) {
 			return client.Prejudge(ctx, account, json.RawMessage(vectors.Payload))
 		},
-		func() (json.RawMessage, error) { return client.Save(ctx, account, json.RawMessage(vectors.Payload)) },
+		func() (json.RawMessage, error) {
+			var summary struct {
+				Odometer string `json:"odometer"`
+			}
+			if err := json.Unmarshal([]byte(vectors.Payload), &summary); err != nil {
+				t.Fatal(err)
+			}
+			return client.Save(ctx, account, json.RawMessage(vectors.Payload), summary.Odometer)
+		},
 	} {
 		if _, err = invoke(); err != nil {
 			t.Fatal(err)

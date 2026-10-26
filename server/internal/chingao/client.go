@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/publicsuffix"
@@ -245,6 +246,11 @@ type Client struct {
 	imei      string
 	now       func() time.Time
 	configErr error
+
+	// SCU 的 provinceCode/randomCode 静态，首次学校发现后缓存；官方 App 仅安装后拉一次。
+	schoolMu        sync.Mutex
+	schoolProvince  string
+	schoolRandomKey string
 }
 
 func NewClient() *Client {
@@ -253,7 +259,7 @@ func NewClient() *Client {
 
 // NewClientWithHTTP 支持离线 HTTP fixture；地址只能来自可信配置，不采纳学校响应中的地址。
 func NewClientWithHTTP(base, official string, httpClient *http.Client) *Client {
-	client := &Client{now: time.Now}
+	client := &Client{now: time.Now, imei: NewDeviceID()}
 	client.base, client.configErr = serviceURL(base)
 	if client.configErr == nil {
 		client.official, client.configErr = serviceURL(official)
@@ -267,12 +273,70 @@ func NewClientWithHTTP(base, official string, httpClient *http.Client) *Client {
 	}
 	copyClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	client.http = &copyClient
-	var device [16]byte
-	if _, err := rand.Read(device[:]); err != nil {
-		client.configErr = errors.New("创高设备标识生成失败")
-	}
-	client.imei = hex.EncodeToString(device[:])
 	return client
+}
+
+// SetDeviceID 注入持久化的设备标识（重启不变）；格式必须与官方一致。
+func (client *Client) SetDeviceID(id string) {
+	if validDeviceID(id) {
+		client.imei = id
+	}
+}
+
+// DeviceID 返回当前设备标识，用于审计取证；nil 接收者返回空串（测试桩可能传 nil 客户端）。
+func (client *Client) DeviceID() string {
+	if client == nil {
+		return ""
+	}
+	return client.imei
+}
+
+// validDeviceID 检查官方 DeviceUtils 生成的 36 字符 UUID 形态（8-4-4-4-12 十六进制）。
+func validDeviceID(id string) bool {
+	if len(id) != 36 {
+		return false
+	}
+	for index, r := range id {
+		switch index {
+		case 8, 13, 18, 23:
+			if r != '-' {
+				return false
+			}
+		default:
+			if !strings.ContainsRune("0123456789abcdef", r) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// NewDeviceID 生成官方形态的设备标识：UUID(androidId.hashCode(), hashCode<<32)。
+// 官方 DeviceUtils.m4591/m4594 用 android_id 折叠成 36 字符 UUID，设备级长期稳定。
+func NewDeviceID() string {
+	var androidID [8]byte
+	if _, err := rand.Read(androidID[:]); err != nil {
+		return ""
+	}
+	return DeviceIDFromAndroidID(hex.EncodeToString(androidID[:]))
+}
+
+// DeviceIDFromAndroidID 复刻 new UUID(s.hashCode(), ((long) s.hashCode()) << 32).toString()。
+func DeviceIDFromAndroidID(androidID string) string {
+	hash := int32(javaStringHash(androidID))
+	msb := int64(hash)
+	lsb := int64(hash) << 32
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
+		uint32(msb>>32), uint32(msb>>16)&0xffff, uint16(msb), uint16(lsb>>48), uint64(lsb)&0xffffffffffff)
+}
+
+// javaStringHash 复刻 Java String.hashCode（s[0]*31^(n-1)+...，int32 溢出回绕）。
+func javaStringHash(text string) int32 {
+	var hash int32
+	for _, r := range text {
+		hash = 31*hash + int32(r)
+	}
+	return hash
 }
 
 func serviceURL(raw string) (*url.URL, error) {
@@ -312,12 +376,20 @@ func (client *Client) Login(ctx context.Context, username, password string) (*Ac
 	form.Set("sign", sign)
 	form.Set("app_key", appKey)
 	form.Set("timestamp", timestamp)
-	headers := http.Header{"App-Key": {appKey}, "Timestamp": {timestamp}, "Sign": {sign}}
+	// 官方登录链（CommonInterceptor + m4440）同样携带 v1/client/imei 头；首次安装 SECRET 为空，
+	// m4593 里 substring(0,16) 抛异常被捕获后 client 头为空串，v1 则是 MD5(当前毫秒)。
+	headers := http.Header{"App-Key": {appKey}, "Timestamp": {timestamp}, "Sign": {sign}, "V1": {md5Hex(timestamp)}, "Client": {""}}
 	data, err := client.request(ctx, client.base, http.MethodPost, path, nil, []byte(form.Encode()), formContentType, headers, cookies)
 	if err != nil {
 		var apiErr *APIError
-		if errors.As(err, &apiErr) && errors.Is(err, ErrAuth) {
-			apiErr.Message = "创高用户名或密码错误，或登录凭证已失效"
+		if errors.As(err, &apiErr) {
+			// 学校参数可能已变化，丢弃缓存下次重新拉取。
+			client.schoolMu.Lock()
+			client.schoolProvince, client.schoolRandomKey = "", ""
+			client.schoolMu.Unlock()
+			if errors.Is(err, ErrAuth) {
+				apiErr.Message = "创高用户名或密码错误，或登录凭证已失效"
+			}
 		}
 		return nil, err
 	}
@@ -330,13 +402,24 @@ func (client *Client) Login(ctx context.Context, username, password string) (*Ac
 }
 
 func (client *Client) school(ctx context.Context, cookies http.CookieJar) (province, schoolRandom string, err error) {
+	// SCU 的 provinceCode/randomCode 静态，缓存避免每次登录都拉全量学校列表；
+	// 官方 App 只在选校时拉一次。登录失败会清空缓存重试。
+	client.schoolMu.Lock()
+	cachedProvince, cachedRandom := client.schoolProvince, client.schoolRandomKey
+	client.schoolMu.Unlock()
+	if cachedProvince != "" && cachedRandom != "" {
+		return cachedProvince, cachedRandom, nil
+	}
 	path := "/api/school"
 	timestamp := strconv.FormatInt(client.now().UnixMilli(), 10)
+	sign := legacySign(mainSecret, path, "page-1", timestamp)
 	query := url.Values{
 		"page": {"-1"}, "app_key": {"cgsoft"}, "timestamp": {timestamp},
-		"sign": {legacySign(mainSecret, path, "page-1", timestamp)},
+		"sign": {sign},
 	}
-	data, err := client.request(ctx, client.official, http.MethodGet, path, query, nil, "", nil, cookies)
+	// 官方学校发现走 m4440 头组装（imei/v1/timestamp/sign/UA/client/app-key=cgsoft），一并补齐。
+	headers := http.Header{"App-Key": {"cgsoft"}, "Timestamp": {timestamp}, "Sign": {sign}, "V1": {md5Hex(timestamp)}, "Client": {""}}
+	data, err := client.request(ctx, client.official, http.MethodGet, path, query, nil, "", headers, cookies)
 	if err != nil {
 		return "", "", err
 	}
@@ -357,6 +440,9 @@ func (client *Client) school(ctx context.Context, cookies http.CookieJar) (provi
 		if err != nil || schoolRandom == "" {
 			return "", "", errors.New("创高返回的四川大学配置无效")
 		}
+		client.schoolMu.Lock()
+		client.schoolProvince, client.schoolRandomKey = province, schoolRandom
+		client.schoolMu.Unlock()
 		return province, schoolRandom, nil
 	}
 	return "", "", errors.New("创高学校列表中没有四川大学")
@@ -429,11 +515,19 @@ func (client *Client) Detail(ctx context.Context, account *Account, sportID, ter
 }
 
 func (client *Client) Prejudge(ctx context.Context, account *Account, payload json.RawMessage) (json.RawMessage, error) {
-	return client.submit(ctx, account, "/api/l/v6.1/prejudgment", payload)
+	return client.submit(ctx, account, "/api/l/v6.1/prejudgment", payload, "")
 }
 
-func (client *Client) Save(ctx context.Context, account *Account, payload json.RawMessage) (json.RawMessage, error) {
-	return client.submit(ctx, account, "/api/l/v7/savesports", payload)
+// Save 提交成绩；v1Odometer 是本次载荷的里程字符串（官方在保存序列期间把 v1 头换成 MD5(里程)）。
+func (client *Client) Save(ctx context.Context, account *Account, payload json.RawMessage, v1Odometer string) (json.RawMessage, error) {
+	return client.submit(ctx, account, "/api/l/v7/savesports", payload, v1Odometer)
+}
+
+// Issue 复刻官方结束序列里的 POST api/l/v6/issue（TokenIssueUtils.m4487，保存前一次、
+// 失败重试 10 次也不阻断）；语义未知但真机正常时钟下每次提交前都会发（APK 逆向 2026-10-26）。
+func (client *Client) Issue(ctx context.Context, account *Account) error {
+	_, err := client.signed(ctx, account, http.MethodPost, "/api/l/v6/issue", nil, "", nil, "", "")
+	return err
 }
 
 // UploadSensor 先上传 gzip 文件，失败后降级加密表单，返回成功方式 zip 或 form。
@@ -480,15 +574,11 @@ func (client *Client) uploadSensorZip(ctx context.Context, account *Account, spo
 	}
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	// 文件部件排在两个文本字段之后。
-	for _, field := range [][2]string{{"sensorZipFile", name}, {"sportId", sportID}} {
-		if err := writer.WriteField(field[0], field[1]); err != nil {
-			return err
-		}
-	}
+	// 官方 Android 3.0.1（InterfaceC0745.m4880）只传一个文件部件，sportId/sensorZipFile
+	// 是 URL query 参数，部件 Content-Type 为 application/octet-stream（APK 逆向 2026-10-26）。
 	part, err := writer.CreatePart(textproto.MIMEHeader{
 		"Content-Disposition": {fmt.Sprintf(`form-data; name="%s"; filename="%s"`, name, name)},
-		"Content-Type":        {"image/txt"},
+		"Content-Type":        {"application/octet-stream"},
 	})
 	if err != nil {
 		return err
@@ -499,13 +589,13 @@ func (client *Client) uploadSensorZip(ctx context.Context, account *Account, spo
 	if err = writer.Close(); err != nil {
 		return err
 	}
-	// 签名覆盖两个文本字段，sensorZipFile 的值是文件名。
-	business := sortedValues(url.Values{"sensorZipFile": {name}, "sportId": {sportID}}, true)
-	_, err = client.signed(ctx, account, http.MethodPost, "/api/l/v7/upload/sensorZipFile", nil, business, body.Bytes(), writer.FormDataContentType())
+	// 签名覆盖两个 query 参数（与 GET 同口径），sensorZipFile 的值是文件名。
+	query := url.Values{"sensorZipFile": {name}, "sportId": {sportID}}
+	_, err = client.signed(ctx, account, http.MethodPost, "/api/l/v7/upload/sensorZipFile", query, querySignValues(queryString(query)), body.Bytes(), writer.FormDataContentType(), "")
 	return err
 }
 
-func (client *Client) submit(ctx context.Context, account *Account, path string, payload json.RawMessage) (json.RawMessage, error) {
+func (client *Client) submit(ctx context.Context, account *Account, path string, payload json.RawMessage, v1Value string) (json.RawMessage, error) {
 	_, secret, _, err := account.parts()
 	if err != nil {
 		return nil, err
@@ -514,18 +604,24 @@ func (client *Client) submit(ctx context.Context, account *Account, path string,
 	if err != nil {
 		return nil, err
 	}
-	return client.authed(ctx, account, http.MethodPost, path, nil, url.Values{"jsonsports": {encrypted}})
+	return client.authed(ctx, account, http.MethodPost, path, nil, url.Values{"jsonsports": {encrypted}}, v1Value)
 }
 
-func (client *Client) authed(ctx context.Context, account *Account, method, path string, query, form url.Values) (json.RawMessage, error) {
-	if method != http.MethodPost {
-		return client.signed(ctx, account, method, path, query, querySignValues(queryString(query)), nil, "")
+func (client *Client) authed(ctx context.Context, account *Account, method, path string, query, form url.Values, v1Value ...string) (json.RawMessage, error) {
+	v1 := ""
+	if len(v1Value) > 0 {
+		v1 = v1Value[0]
 	}
-	return client.signed(ctx, account, method, path, query, sortedValues(form, true), []byte(form.Encode()), formContentType)
+	if method != http.MethodPost {
+		return client.signed(ctx, account, method, path, query, querySignValues(queryString(query)), nil, "", v1)
+	}
+	return client.signed(ctx, account, method, path, query, sortedValues(form, true), []byte(form.Encode()), formContentType, v1)
 }
 
 // signed 使用账号令牌发送请求；POST 签名参数取自表单字段。
-func (client *Client) signed(ctx context.Context, account *Account, method, path string, query url.Values, business string, body []byte, contentType string) (json.RawMessage, error) {
+// v1 非空时 V1 头 = MD5(v1)（官方保存序列期间 v1 = MD5(载荷里程)，UploadJsonSports.build 置入、
+// 保存回包后清空），否则与官方默认一致为 MD5(毫秒时间戳)。
+func (client *Client) signed(ctx context.Context, account *Account, method, path string, query url.Values, business string, body []byte, contentType, v1 string) (json.RawMessage, error) {
 	now := client.now()
 	if !account.Valid(now) {
 		return nil, ErrAuth
@@ -538,9 +634,13 @@ func (client *Client) signed(ctx context.Context, account *Account, method, path
 	if err != nil {
 		return nil, err
 	}
+	v1Value := strconv.FormatInt(now.UnixMilli(), 10)
+	if v1 != "" {
+		v1Value = v1
+	}
 	headers := http.Header{
 		"App-Key": {appKey}, "Cgauthorization": {authorization}, "Timestamp": {timestamp},
-		"Sign": {sign}, "V1": {md5Hex(strconv.FormatInt(now.UnixMilli(), 10))}, "Client": {encryptedClient},
+		"Sign": {sign}, "V1": {md5Hex(v1Value)}, "Client": {encryptedClient},
 	}
 	return client.request(ctx, client.base, method, path, query, body, contentType, headers, account.cookies)
 }

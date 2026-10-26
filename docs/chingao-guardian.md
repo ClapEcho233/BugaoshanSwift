@@ -4,7 +4,7 @@
 
 iOS 端入口为「校园 → 学业 → 校园跑」（`BugaoshanSwift/Features/Campus/Chingao/`），覆盖账号、路线导入、配置、定时、手动开始/取消、任务详情与入库核对、创高成绩查看。手动与定时均支持，**定时默认关闭**。无需新增环境变量或容器，升级现有 Guardian 镜像即可提供这些 API。服务按现有单用户模式运行，只启动一个 Guardian 实例，不要多副本共用数据库。
 
-用户已明确要求上游**只采用 Android 协议，不采用 iOS 抓包结果**。HTTP UA、登录 `userAgent/version`、运动 `phoneVersion` 使用提供的 Android 3.0.1 配置，iOS 控制端 UA 不转发。保存载荷已按公开 Android `UploadJsonSports` 的 33 字段声明修正：`needPassPointCount` 为字符串 `"0"`，`randomPointStr` 为字符串 `"[]"`，携带 `sportImages:""` 与数字 `indoor:0`，去掉仅由 iOS 抓包补入的 `currentDate/virtualGps`。预判和保存复用同一份 Android 载荷。源码来源、版本限制、传感器依据及异常码 24 尚未解决的边界见 [异常记录排查](notes/chingao-anomaly-audit.md)。
+用户已明确要求上游**只采用 Android 协议，不采用 iOS 抓包结果**。HTTP UA、登录 `userAgent/version`、运动 `phoneVersion` 使用提供的 Android 3.0.1 配置，iOS 控制端 UA 不转发。保存载荷按**官方 APK 逆向**（2026-10-26 脱壳 v3.0.1，见 [异常记录排查](notes/chingao-anomaly-audit.md) 文末）对齐：字段集合同 `UploadJsonSports`，但自由跑按官方 Gson 行为**省略** `sportImages/randomPointStr/routePolylineBh` 三键；`coordinate.s` 为 km/h（round2），`st/sta` 为分段/累计步数，首点 t=0 占位，点间毫秒抖动、endTime 晚于末点（按停延迟），`max/minSpeedPerHour` 复刻官方 ÷5 窗口语义（min 兜底 "0.10"），`minuteSpeed` 只记整分钟瞬时值，`calorie` 按体重（默认 55kg）每 5 秒分段累加，数值字符串用 Java Double.toString 形态。去掉仅由 iOS 抓包补入的 `currentDate/virtualGps`。预判和保存复用同一份 Android 载荷。源码来源、版本限制、传感器依据及异常码 24 尚未解决的边界见 [异常记录排查](notes/chingao-anomaly-audit.md)。
 
 ## 接入流程
 
@@ -22,7 +22,10 @@ iOS 端入口为「校园 → 学业 → 校园跑」（`BugaoshanSwift/Features
 - 每次登录建立独立的 CookieJar，与返回的 token 一起绑定到该次会话，后续请求接收上游的 Cookie 轮换、删除和过期设置。Cookie 按域名、路径和 Secure 等标准规则发送，不共享其他登录尝试或其他账号的 Cookie，也不落库或返回给 App。重新登录沿用同一客户端的 Android 设备标识。
 - 请求前检查 token 内的毫秒到期时间，剩余不超过 30 秒时使用已加密保存的密码重新登录；服务重启后也按需恢复。不会为了保活周期性登录。
 - **每次跑步开始（手动或定时）先丢弃缓存会话、重新登录一次**（2026-10-26 用户要求），场地、时段检查、申请运动 ID、预判、保存、传感器上传都用这次的会话；登录失败则本次任务直接 failed，不沿用旧 token 申请运动 ID。依据：10-24 起的原因码 24 出现在用户手机登录官方 App 之后，而服务器此前一直沿用旧 token（见 [异常记录排查](notes/chingao-anomaly-audit.md) 文末）。同键重试返回原任务，不会再登录。
-- 每次成功登录写审计 `chingao_login`（`reason=run_start` 跑前登录 / `reason=session` 按需登录或失效重登；设置凭据时的登录仍记 `chingao_credentials_updated`），供事后按时间线对照上游判定。`imei` 仍按进程随机生成、不持久化（用户 2026-10-26 否决了固定 imei）。
+- 每次成功登录写审计 `chingao_login`（`reason=run_start` 跑前登录 / `reason=session` 按需登录或失效重登；设置凭据时的登录仍记 `chingao_credentials_updated`），detail 附本次登录所用 `imei`，供事后按时间线对照上游判定。
+- **设备标识（2026-10-26 起）**：官方 `imei` 头是 `UUID(androidId.hashCode(), hashCode<<32)` 形态、设备级长期稳定。守护首次启动随机生成一个该形态的 UUID 并持久化（`chingao_device` 表，清空创高数据不删除——如同真机 android_id 跨账号保留），重启/部署不再更换；这与「写死常量」不同，如需回退进程随机删掉 `main.go` 的注入即可。
+- **请求头语义（2026-10-26 对齐官方）**：client 头明文为全字符串 `{"heap":"0","root":"0","t":"毫秒"}`；v1 头在保存序列期间 = MD5(载荷里程字符串)，其余请求 = MD5(毫秒)；登录/学校发现同样携带 v1/client（首装 client 为空串）；SCU 学校参数缓存，不再每次登录拉全量学校列表（登录业务失败自动清缓存重拉）。
+- **结束序列**：提交前先 `POST api/l/v6/issue`（官方 TokenIssueUtils 行为，失败重试不阻断、只记 `diagnostics.issue_error`）；传感器 zip 上传用 Android 形态（`sportId/sensorZipFile` 走 query、单一文件部件 `application/octet-stream`），失败仍降级加密表单。
 - 上游 HTTP 401/403，或 HTTP 200 响应体中的认证错误码 401/403/2001（兼容数字和字符串），统一识别为登录态失效。场地、成绩列表、学期统计、详情、时段检查和预判最多重登并重试一次，重新生成签名及必要的加密请求体。并发操作在 Engine 锁内复用新会话，重登后仍核对 uid 和学号。
 - 重试后仍失效会清空会话缓存并返回认证错误，不无限重登；后续请求可再次尝试恢复。密码已改或身份不匹配时，需要在 App 更新凭据。网络故障、限流和签名错误不触发失效重登。
 - 申请运动 ID、保存成绩不自动重发；遇到明确认证拒绝会清空会话缓存并将任务记为失败。保存请求超时或中断仍按原规则记为结果未知，只查询入库，不重新保存。传感器上传遇到认证失效直接返回，不用同一失效会话降级表单上传。

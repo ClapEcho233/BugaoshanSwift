@@ -314,6 +314,7 @@ func TestTrackFatigueAndSmoothRandomNoise(t *testing.T) {
 	quarter := len(track) / 4
 	early, late, maxChange, total := 0.0, 0.0, 0.0, 0.0
 	for i := 1; i < len(track); i++ {
+		modelSpeed := track[i].Distance / trackInterval * 3.6 // 位移反算速度（km/h）
 		if i <= quarter {
 			early += track[i].Speed
 		}
@@ -321,12 +322,16 @@ func TestTrackFatigueAndSmoothRandomNoise(t *testing.T) {
 			late += track[i].Speed
 		}
 		if i > 1 {
-			maxChange = math.Max(maxChange, math.Abs(track[i].Speed-track[i-1].Speed)*3.6)
+			maxChange = math.Max(maxChange, math.Abs(modelSpeed-track[i-1].Distance/trackInterval*3.6))
+		}
+		// 官方 s 来自 AMap 瞬时速度（km/h），与位移速度独立，只差测量噪声与两位小数舍入。
+		if math.Abs(track[i].Speed-modelSpeed) > 1.0 {
+			t.Fatalf("point %d reported speed %.2f disagrees with displacement %.2f", i, track[i].Speed, modelSpeed)
 		}
 		total += track[i].Distance
 	}
-	if (early-late)/float64(quarter)*3.6 < 0.6 {
-		t.Fatalf("fatigue not visible: early %.4f m/s, late %.4f m/s", early/float64(quarter), late/float64(quarter))
+	if (early-late)/float64(quarter) < 0.6 {
+		t.Fatalf("fatigue not visible: early %.4f km/h, late %.4f km/h", early/float64(quarter), late/float64(quarter))
 	}
 	if maxChange > 1.2 {
 		t.Fatalf("speed noise is not smooth: largest change %.3f km/h", maxChange)
@@ -376,8 +381,12 @@ func TestMotionNoiseIsReproducibleAndVariesAcrossRuns(t *testing.T) {
 			t.Fatalf("种子 %d 没有整体疲劳减速", seed)
 		}
 		for i := 1; i < len(points); i++ {
-			if math.Abs(points[i].Accuracy-points[i-1].Accuracy) > 0.5 {
+			// 首点是官方的零值占位（ac=0），精度比较从第二个移动点开始。
+			if i >= 2 && math.Abs(points[i].Accuracy-points[i-1].Accuracy) > 1.5 {
 				t.Fatal("定位精度噪声不应每两秒独立跳变")
+			}
+			if points[i].Time <= points[i-1].Time || points[i].Time-points[i-1].Time > 4300 {
+				t.Fatal("时间戳必须单调且间隔在真实回调抖动范围内")
 			}
 		}
 		// 检查输出坐标反算的速度，避免只放大配置值、最终轨迹却仍过于平滑。
@@ -385,13 +394,13 @@ func TestMotionNoiseIsReproducibleAndVariesAcrossRuns(t *testing.T) {
 		residualSquares, deltaSquares := 0.0, 0.0
 		for i := 1; i < len(points); i++ {
 			baseline := targetSpeed(opts.SpeedKMH, float64(i*trackInterval)/float64(opts.DurationSeconds), 0, field)
-			residual := points[i].Speed*3.6 - baseline
+			residual := points[i].Distance/trackInterval*3.6 - baseline
 			if math.Abs(residual) > speedNoiseLimitKMH+0.15 {
 				t.Fatal("实际速度扰动超出噪声与坐标舍入误差上界")
 			}
 			residualSquares += residual * residual
 			if i > 1 {
-				delta := (points[i].Speed - points[i-1].Speed) * 3.6
+				delta := (points[i].Distance - points[i-1].Distance) / trackInterval * 3.6
 				deltaSquares += delta * delta
 			}
 		}
@@ -449,13 +458,21 @@ func TestDistanceDrivenTrackStopsAtFirstTargetCrossing(t *testing.T) {
 			t.Fatalf("实际时长不应等于配置上限: %d", track.duration)
 		}
 		raw, end, err := track.Payload(&Account{Info: UserInfo{XH: "offline", Name: "测试"}}, "distance-run", time.Unix(0, 0))
-		if err != nil || end.Unix() != int64(track.duration) {
-			t.Fatal("结束时刻未跟随实际时长")
+		// 结束时刻 = 末点 + 按停延迟（0.5~2.4s），略晚于名义时长。
+		if err != nil || end.Unix() < int64(track.duration) || end.Unix() > int64(track.duration)+20 {
+			t.Fatalf("结束时刻未跟随实际时长: %v (duration=%d, end=%d)", end, track.duration, end.Unix())
 		}
 		if seed == 0 {
 			samples, err := SensorSamples(raw)
-			if err != nil || len(decodeSensor(t, samples)) != track.duration*10 {
-				t.Fatal("传感器采样必须跟随距离驱动的实际时长")
+			var summary struct {
+				ActiveTime string `json:"activeTime"`
+			}
+			if err := json.Unmarshal(raw, &summary); err != nil {
+				t.Fatal(err)
+			}
+			activeSeconds := parseDuration(summary.ActiveTime)
+			if err != nil || len(decodeSensor(t, samples)) != activeSeconds*10 {
+				t.Fatal("传感器采样必须跟随按停前的实际时长")
 			}
 		}
 	}
@@ -509,7 +526,12 @@ func TestTrackIsFinalBeforeSportID(t *testing.T) {
 				t.Fatal(err)
 			}
 			for i, point := range payload.Coordinate {
-				if point.position() != track.points[i].position() || point.Time != begin.UnixMilli()+track.points[i].Time {
+				// 官方首点 t 为零值占位，其余点为 begin + 相对偏移。
+				wantTime := begin.UnixMilli() + track.points[i].Time
+				if i == 0 {
+					wantTime = 0
+				}
+				if point.position() != track.points[i].position() || point.Time != wantTime {
 					t.Fatalf("seed %d: payload point %d differs from the generated track", seed, i)
 				}
 			}
@@ -531,7 +553,7 @@ func TestPayloadConsistency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, end, err := generated.Payload(account, "sport-id", begin)
+	raw, _, err := generated.Payload(account, "sport-id", begin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,26 +569,29 @@ func TestPayloadConsistency(t *testing.T) {
 	if len(track) != opts.DurationSeconds/2+1 {
 		t.Fatalf("coordinate sample count = %d", len(track))
 	}
-	if track[0].Distance != 0 || track[0].Total != 0 || track[0].Speed != 0 {
-		t.Fatal("initial GPS fix contains movement")
+	// 官方首点：三参构造器，t/s/ac/d/da/st/sta 全为零值。
+	if track[0].Distance != 0 || track[0].Total != 0 || track[0].Speed != 0 || track[0].Accuracy != 0 || track[0].Time != 0 {
+		t.Fatalf("initial fix is not the official zero placeholder: %+v", track[0])
 	}
-	if !end.Equal(begin.Truncate(time.Second).Add(time.Duration(opts.DurationSeconds) * time.Second)) {
-		t.Fatalf("end = %v", end)
-	}
-	total, maximum := 0.0, 0.0
+	total := 0.0
 	for i := 1; i < len(track); i++ {
-		if track[i].Time-track[i-1].Time != 2000 {
-			t.Fatalf("point %d timestamp interval is not two seconds", i)
-		}
 		actualDistance := distance(track[i-1].position(), track[i].position())
-		if math.Abs(actualDistance-track[i].Distance) > 0.006 || math.Abs(track[i].Speed-track[i].Distance/2) > 1e-9 {
-			t.Fatalf("point %d distance/speed disagree with coordinates: %+v", i, track[i])
+		if math.Abs(actualDistance-track[i].Distance) > 0.006 {
+			t.Fatalf("point %d distance disagrees with coordinates: %+v", i, track[i])
 		}
 		total += track[i].Distance
-		if math.Abs(total-track[i].Total) > 0.001 {
+		if math.Abs(total-track[i].Total) > 1e-6 {
 			t.Fatalf("point %d cumulative distance = %f, want %f", i, track[i].Total, total)
 		}
-		maximum = math.Max(maximum, track[i].Speed*3.6)
+		if track[i].Time <= track[i-1].Time {
+			t.Fatalf("point %d timestamps not monotonic", i)
+		}
+		if track[i].Status < track[i-1].Status || track[i].State < 0 {
+			t.Fatalf("point %d step counters not monotonic: %d/%d", i, track[i].State, track[i].Status)
+		}
+	}
+	if firstDelay := track[1].Time - begin.In(time.FixedZone("Asia/Shanghai", 8*60*60)).UnixMilli(); firstDelay < 900 || firstDelay > 3000 {
+		t.Fatalf("first moving point should land about one second after start: %d", firstDelay)
 	}
 	getString := func(key string) string {
 		t.Helper()
@@ -579,29 +604,64 @@ func TestPayloadConsistency(t *testing.T) {
 	if getString("name") != account.Info.Name || getString("planRouteName") != field.Name || getString("xh") != account.Info.XH || getString("routeId") != "27" {
 		t.Fatal("user or field identity is inconsistent")
 	}
-	if getString("activeTime") != "00:20:40" {
-		t.Fatal("duration field mismatch")
+	// activeTime = 末点时刻 + 按停延迟（官方 dlTime 秒计数器含按停前的收尾）。
+	activeSeconds := parseDuration(getString("activeTime"))
+	beijing := time.FixedZone("Asia/Shanghai", 8*60*60)
+	lastOffset := track[len(track)-1].Time - begin.In(beijing).UnixMilli()
+	if activeSeconds < int(lastOffset/1000) || activeSeconds > int(lastOffset/1000)+5 {
+		t.Fatalf("activeTime %d does not cover last point offset %d plus stop delay", activeSeconds, lastOffset/1000)
 	}
-	if getString("beginTime") != "2026-10-15 11:47:10" || getString("endTime") != "2026-10-15 12:07:50" {
-		t.Fatal("date fields do not use China time")
+	if getString("beginTime") != begin.In(beijing).Format("2006-01-02 15:04:05") {
+		t.Fatalf("beginTime = %s", getString("beginTime"))
 	}
-	if track[0].Time != begin.Truncate(time.Second).UnixMilli() || track[len(track)-1].Time != end.UnixMilli() {
-		t.Fatal("date fields and GPS timestamps disagree")
+	endTime, err := time.ParseInLocation("2006-01-02 15:04:05", getString("endTime"), beijing)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for key, value := range map[string]float64{"odometer": total / 1000, "avgSpeed": total / float64(opts.DurationSeconds) * 3.6, "maxSpeedPerHour": maximum, "minSpeedPerHour": 0} {
-		if getString(key) != fmt.Sprintf("%.2f", value) {
-			t.Errorf("%s = %s, want %.2f", key, getString(key), value)
-		}
+	endMs := endTime.UnixMilli() - begin.In(beijing).UnixMilli()
+	if endMs <= lastOffset || endMs > lastOffset+2500 {
+		t.Fatalf("endTime should trail the last fix by 0.5~2.4s, gap = %dms", endMs-lastOffset)
 	}
-	if getString("beganPoint") != fmt.Sprintf("%.6f|%.6f", track[0].Lat, track[0].Lon) || getString("endPoint") != fmt.Sprintf("%.6f|%.6f", track[len(track)-1].Lat, track[len(track)-1].Lon) {
+	// 时间字符串为秒精度，允许 1 秒内的显示舍入差。
+	if math.Abs(float64(endMs)/1000-float64(activeSeconds)) > 1.5 {
+		t.Fatalf("endTime %dms disagrees with activeTime %ds", endMs, activeSeconds)
+	}
+	// 官方数值字符串是 Java Double.toString 形态（最短表示，整数补 .0）。
+	if getString("odometer") != javaDouble(round(total/1000, 2)) {
+		t.Errorf("odometer = %s, want %s", getString("odometer"), javaDouble(round(total/1000, 2)))
+	}
+	if getString("avgSpeed") != javaDouble(round(total/float64(activeSeconds)*3.6, 2)) {
+		t.Errorf("avgSpeed = %s", getString("avgSpeed"))
+	}
+	maximum, minimum := officialSpeedWindows(generated.points, lastOffset, field.MaxSpeedKMH)
+	if getString("maxSpeedPerHour") != javaDouble(maximum) || getString("minSpeedPerHour") != javaDouble(minimum) {
+		t.Errorf("speed extremes = %s/%s, want %s/%s", getString("maxSpeedPerHour"), getString("minSpeedPerHour"), javaDouble(maximum), javaDouble(minimum))
+	}
+	if minimum < 0.10-1e-9 {
+		t.Errorf("官方 minSpeedPerHour 兜底为 0.10，得到 %s", getString("minSpeedPerHour"))
+	}
+	if getString("beganPoint") != javaDouble(track[0].Lat)+"|"+javaDouble(track[0].Lon) || getString("endPoint") != javaDouble(track[len(track)-1].Lat)+"|"+javaDouble(track[len(track)-1].Lon) {
 		t.Fatal("start/end point strings disagree with GPS coordinates")
 	}
 	var steps int
 	if err := json.Unmarshal(payload["stepCount"], &steps); err != nil {
 		t.Fatal(err)
 	}
-	if getString("stepMinute") != fmt.Sprintf("%.2f", float64(steps)*60/float64(opts.DurationSeconds)) {
+	if steps != track[len(track)-1].Status {
+		t.Fatal("stepCount must equal the final cumulative step counter")
+	}
+	stepSum := 0
+	for _, point := range track {
+		stepSum += point.State
+	}
+	if stepSum != steps {
+		t.Fatal("segment steps must add up to stepCount")
+	}
+	if getString("stepMinute") != javaDouble(round(float64(steps)/round(float64(activeSeconds)/60, 2), 2)) {
 		t.Fatal("average cadence is inconsistent with the number of steps")
+	}
+	if getString("avgPace") != officialPaceFromSpeed(round(total/float64(activeSeconds)*3.6, 2)) {
+		t.Fatalf("avgPace = %s", getString("avgPace"))
 	}
 	var minuteSpeed, pace []map[string]string
 	if err := json.Unmarshal(payload["minuteSpeed"], &minuteSpeed); err != nil {
@@ -610,49 +670,48 @@ func TestPayloadConsistency(t *testing.T) {
 	if err := json.Unmarshal(payload["pace"], &pace); err != nil {
 		t.Fatal(err)
 	}
-	if len(minuteSpeed) != 21 || len(pace) != int(total/1000) {
+	// 官方 minuteSpeed 只记整分钟边界的瞬时速度，没有不足一分钟的末段条目。
+	if len(minuteSpeed) != activeSeconds/60 || len(pace) != int(total/1000) {
 		t.Fatalf("summary counts: minute=%d, pace=%d, distance=%.2f", len(minuteSpeed), len(pace), total)
 	}
-	distanceFromMinutes := 0.0
 	for i, minute := range minuteSpeed {
 		if minute["min"] != strconv.Itoa(i+1) {
 			t.Fatal("minute indices are not consecutive")
 		}
-		seconds := math.Min(60, float64(opts.DurationSeconds-i*60))
-		speed, err := strconv.ParseFloat(minute["v"], 64)
-		if err != nil {
-			t.Fatal(err)
+		value, err := strconv.ParseFloat(minute["v"], 64)
+		if err != nil || value < field.MinSpeedKMH-1 || value > field.MaxSpeedKMH+1 {
+			t.Fatalf("minute %d speed %q outside field limits", i+1, minute["v"])
 		}
-		distanceFromMinutes += speed / 3.6 * seconds
 	}
-	if math.Abs(distanceFromMinutes-total) > 1 {
-		t.Fatalf("minute speeds integrate to %.2f metres, track travelled %.2f", distanceFromMinutes, total)
-	}
-	previousKMTime := 0
+	paceSeconds := 0
 	for i, segmentPace := range pace {
 		if segmentPace["km"] != strconv.Itoa(i+1) {
 			t.Fatal("kilometre indices are not consecutive")
 		}
-		target := float64(i+1) * 1000
-		for pointIndex := 1; pointIndex < len(track); pointIndex++ {
-			if track[pointIndex].Total >= target {
-				a, b := track[pointIndex-1], track[pointIndex]
-				crossing := int(math.Round(float64(pointIndex-1)*2 + (target-a.Total)/(b.Total-a.Total)*2))
-				seconds := crossing - previousKMTime
-				if segmentPace["t"] != fmt.Sprintf("%02d'%02d''", seconds/60, seconds%60) {
-					t.Fatalf("kilometre %d pace = %s", i+1, segmentPace["t"])
-				}
-				previousKMTime = crossing
-				break
-			}
+		var minutes, seconds int
+		if _, err := fmt.Sscanf(segmentPace["t"], "%d'%d''", &minutes, &seconds); err != nil {
+			t.Fatal(err)
 		}
+		paceSeconds += minutes*60 + seconds
 	}
-	if getString("lastOdometerTime") != formatDuration(opts.DurationSeconds-previousKMTime) {
-		t.Fatal("末段耗时应从最后一个整公里边界起算")
+	if paceSeconds+parseDuration(getString("lastOdometerTime")) > activeSeconds {
+		t.Fatalf("配速分段 %ds + 末段 %s 超过总时长 %ds", paceSeconds, getString("lastOdometerTime"), activeSeconds)
+	}
+	if parseDuration(getString("lastOdometerTime")) < activeSeconds-paceSeconds-4 {
+		t.Fatalf("末段 %s 与配速分段之和偏离总时长 %ds 过多", getString("lastOdometerTime"), activeSeconds)
 	}
 }
 
+func parseDuration(text string) int {
+	var hours, minutes, seconds int
+	if _, err := fmt.Sscanf(text, "%d:%d:%d", &hours, &minutes, &seconds); err != nil {
+		return -1 << 30
+	}
+	return hours*3600 + minutes*60 + seconds
+}
+
 func TestSummarizeTrackLastPartialKilometre(t *testing.T) {
+	// 官方口径（m2249/C0813.m5236）：整公里按秒计数器 ceil 登记、配速分钟两位小数拆位取整秒。
 	for _, test := range []struct {
 		name   string
 		totals []float64
@@ -662,17 +721,19 @@ func TestSummarizeTrackLastPartialKilometre(t *testing.T) {
 		{"不足一公里", []float64{0, 200, 450, 900}, nil, 6},
 		{"终点恰好一公里", []float64{0, 250, 750, 1000}, []string{"00'06''"}, 0},
 		{"整公里位于相邻采样中间", []float64{0, 200, 600, 1100, 1350}, []string{"00'06''"}, 2},
-		{"共享边界舍入保证总时长闭合", []float64{0, 1250, 2500, 3750, 4000}, []string{"00'02''", "00'01''", "00'02''", "00'03''"}, 0},
-		{"一次采样跨多个整公里", []float64{0, 2500, 3100}, []string{"00'01''", "00'01''", "00'02''"}, 0},
-		{"整公里后停留也计入末段", []float64{0, 1000, 1000, 1500}, []string{"00'02''"}, 4},
+		{"官方显示截断后配速之和不超过总时长", []float64{0, 1250, 2500, 3750, 4000}, []string{"00'01''", "00'01''", "00'01''", "00'03''"}, 0},
+		{"一次采样跨多个整公里", []float64{0, 2500, 3100}, []string{"00'01''", "00'01''", "00'01''"}, 0},
+		{"整公里后停留也计入末段", []float64{0, 1000, 1000, 1500}, []string{"00'01''"}, 4},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			points := make([]coordinate, len(test.totals))
 			for i, total := range test.totals {
 				points[i].Total = total
+				points[i].Time = int64(i * trackInterval * 1000)
 			}
 			duration := (len(points) - 1) * trackInterval
-			_, paces, tail := summarizeTrack(points, duration)
+			paces, lastKMSeconds := officialPace(points)
+			tail := duration - lastKMSeconds
 			if len(paces) != len(test.paces) || tail != test.tail {
 				t.Fatalf("配速=%v，末段=%d；期望配速=%v，末段=%d", paces, tail, test.paces, test.tail)
 			}
@@ -687,8 +748,9 @@ func TestSummarizeTrackLastPartialKilometre(t *testing.T) {
 				}
 				totalSeconds += minutes*60 + seconds
 			}
-			if totalSeconds != duration {
-				t.Fatalf("整公里与末段之和=%d，总时长=%d", totalSeconds, duration)
+			// 官方显示公式（分钟两位小数、秒位截断）会丢失不足 0.6 秒/段，只保证不超过总时长。
+			if totalSeconds > duration {
+				t.Fatalf("整公里与末段之和=%d，超过总时长=%d", totalSeconds, duration)
 			}
 		})
 	}
@@ -735,7 +797,8 @@ func TestPayloadLastPartialKilometreFromRecordedSummary(t *testing.T) {
 	}
 }
 
-func TestPayloadIncludesShortFinalMinute(t *testing.T) {
+func TestPayloadMinuteSpeedWholeMinutesOnly(t *testing.T) {
+	// 官方 m2202 只在整分钟边界记录瞬时速度，不足一分钟的末段不产生条目。
 	field := trackTestField()
 	field.MinDistanceKM = 0
 	opts := trackTestOptions()
@@ -749,17 +812,25 @@ func TestPayloadIncludesShortFinalMinute(t *testing.T) {
 		t.Fatal(err)
 	}
 	var payload struct {
+		ActiveTime  string              `json:"activeTime"`
 		MinuteSpeed []map[string]string `json:"minuteSpeed"`
 		Coordinate  []coordinate        `json:"coordinate"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		t.Fatal(err)
 	}
-	if len(payload.MinuteSpeed) != 3 {
-		t.Fatalf("minute count = %d, want 3 including final two seconds", len(payload.MinuteSpeed))
+	activeSeconds := parseDuration(payload.ActiveTime)
+	if len(payload.MinuteSpeed) != activeSeconds/60 {
+		t.Fatalf("minute count = %d, want %d whole minutes only", len(payload.MinuteSpeed), activeSeconds/60)
 	}
-	last := payload.Coordinate[len(payload.Coordinate)-1]
-	if payload.MinuteSpeed[2]["v"] != fmt.Sprintf("%.2f", last.Distance/2*3.6) {
-		t.Fatal("last minute averaged over sixty seconds instead of two")
+	// 每条应是该分钟边界当时最新的瞬时速度（km/h），而非分钟均值。
+	for i, minute := range payload.MinuteSpeed {
+		if minute["min"] != strconv.Itoa(i+1) {
+			t.Fatalf("minute %d index = %s", i+1, minute["min"])
+		}
+		value, err := strconv.ParseFloat(minute["v"], 64)
+		if err != nil || value < field.MinSpeedKMH-1 || value > field.MaxSpeedKMH+1 {
+			t.Fatalf("minute %d speed %q outside limits", i+1, minute["v"])
+		}
 	}
 }

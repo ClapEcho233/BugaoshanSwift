@@ -26,11 +26,15 @@ type Client interface {
 	InSportTime(context.Context, *chingao.Account, int) (bool, error)
 	SportsID(context.Context, *chingao.Account) (string, error)
 	Prejudge(context.Context, *chingao.Account, json.RawMessage) (json.RawMessage, error)
-	Save(context.Context, *chingao.Account, json.RawMessage) (json.RawMessage, error)
+	Save(context.Context, *chingao.Account, json.RawMessage, string) (json.RawMessage, error)
 	UploadSensor(context.Context, *chingao.Account, string, []byte) (string, error)
 	Records(context.Context, *chingao.Account) (json.RawMessage, error)
 	TermTotal(context.Context, *chingao.Account) (json.RawMessage, error)
 	Detail(context.Context, *chingao.Account, string, string) (json.RawMessage, error)
+	// Issue 复刻官方结束序列的 POST api/l/v6/issue；实现方失败时返回错误，调用方不阻断提交。
+	Issue(context.Context, *chingao.Account) error
+	// DeviceID 返回当前设备标识，写审计供事后对照（服务器此前不记录登录所用 imei）。
+	DeviceID() string
 }
 
 type Route struct {
@@ -155,7 +159,7 @@ func (e *Engine) login(ctx context.Context, c *store.ChingaoCredentials, reason 
 		return nil, invalid("创高登录账号与已绑定身份不一致")
 	}
 	e.account = a
-	e.store.Audit(store.SingleUserID, "chingao_login", "reason="+reason)
+	e.store.Audit(store.SingleUserID, "chingao_login", "reason="+reason+" imei="+e.client.DeviceID())
 	return a, nil
 }
 
@@ -420,7 +424,8 @@ func (e *Engine) prepare(ctx context.Context, run *store.ChingaoRun, c Config, r
 		}
 		return err
 	}
-	begin := e.now().Truncate(time.Second)
+	// 不再截断到整秒：官方 GPS 时间戳与 beginTime 带毫秒抖动，载荷内自行对齐北京时间。
+	begin := e.now()
 	payload, end, err := track.Payload(a, run.SportID, begin)
 	if err != nil {
 		return err

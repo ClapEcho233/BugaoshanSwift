@@ -117,11 +117,17 @@ func TestClientLoginAndLifecycle(t *testing.T) {
 			if err := json.Unmarshal(submitted["phoneVersion"], &phoneVersion); err != nil {
 				t.Fatal(err)
 			}
-			if phoneVersion != "Xiaomi M2012K11AC,33,13|"+loginVersion || loginVersion == "" {
+			if phoneVersion != "M2012K11AC,33,13|"+loginVersion || loginVersion == "" {
 				t.Error("运动载荷的型号、系统与 App 版本未保持登录时的 Android 身份")
 			}
-			if string(submitted["indoor"]) != "0" || string(submitted["needPassPointCount"]) != `"0"` || string(submitted["randomPointStr"]) != `"[]"` || string(submitted["sportImages"]) != `""` {
-				t.Error("Android 户外自由跑的空路线/图片/打卡参数不一致")
+			// 官方 Gson 省略 null 键：自由跑不携带 randomPointStr/sportImages/routePolylineBh。
+			if string(submitted["indoor"]) != "0" || string(submitted["needPassPointCount"]) != `"0"` {
+				t.Error("Android 户外自由跑的打卡参数不一致")
+			}
+			for _, absent := range []string{"randomPointStr", "sportImages", "routePolylineBh"} {
+				if _, exists := submitted[absent]; exists {
+					t.Errorf("自由跑载荷不应包含 %s 键（官方 Gson 省略 null）", absent)
+				}
 			}
 			business = sortedValues(request.PostForm, true)
 		}
@@ -199,7 +205,7 @@ func TestClientLoginAndLifecycle(t *testing.T) {
 		func() (json.RawMessage, error) { return client.TermTotal(ctx, loggedIn) },
 		func() (json.RawMessage, error) { return client.Detail(ctx, loggedIn, "run-id", "2026-2027-1") },
 		func() (json.RawMessage, error) { return client.Prejudge(ctx, loggedIn, payload) },
-		func() (json.RawMessage, error) { return client.Save(ctx, loggedIn, payload) },
+		func() (json.RawMessage, error) { return client.Save(ctx, loggedIn, payload, "3.04") },
 	} {
 		data, err := invoke()
 		if err != nil || !json.Valid(data) {
@@ -258,7 +264,7 @@ func TestAccountExpiryPreventsRequests(t *testing.T) {
 	if _, err := client.Records(context.Background(), account); !errors.Is(err, ErrAuth) {
 		t.Fatalf("expired account: %v", err)
 	}
-	if _, err := client.Save(context.Background(), nil, json.RawMessage(`{}`)); !errors.Is(err, ErrAuth) {
+	if _, err := client.Save(context.Background(), nil, json.RawMessage(`{}`), ""); !errors.Is(err, ErrAuth) {
 		t.Fatalf("nil account: %v", err)
 	}
 	if count.Load() != 0 {
