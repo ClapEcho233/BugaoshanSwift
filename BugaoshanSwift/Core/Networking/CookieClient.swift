@@ -84,7 +84,7 @@ actor CookieClient {
             method: request.method, url: request.url, headers: headers, body: request.body,
             storeCookiesHost: request.url
         )
-        log.d("CookieClient", "\(request.method) \(request.url.host ?? "")\(request.url.path) -> \(response.statusCode)")
+        log.d("CookieClient", "\(request.method) \(request.url.host ?? "")\(AuthLogRedactor.redactedPath(request.url)) -> \(response.statusCode)")
         return response
     }
 
@@ -101,7 +101,7 @@ actor CookieClient {
         var current = url
         var lastResponse: HTTPResponse?
 
-        log.d("CookieClient", "followRedirects: start url=\(url) maxRedirects=\(maxRedirects)")
+        log.d("CookieClient", "followRedirects: start url=\(AuthLogRedactor.redactURL(url)) maxRedirects=\(maxRedirects)")
         for i in 0...maxRedirects {
             var hopHeaders = redirectHeaders(
                 initialUrl: url, currentUrl: current,
@@ -122,18 +122,20 @@ actor CookieClient {
                     log.d("CookieClient", "followRedirects: no location, end hop=\(i) status=\(response.statusCode)")
                     return response
                 }
-                log.d("CookieClient", "redirect hop=\(i) \(response.statusCode) \(current.host ?? "?") -> \(location)")
                 guard let next = URL(string: location, relativeTo: current)?.absoluteURL else {
-                    throw SCUError.service(String(localized: "SSO 重定向地址无法解析: \(location)"))
+                    // Location 原文可能带 ticket/code，错误会经上层日志与界面外泄，只写来源
+                    let source = AuthLogRedactor.redactURL(current)
+                    throw SCUError.service(String(localized: "SSO 重定向地址无法解析（HTTP \(response.statusCode)，来自 \(source)）"))
                 }
+                log.d("CookieClient", "redirect hop=\(i) \(response.statusCode) \(current.host ?? "?") -> \(AuthLogRedactor.redactURL(next))")
                 current = next
                 lastResponse = response
             } else {
-                log.d("CookieClient", "followRedirects: end hop=\(i) status=\(response.statusCode) url=\(current)")
+                log.d("CookieClient", "followRedirects: end hop=\(i) status=\(response.statusCode) url=\(AuthLogRedactor.redactURL(current))")
                 return response
             }
         }
-        log.e("CookieClient", "followRedirects: max redirects exceeded, last url=\(current)")
+        log.e("CookieClient", "followRedirects: max redirects exceeded, last url=\(AuthLogRedactor.redactURL(current))")
         throw SCUError.service(String(localized: "SSO 重定向链超过上限"), statusCode: lastResponse?.statusCode)
     }
 
@@ -296,7 +298,7 @@ actor CookieClient {
             throw SCUError.service(String(localized: "网络请求失败: \(error.localizedDescription)"))
         }
         guard let http = urlResponse as? HTTPURLResponse else {
-            throw SCUError.service(String(localized: "非 HTTP 响应: \(url.absoluteString)"))
+            throw SCUError.service(String(localized: "非 HTTP 响应: \(AuthLogRedactor.redactURL(url))"))
         }
         var responseHeaders: [String: String] = [:]
         for (key, value) in http.allHeaderFields {

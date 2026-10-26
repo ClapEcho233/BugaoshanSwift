@@ -124,8 +124,9 @@ struct CcylOAuthService {
                 }
             }
             let snippet = body.count > 1500 ? String(body.prefix(1500)) : body
-            log.w("CcylAuth", "sp_logged: 无授权码 status=\(resp.statusCode) url=\(resp.finalURL) body=\(snippet)")
-            return (nil, String(localized: "统一认证未返回授权码（HTTP \(resp.statusCode)）：\(resp.finalURL.absoluteString)"))
+            let finalURL = AuthLogRedactor.redactURL(resp.finalURL)
+            log.w("CcylAuth", "sp_logged: 无授权码 status=\(resp.statusCode) url=\(finalURL) body=\(snippet)")
+            return (nil, String(localized: "统一认证未返回授权码（HTTP \(resp.statusCode)）：\(finalURL)"))
         } catch {
             log.w("CcylAuth", "sp_logged: 异常 \(error)")
             return (nil, (error as? LocalizedError)?.errorDescription ?? "\(error)")

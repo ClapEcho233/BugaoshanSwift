@@ -1186,12 +1186,18 @@
         }
       }
     },
-    "SSO 重定向地址无法解析: %@" : {
+    "SSO 重定向地址无法解析（HTTP %lld，来自 %@）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't parse SSO redirect URL: %@"
+            "value" : "Couldn't parse SSO redirect URL (HTTP %1$lld, from %2$@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SSO 重定向地址无法解析（HTTP %1$lld，来自 %2$@）"
           }
         }
       }

@@ -89,11 +89,14 @@ enum AuthLogRedactor {
     private static let rules: [(NSRegularExpression, String)] = {
         let candidates: [(String, String)] = [
             // "access_token":"..." / "password":"..." → <redacted>
-            ("(\"(?:access_token|password)\"\\s*:\\s*)\"[^\"]*\"", "$1\"<redacted>\""),
+            ("(\"(?:access_token|id_token|refresh_token|password)\"\\s*:\\s*)\"[^\"]*\"", "$1\"<redacted>\""),
             // Bearer xxx → Bearer <redacted>
             ("Bearer\\s+[A-Za-z0-9._\\-]+", "Bearer <redacted>"),
-            // ?code=xxx / &access_token=xxx
-            ("([?&](?:code|access_token)=)([^&\\s\"]+)", "$1<redacted>"),
+            // ?ticket=xxx / &code=xxx / #id_token=xxx / ;jsessionid=xxx：兜底没经过 redactURL 的 URL，
+            // 值同样换成 ***（与 redactURL 一致，已脱敏的不变）
+            ("(?i)([?&#;](?:code|state|session_state|ticket|(?:access_|id_|refresh_)?token|jsessionid)=)[^&#;?\\s\"'<>]+", "$1***"),
+            // 裸 JWT（id_token/access_token 的载荷含姓名、手机号、邮箱）
+            ("\\beyJ[A-Za-z0-9_\\-]+\\.[A-Za-z0-9_\\-]+\\.[A-Za-z0-9_\\-]*", "<redacted>"),
             // username=xxx / userId=xxx / studentId=xxx …
             ("\\b(user(?:name|id)?|student(?:id|number)?|number)\\s*=\\s*[^\\s,;]+", "<redacted>"),
             // "username":"xxx" 等 JSON 字段
@@ -115,5 +118,58 @@ enum AuthLogRedactor {
             )
         }
         return result
+    }
+
+    // MARK: - URL（对应 server/internal/httpclient 的 RedactURL，改动两侧同步）
+
+    /// 只原样保留形如参数名的键；不像参数名的（如整段 base64 令牌）一律打码
+    private static let paramNameCharacters = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-[]"
+    )
+
+    /// 日志/错误用的 URL：只保留 scheme://host/path，丢弃 userinfo 与路径里的
+    /// ;jsessionid 等矩阵参数；query/fragment 只留参数名、值一律换成 ***。
+    /// SSO 跳转链的 query/fragment 带 ticket、code、id_token、access_token 等凭据（JWT 里还有姓名、手机号）。
+    static func redactURL(_ url: URL) -> String {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return "***" }
+        var result = ""
+        if let scheme = components.scheme {
+            result += "\(scheme)://"
+        }
+        result += components.encodedHost ?? ""
+        if let port = components.port {
+            result += ":\(port)"
+        }
+        result += pathWithoutParameters(components.percentEncodedPath)
+        if let query = components.percentEncodedQuery {
+            result += "?" + redactParams(query)
+        }
+        if let fragment = components.percentEncodedFragment, !fragment.isEmpty {
+            result += "#" + redactParams(fragment)
+        }
+        return result
+    }
+
+    /// 去掉 ;jsessionid 等矩阵参数的路径（percent-encoded），供只记 host + path 的日志用
+    static func redactedPath(_ url: URL) -> String {
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        return pathWithoutParameters(components?.percentEncodedPath ?? "")
+    }
+
+    private static func pathWithoutParameters(_ path: String) -> String {
+        guard let semicolon = path.firstIndex(of: ";") else { return path }
+        return String(path[..<semicolon])
+    }
+
+    private static func redactParams(_ raw: String) -> String {
+        guard !raw.isEmpty else { return "" }
+        return raw.split(separator: "&", omittingEmptySubsequences: false).map { part -> String in
+            // 没有「=」的整段（如 ?ST-xxx）可能本身就是令牌，同样打码
+            guard let eq = part.firstIndex(of: "=") else { return "***" }
+            let name = part[..<eq]
+            guard (1...40).contains(name.count),
+                  name.unicodeScalars.allSatisfy(paramNameCharacters.contains) else { return "***" }
+            return "\(name)=***"
+        }.joined(separator: "&")
     }
 }

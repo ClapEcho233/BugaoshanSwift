@@ -181,7 +181,7 @@ actor XscQeAuth: SubsystemAuth {
                 continue
             }
             if !(200..<300).contains(resp.statusCode) {
-                log.w("QE", "SSO \(name) HTTP \(resp.statusCode), final=\(resp.finalURL)")
+                log.w("QE", "SSO \(name) HTTP \(resp.statusCode), final=\(AuthLogRedactor.redactURL(resp.finalURL))")
                 lastError = SCUError.service(
                     String(localized: "综测 SSO 登录失败（HTTP \(resp.statusCode)）"), statusCode: resp.statusCode)
                 continue
@@ -190,14 +190,15 @@ actor XscQeAuth: SubsystemAuth {
             let body = resp.bodyString
             // 落回登录页 = 根会话失效（所有候选都会失败，直接终止链）
             if LoginPageDetector.looksLikeLoginPage(body) {
-                log.w("QE", "SSO \(name) landed on login page, final=\(resp.finalURL)")
+                log.w("QE", "SSO \(name) landed on login page, final=\(AuthLogRedactor.redactURL(resp.finalURL))")
                 throw SCUError.unauthenticated(String(localized: "综测 SSO 落到了登录页：统一认证会话已失效"))
             }
             guard let token = Self.extractMatch(Self.reToken, in: body), !token.isEmpty else {
                 let snippet = String(body.prefix(300)).replacingOccurrences(of: "\n", with: " ")
-                log.w("QE", "SSO \(name) token not found, final=\(resp.finalURL) body=\(snippet)")
+                let finalURL = AuthLogRedactor.redactURL(resp.finalURL)
+                log.w("QE", "SSO \(name) token not found, final=\(finalURL) body=\(snippet)")
                 lastError = SCUError.service(
-                    String(localized: "综测登录页解析失败：未找到 token（\(resp.finalURL.absoluteString)）"))
+                    String(localized: "综测登录页解析失败：未找到 token（\(finalURL)）"))
                 continue
             }
             let refreshToken = Self.extractMatch(Self.reRefreshToken, in: body) ?? ""
