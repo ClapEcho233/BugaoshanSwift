@@ -464,7 +464,8 @@ struct RepairDetailPage: View {
     let ticketId: String
 
     @State private var detail: RepairTicketDetail?
-    @State private var isLoading = false
+    /// 初值 true：首次查询前显示加载中，而不是先闪一帧「暂无数据」
+    @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var canWithdraw = false
     @State private var showWithdrawConfirm = false
@@ -553,8 +554,9 @@ struct RepairDetailPage: View {
                 }
                 .listStyle(.insetGrouped)
             } else if isLoading {
+                // 非列表状态都铺分组底色：白底加载页换成灰底列表时会白闪一下
                 ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .stateOverlayBackground()
             } else if let errorMessage {
                 ContentUnavailableView {
                     Label("加载失败", systemImage: "exclamationmark.triangle")
@@ -566,9 +568,11 @@ struct RepairDetailPage: View {
                     }
                     .buttonStyle(.borderedProminent)
                 }
+                .stateOverlayBackground()
             } else {
                 // 兜底：detail 为空且无错误时不留纯空白页
                 ContentUnavailableView("暂无数据", systemImage: "doc.questionmark")
+                    .stateOverlayBackground()
             }
         }
         .navigationTitle("工单详情")

@@ -242,6 +242,9 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 - **下拉刷新期间不出现第二个转圈、不把内容换掉**：刷新修饰符注入 `isPullRefreshing`，`ListStateOverlay` 据此隐去加载态（覆盖层须挂在刷新修饰符**之前**/内侧，否则读不到，R2 拦截），自绘覆盖层用 `PullRefreshReader { pulling in … }` 包一层，数字占位用 `.refreshPlaceholder(_:)` 代替 `.redacted`（点数字单独刷新、首次加载照常占位）。刷新不先清空旧数据（体测曾先清空成绩，整页闪成「查询中…」叠在刷新控件下），刷新失败也保留旧数据（成绩页曾整页换成错误页）；不要把 List 放在 `Group` 分支里随加载态整体替换（校园网设备页曾切到白底加载页，刷新控件随之消失）；工具栏按钮的转圈只表示提交，不复用加载态（报修页「提交」曾在下拉刷新时也变成转圈）
 - 加载/错误/空态：单一稳定 List + `.overlay { ListStateOverlay(…) }`，不要在 Group 里切换整个视图（会重建导航栏，按钮/分段动画被截断）
 - iOS 27 空 List 不画 insetGrouped 灰底：状态覆盖层自带 `.stateOverlayBackground()`，且只能挂在「确实在显示」的分支上——对可空内容整体加 frame/background 会渲染整页底色、盖住列表
+- **所有非列表状态（加载/失败/空态/未登录）都要铺分组底色**（2026-10-26 用户反馈体测等页「刚开始加载时纯白然后加载实际页面，加载快时不适的闪烁」）：空 List 画的是**白底**而不是透明——在 List 背后垫 `.background(systemGroupedBackground)` 透不出来（实测），所以底色只能放在覆盖层/分支视图上。漏铺时推入转场整页白、数据回来才变灰，加载越快越像闪屏。2026-10-26 修过：体测、考表（自绘覆盖层漏了底色）、第二课堂（绑定检查 `ccylBound == nil` 的白底转圈，转场中 await 约 0.25 秒；现为与活动 tab 同样的灰底「加载中…」）、报修工单详情 / 办事大厅表单 / 我的申请（Group 切换的白底加载页）。担心带底色的覆盖层挡住下拉不必：空 List 本来就拉不动（透明覆盖层下实测同样无反应）
+- **首帧就是加载态**：`isLoading` 初值为 false、`.task` 里才置 true 的页面，推入的头几帧会先显示空态/失败态（`.task` 先 await 登录态或别的请求时更长），再跳成加载中。初值写 true，或按「尚未加载完且没出错」判加载中（体测 `isScoreLoading`、校园网设备、报修工单详情、我的申请）。办事大厅表单页曾把「没在加载且没有表单」当失败：`.task` 先 await 地区列表才开始加载表单，推入后先闪「表单加载失败」，现在只在 `loadSchema` 确实失败后显示
+- 排查方法：深链 `bugaoshan://open/<Dock id>` 推入（先 `open/campus` 收起）+ `simctl io recordVideo`，ffmpeg 按 `-fps_mode passthrough` 拆帧（录屏是变帧率，只在画面变化时出帧），逐帧取右缘竖条均色分类白 (≥250) / 分组灰 (≈239,239,243)；推入中右缘是新页面中段，有行时会扫到白色卡片，所以只看持续的白底段。志愿四川是网页加载，白底属正常；校历本身就是白底设计
 - 分段切换两个不同视图时外层用 `ZStack` 而非 `Group`（Group 会把 safeAreaBar 分发到各分支，分段控件随分支重建、动画被截断）；更好的做法是共用一个 Form/List 按 tab 换分区，各 tab 状态由页面持有的 ObservableObject 保存（参考宿舍报修页）
 
 ### 守护设置页（`Features/Profile/GuardianSettingsPage.swift` / `ElectricityGuardianPage.swift`）

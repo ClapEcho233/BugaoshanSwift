@@ -234,20 +234,25 @@ struct ServiceFormPage: View {
     }
 
     var body: some View {
+        // 非表单状态都铺分组底色（白底加载页换成灰底 Form 会白闪一下）。
+        // 失败页只在 loadSchema 确实失败后出现：task 先 await 地区列表（网络请求）才开始加载表单，
+        // 原先按「没在加载且没有表单」判失败，推入后先闪一下「表单加载失败」
         Group {
             if needsLogin {
                 ContentUnavailableView("未登录", systemImage: "person.badge.key")
-            } else if schemaLoading && holder.schema == nil {
-                ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if holder.schema == nil || holder.controller == nil {
+                    .stateOverlayBackground()
+            } else if holder.schema != nil && holder.controller != nil {
+                formBody
+            } else if schemaLoadFailed && !schemaLoading {
                 ContentUnavailableView {
                     Label("表单加载失败，请稍后重试", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("重试") { Task { await loadSchema() } }
                 }
+                .stateOverlayBackground()
             } else {
-                formBody
+                ProgressView("加载中…")
+                    .stateOverlayBackground()
             }
         }
         .navigationTitle(app.title)
@@ -976,12 +981,15 @@ struct MyApplicationsPage: View {
     }
 
     var body: some View {
+        // 非列表状态都铺分组底色（白底加载页换成灰底列表会白闪一下）；首次加载开始前
+        //（task 还在 await 登录态）也算加载中，否则推入后先闪一下「暂无申请记录」
         Group {
             if needsLogin {
                 ContentUnavailableView("未登录", systemImage: "person.badge.key")
-            } else if isLoading && !hasLoaded {
+                    .stateOverlayBackground()
+            } else if !hasLoaded && (isLoading || errorMessage == nil) {
                 ProgressView("加载中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .stateOverlayBackground()
             } else if let errorMessage, !hasLoaded {
                 ContentUnavailableView {
                     Label("加载失败", systemImage: "exclamationmark.triangle")
@@ -990,8 +998,10 @@ struct MyApplicationsPage: View {
                 } actions: {
                     Button("重试") { Task { await load(force: true) } }
                 }
+                .stateOverlayBackground()
             } else if items.isEmpty {
                 ContentUnavailableView("暂无申请记录", systemImage: "tray")
+                    .stateOverlayBackground()
             } else {
                 List {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in

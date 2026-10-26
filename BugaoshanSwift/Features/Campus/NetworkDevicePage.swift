@@ -5,7 +5,8 @@ struct NetworkDevicePage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
     @State private var devices: [WfwApiService.NetworkDevice] = []
-    @State private var isLoading = false
+    /// 初值 true：首次查询前显示加载中，而不是先闪一帧「当前无在线设备」
+    @State private var isLoading = true
     @State private var needsLogin = false
     @State private var errorMessage: String?
     @State private var offliningDeviceId: String?

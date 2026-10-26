@@ -52,8 +52,9 @@ extension View {
         }
     }
 
-    /// 状态覆盖层的铺满底色：空 List（无行）在 iOS 27 不画分组底色。只挂在「确实在显示」
-    /// 的分支上——对可空内容整体加会在无内容时渲染整页底色、盖住列表
+    /// 状态覆盖层的铺满底色：空 List（无行）在 iOS 27 画的是白底而非分组灰底（在列表背后垫底色
+    /// 透不出来，实测过），不垫的话推入时整页白、数据回来才变灰，加载快时就是一次白闪。
+    /// 只挂在「确实在显示」的分支上——对可空内容整体加会在无内容时渲染整页底色、盖住列表
     func stateOverlayBackground() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.systemGroupedBackground))

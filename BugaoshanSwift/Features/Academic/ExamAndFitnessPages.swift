@@ -19,10 +19,12 @@ struct ExamPlanPage: View {
         // 单一稳定列表 + 状态覆盖层：加载前后不替换视图，导航栏按钮不被重建
         examList
             .overlay {
-                // 下拉刷新时空态保持不变，不再叠一个「加载中…」（刷新控件已在转）
+                // 下拉刷新时空态保持不变，不再叠一个「加载中…」（刷新控件已在转）。
+                // 此时列表无行、画的是白底，各分支自带分组底色（否则加载中白底、考试回来变灰底）
                 PullRefreshReader { pulling in
                     if needsLogin {
                         ContentUnavailableView("未登录", systemImage: "person.badge.key")
+                            .stateOverlayBackground()
                     } else if let errorMessage, exams.isEmpty {
                         ContentUnavailableView {
                             Label("加载失败", systemImage: "exclamationmark.triangle")
@@ -34,13 +36,16 @@ struct ExamPlanPage: View {
                             }
                             .buttonStyle(.borderedProminent)
                         }
+                        .stateOverlayBackground()
                     } else if exams.isEmpty && (!hasLoaded || (isLoading && !pulling)) {
                         ProgressView("加载中…")
+                            .stateOverlayBackground()
                     } else if exams.isEmpty {
                         ContentUnavailableView(
                             "暂无考试安排",
                             systemImage: "doc.text.magnifyingglass",
                             description: Text("考试周临近时会在这里显示"))
+                            .stateOverlayBackground()
                     }
                 }
             }
@@ -358,13 +363,17 @@ struct FitnessTestPage: View {
         }
     }
 
-    /// pulling：下拉刷新中，刷新控件已在转，不再叠一个「查询中…」
+    /// pulling：下拉刷新中，刷新控件已在转，不再叠一个「查询中…」。
+    /// 此时列表无行、画的是白底，各分支自带分组底色：否则推入时先整页白底「查询中…」，
+    /// 成绩回来再变灰底，加载快时就是一次白闪
     @ViewBuilder
     private func stateOverlay(pulling: Bool) -> some View {
         if needsLogin {
             loginPrompt
+                .stateOverlayBackground()
         } else if isScoreLoading && score == nil && !pulling {
             ProgressView("查询中…")
+                .stateOverlayBackground()
         } else if let scoreError, score == nil {
             ContentUnavailableView {
                 Label("加载失败", systemImage: "exclamationmark.triangle")
@@ -376,12 +385,14 @@ struct FitnessTestPage: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
+            .stateOverlayBackground()
         } else if score == nil {
             ContentUnavailableView {
                 Label("\(year) 年暂无体测成绩", systemImage: "figure.run")
             } description: {
                 Text("点击右上角可切换查询年份")
             }
+            .stateOverlayBackground()
         }
     }
 

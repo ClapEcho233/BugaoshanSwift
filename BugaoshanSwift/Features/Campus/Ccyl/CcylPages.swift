@@ -23,6 +23,8 @@ struct CcylPage: View {
     }
 
     var body: some View {
+        // 各状态都铺分组底色，与 tab 里的列表一致：检查绑定要 await 一次，推入转场中约 0.25 秒，
+        // 原先这期间是白底转圈，随后换成灰底列表，加载快时就是一次白闪
         Group {
             if environment.authBus.scuState != .ready {
                 ContentUnavailableView {
@@ -30,10 +32,14 @@ struct CcylPage: View {
                 } description: {
                     Text("登录统一身份认证后即可使用第二课堂")
                 }
+                .stateOverlayBackground()
             } else if ccylBound == nil {
-                ProgressView()
+                // 与随后活动 tab 的加载态同样子，换到 tab 时只多出搜索栏与 tab bar
+                ProgressView("加载中…")
+                    .stateOverlayBackground()
             } else if ccylBound == false {
                 bindPrompt
+                    .stateOverlayBackground()
             } else {
                 tabs
             }
