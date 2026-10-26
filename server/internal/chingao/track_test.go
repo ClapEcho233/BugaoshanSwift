@@ -545,6 +545,89 @@ func TestTrackIsFinalBeforeSportID(t *testing.T) {
 	}
 }
 
+
+func TestClosedRouteLapsTakeDistinctLines(t *testing.T) {
+	// 闭环路线（操场绕圈）每一圈的走线必须不同：横向「走线慢漂移」让同一点位在不同圈
+	// 的横向位置差典型 ~2m（真实跑者在跑道上左右换线），且固定种子可复现。
+	radius := 63.66 // 周长 400m
+	center := TrackPoint{30.5565, 103.9948}
+	loop := make([]TrackPoint, 0, 37)
+	for i := 0; i <= 36; i++ {
+		angle := 2 * math.Pi * float64(i) / 36
+		loop = append(loop, TrackPoint{
+			Lat: center.Lat + radius/111320*math.Sin(angle),
+			Lon: center.Lon + radius/(111320*math.Cos(center.Lat*math.Pi/180))*math.Cos(angle),
+		})
+	}
+	path, err := prepareRoute(loop, Options{CoordinateSystem: "gcj02"})
+	if err != nil || !path.closed {
+		t.Fatalf("环形路线准备失败: closed=%v %v", path.closed, err)
+	}
+	field := trackTestField()
+	field.MinDistanceKM = 3
+	opts := Options{SpeedKMH: 11.5, Cadence: 170, DurationSeconds: 1200, CoordinateSystem: "gcj02"}
+	track, err := generateTrackUntil(loop, opts, field, rand.New(rand.NewSource(42)), 3040)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 按沿路径相位（mod 周长）分桶，桶内到中线横向距离的极差 = 不同圈的走线差。
+	buckets := map[int][]float64{}
+	for _, p := range track.points {
+		phase := int(math.Mod(p.Total, path.length()) / 5)
+		buckets[phase] = append(buckets[phase], signedLateralDistance(p.position(), loop))
+	}
+	sumSpread, maxSpread, count := 0.0, 0.0, 0
+	for _, values := range buckets {
+		if len(values) < 2 {
+			continue
+		}
+		min, max := values[0], values[0]
+		for _, v := range values {
+			min, max = math.Min(min, v), math.Max(max, v)
+		}
+		sumSpread, count = sumSpread+max-min, count+1
+		if max-min > maxSpread {
+			maxSpread = max - min
+		}
+	}
+	if count < 60 || sumSpread/float64(count) < 1.2 || maxSpread < 2.0 {
+		t.Fatalf("闭环逐圈走线差异不足: 桶=%d 平均=%.2fm 最大=%.2fm", count, sumSpread/float64(count), maxSpread)
+	}
+	repeated, err := generateTrackUntil(loop, opts, field, rand.New(rand.NewSource(42)), 3040)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstJSON, _ := json.Marshal(track.points)
+	secondJSON, _ := json.Marshal(repeated.points)
+	if string(firstJSON) != string(secondJSON) {
+		t.Fatal("固定种子必须复现同一走线")
+	}
+}
+
+// signedLateralDistance 计算点到环形路线中线的有符号横向距离（叉积定向）。
+func signedLateralDistance(p TrackPoint, loop []TrackPoint) float64 {
+	min, signed := math.Inf(1), 0.0
+	for i := 0; i+1 < len(loop); i++ {
+		a, b := loop[i], loop[i+1]
+		ax, ay := (b.Lon-a.Lon)*111320*math.Cos(p.Lat*math.Pi/180), (b.Lat-a.Lat)*111320
+		bx, by := (p.Lon-a.Lon)*111320*math.Cos(p.Lat*math.Pi/180), (p.Lat-a.Lat)*111320
+		length := math.Hypot(ax, ay)
+		if length == 0 {
+			continue
+		}
+		t := math.Max(0, math.Min(1, (ax*bx+ay*by)/(length*length)))
+		d := math.Hypot(bx-ax*t, by-ay*t)
+		if d < min {
+			min = d
+			signed = d
+			if ax*by-ay*bx < 0 {
+				signed = -d
+			}
+		}
+	}
+	return signed
+}
+
 func TestPayloadConsistency(t *testing.T) {
 	opts, field := trackTestOptions(), trackTestField()
 	account := &Account{Info: UserInfo{XH: "2025141530001", Name: "张三"}}

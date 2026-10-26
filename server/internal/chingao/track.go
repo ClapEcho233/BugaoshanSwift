@@ -427,10 +427,25 @@ func simulateCoordinatesUntil(path routePath, opts Options, field Field, random 
 	count := opts.DurationSeconds/trackInterval + 1
 	result := make([]coordinate, 0, count)
 	north, east := random.NormFloat64()*0.15, random.NormFloat64()*0.15
-	if offset := math.Hypot(north, east); offset > 1.8 {
-		north, east = north*1.8/offset, east*1.8/offset
+	// 走线慢漂移：闭环路线（操场绕圈）每一圈、每次生成的走线都不同——真实跑者会在
+	// 跑道上左右换线。相关时间约 1~2 分钟（一圈量级），静止标准差约 0.85m；与高频
+	// 抖动叠加后仍受下方 1.8m 总限约束，不会越出围栏容差。
+	lane := [2]correlatedNoise{
+		{value: random.NormFloat64() * 0.7, retention: 0.988, diffusion: 0.13, limit: 1.4},
+		{value: random.NormFloat64() * 0.7, retention: 0.988, diffusion: 0.13, limit: 1.4},
 	}
-	first := roundedPoint(offsetPoint(path.at(0), north, east))
+	laneN, laneE := lane[0].value, lane[1].value
+	// 上一点实际使用的合成偏移；相邻两点的偏移变化量受限，保证低速时段距仍落在
+	// 场地限速范围内（高速时该上限不会触发）。真机 GPS 的相邻定位也不会瞬移。
+	combined := func() (float64, float64) {
+		n, e := north+laneN, east+laneE
+		if offset := math.Hypot(n, e); offset > 1.8 {
+			n, e = n*1.8/offset, e*1.8/offset
+		}
+		return n, e
+	}
+	prevN, prevE := combined()
+	first := roundedPoint(offsetPoint(path.at(0), prevN, prevE))
 	// 官方首点走三参构造器 SportLatlng(lat,lng,1)：t/s/ac/d/da/st/sta 全为零值（AMAPLocationService_）。
 	result = append(result, coordinate{Lat: first.Lat, Lon: first.Lon, Valid: 1})
 	slowSpeed := correlatedNoise{value: (random.Float64() - 0.5) * 0.2, retention: 0.985, diffusion: 0.035, limit: 0.35}
@@ -455,11 +470,16 @@ func simulateCoordinatesUntil(path routePath, opts Options, field Field, random 
 		accuracy := math.Max(3, math.Min(32, accuracyBase+accuracyNoise.next(random)))
 		north = math.Max(-2, math.Min(2, north*0.94+random.NormFloat64()*accuracy*0.02))
 		east = math.Max(-2, math.Min(2, east*0.94+random.NormFloat64()*accuracy*0.02))
-		// 在围栏容差内为坐标舍入预留空间。
-		if offset := math.Hypot(north, east); offset > 1.8 {
-			north, east = north*1.8/offset, east*1.8/offset
+		laneN, laneE = lane[0].next(random), lane[1].next(random)
+		// 在围栏容差内为坐标舍入预留空间（高频抖动 + 走线漂移合计不超过 1.8m），
+		// 且相邻两点的偏移变化不超过 max(0.3m, 段距×45%)，低速时同样可解。
+		offsetN, offsetE := combined()
+		if change := math.Hypot(offsetN-prevN, offsetE-prevE); change > math.Max(0.3, desired*0.45) {
+			scale := math.Max(0.3, desired*0.45) / change
+			offsetN, offsetE = prevN+(offsetN-prevN)*scale, prevE+(offsetE-prevE)*scale
 		}
-		position, next, err := nextPosition(path, along, result[i-1].position(), north, east, desired)
+		prevN, prevE = offsetN, offsetE
+		position, next, err := nextPosition(path, along, result[i-1].position(), offsetN, offsetE, desired)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -529,12 +549,13 @@ func nextPosition(path routePath, along float64, previous TrackPoint, north, eas
 				high = middle
 			}
 		}
-		// 六位小数量化（约 0.1m 网格）下，斜向移动的可达距离存在 ~0.15m 的量化间距，
-		// 容差需覆盖该间距；对应速度偏差不超过 ±0.27 km/h，远小于噪声幅度。
-		if bestError <= 0.15 {
+		// 六位小数量化（约 0.1m 网格）+ 横向抖动/走线漂移的合成分量下，可达距离与
+		// 目标存在 ~0.2m 的最小间隙（低速时占比更高）；对应单点速度偏差 ≤0.4 km/h，
+		// 远小于噪声幅度，速度上下限校验仍按实际段距执行。
+		if bestError <= 0.22 {
 			return best, along + bestAdvance, nil
 		}
-		return TrackPoint{}, 0, errors.New("坐标精度不足以生成当前速度的轨迹，请调整速度")
+		return TrackPoint{}, 0, fmt.Errorf("坐标精度不足以生成当前速度的轨迹（目标 %.3fm，最小误差 %.3fm），请调整速度", desired, bestError)
 	}
 	return TrackPoint{}, 0, errors.New("路线转弯过密或范围过小，无法满足当前速度")
 }
