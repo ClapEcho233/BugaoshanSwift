@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import Synchronization
 
 /// 电费/水量余额采样记录
 struct BalanceRecord: Equatable, Sendable {
@@ -26,6 +27,10 @@ actor DatabaseService {
     static let dbFileName = "bugaoshan.db"
 
     private var dbQueue: DatabaseQueue?
+    /// 同一个连接，供主线程同步读（DatabaseQueue 自身串行化读写，线程安全）。
+    /// 异步读完要等主线程空出来才能回到页面，推入转场期间一次约 0.25 秒（2026-10-26 实测，
+    /// 读库本身 2–3ms）；页面首帧就要显示的少量本地数据走同步读
+    private nonisolated let syncReader = Mutex<DatabaseQueue?>(nil)
     private(set) var currentScheduleId: String = ""
     private(set) var schedulesCache: [ScheduleConfig] = []
     private(set) var coursesCache: [Course] = []
@@ -72,6 +77,7 @@ actor DatabaseService {
             try Self.createTables(db)
         }
         dbQueue = queue
+        syncReader.withLock { $0 = queue }
         try reloadCaches()
     }
 
@@ -83,6 +89,7 @@ actor DatabaseService {
             try Self.createTables(db)
         }
         dbQueue = queue
+        syncReader.withLock { $0 = queue }
         try reloadCaches()
     }
 
@@ -405,6 +412,22 @@ actor DatabaseService {
         since: Int64? = nil, until: Int64? = nil
     ) throws -> [BalanceRecord] {
         guard let dbQueue else { return [] }
+        return try dbQueue.read { db in
+            try Self.fetchBalanceRecords(db, roomKey: roomKey, balanceType: balanceType, since: since, until: until)
+        }
+    }
+
+    /// 同步读某房间某类型的全部采样（升序），供页面首帧使用（见 syncReader）；数据库未打开或读取失败时为空
+    nonisolated func balanceRecordsNow(roomKey: String, balanceType: Int) -> [BalanceRecord] {
+        guard let queue = syncReader.withLock({ $0 }) else { return [] }
+        return (try? queue.read { db in
+            try Self.fetchBalanceRecords(db, roomKey: roomKey, balanceType: balanceType, since: nil, until: nil)
+        }) ?? []
+    }
+
+    private static func fetchBalanceRecords(
+        _ db: Database, roomKey: String, balanceType: Int, since: Int64?, until: Int64?
+    ) throws -> [BalanceRecord] {
         var sql = """
         SELECT * FROM balance_records
         WHERE room_key = ? AND balance_type = ?
@@ -419,19 +442,17 @@ actor DatabaseService {
             args.append(until.databaseValue)
         }
         sql += " ORDER BY timestamp ASC"
-        return try dbQueue.read { db in
-            try Row.fetchAll(db, sql: sql, arguments: StatementArguments(args))
-                .map { row in
-                    BalanceRecord(
-                        id: row["id"],
-                        roomKey: row["room_key"],
-                        balanceType: row["balance_type"],
-                        timestamp: row["timestamp"],
-                        balance: row["balance"],
-                        price: row["price"]
-                    )
-                }
-        }
+        return try Row.fetchAll(db, sql: sql, arguments: StatementArguments(args))
+            .map { row in
+                BalanceRecord(
+                    id: row["id"],
+                    roomKey: row["room_key"],
+                    balanceType: row["balance_type"],
+                    timestamp: row["timestamp"],
+                    balance: row["balance"],
+                    price: row["price"]
+                )
+            }
     }
 
     /// 某房间某类型的最新一条采样（主页余额卡用，不必整读历史）

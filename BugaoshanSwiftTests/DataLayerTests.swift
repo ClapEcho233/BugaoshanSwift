@@ -487,6 +487,10 @@ final class DataLayerTests: XCTestCase {
         let since = try await service.getBalanceRecords(roomKey: "room1", balanceType: 0, since: now - 500)
         XCTAssertEqual(since.count, 1)
 
+        // 同步读（电费页首帧）与异步读同一结果
+        XCTAssertEqual(service.balanceRecordsNow(roomKey: "room1", balanceType: 0), room1)
+        XCTAssertTrue(DatabaseService().balanceRecordsNow(roomKey: "room1", balanceType: 0).isEmpty)  // 未打开
+
         // 最新一条按房间与类型隔离（主页余额卡）
         let latest = try await service.getLatestBalanceRecord(roomKey: "room1", balanceType: 0)
         XCTAssertEqual(latest?.balance, 11.8)

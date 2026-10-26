@@ -151,12 +151,9 @@ struct BalanceQueryPage: View {
 
     private var isBound: Bool { bindingVersion >= 2 && !cusNo.isEmpty && !roomNo.isEmpty }
 
-    /// 首次加载且尚无任何数据/错误时展示全屏 loading
-    private var isInitialLoading: Bool {
-        infos.isEmpty && errors.isEmpty
-            && (loadingTypes.contains(BalanceType.electric) || loadingTypes.contains(BalanceType.ac))
-    }
-
+    // 首次查询不切整页加载态：页面结构从推入起就固定，趋势图首帧即有本地历史，
+    // 余额卡在读数回来前显示同形占位条。旧版先画出「—」的卡片（等守护同步），查询一开始
+    // 换成白底「查询中…」，回来再换回列表，加载快时整页闪两下
     var body: some View {
         Group {
             if !isBound {
@@ -170,9 +167,6 @@ struct BalanceQueryPage: View {
                 }
             } else if needsLogin {
                 ContentUnavailableView("未登录", systemImage: "person.badge.key")
-            } else if isInitialLoading {
-                ProgressView("查询中…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 balanceContent
             }
@@ -186,10 +180,14 @@ struct BalanceQueryPage: View {
                 }
             }
         }
+        .onAppear {
+            // 本地历史同步读（每类数百至数千条，几毫秒）：onAppear 在首帧渲染前执行完，推入时图表
+            // 就在。异步读要等主线程空出来才能回到页面，转场期间图表区会先空 0.4 秒再出现
+            if isBound { loadHistoryNow() }
+        }
         .task {
             if isBound {
-                // 先读本地历史，查询结束展示内容时图表已有数据；新采样由 refresh 写入后回读
-                await loadHistory()
+                // 新采样由 refresh / 云端同步写入后回读
                 await syncCloudSamples()
                 await loadAll()
             }
@@ -205,11 +203,8 @@ struct BalanceQueryPage: View {
                     showBindSheet = false
                     infos = [:]
                     errors = [:]
-                    histories = [:]
-                    Task {
-                        await loadHistory()
-                        await loadAll()
-                    }
+                    loadHistoryNow(roomKey: bound.roomKey)
+                    Task { await loadAll() }
                 }
             }
         }
@@ -476,6 +471,14 @@ struct BalanceQueryPage: View {
         }
     }
 
+    /// 同步读取各类型全部历史（见 onAppear）。换绑时传新房间：刚写入的 @AppStorage 未必已回读
+    private func loadHistoryNow(roomKey: String? = nil) {
+        let key = roomKey ?? binding.roomKey
+        for type in [BalanceType.electric, BalanceType.ac] {
+            histories[type] = environment.database.balanceRecordsNow(roomKey: key, balanceType: type)
+        }
+    }
+
     // MARK: - 绑定持久化
 
     private func save(_ bound: RoomBinding) {
@@ -512,8 +515,8 @@ struct BalanceQueryPage: View {
 /// 单类余额卡（同主页余额卡的白卡语言）：图标圆底 + 类型名、¥ 圆体大数字（低于 10 元标红）、单价。
 /// 两张并排即类型切换，只做小面积强调：选中的图标圆底实心、类型名着色，不铺色块、不加描边
 ///（选中态铺浅色底 + 描边的版本被评为「大框太丑」）。点未选中的切换，点已选中的重新查询
-///（同「我的」页校园卡余额，对应 Dart onTap: retry），由页面决定。首次加载转圈；
-/// 有旧值时刷新中数字显示为占位条，失败保留旧值并提示
+///（同「我的」页校园卡余额，对应 Dart onTap: retry），由页面决定。还没有读数时显示与读数同形的
+/// 占位条（数字 + 单价行，回来时卡片不变高）；有旧值时刷新中数字显示为占位条，失败保留旧值并提示
 private struct BalanceFigure: View {
     let title: LocalizedStringKey
     let icon: String
@@ -524,10 +527,18 @@ private struct BalanceFigure: View {
     let errorMessage: String?
     let onTap: () -> Void
 
+    @Environment(\.isPullRefreshing) private var isPullRefreshing
+
     /// 图标圆底定宽高：闪电与雪花图标高度不同，不固定会让两张卡的数字上下错位
     @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 30
-    /// 数字行最小高度：首次加载转圈时卡片不塌
+    /// 数字行最小高度：失败提示（字号较小）时卡片不塌
     @ScaledMetric(relativeTo: .largeTitle) private var amountHeight: CGFloat = 41
+
+    /// 还没有读数：未出错即查询中（含进页后、开始查询前的等待），点「重试」时也占位；
+    /// 下拉刷新期间保留失败提示（刷新控件已在转）
+    private var showsPlaceholder: Bool {
+        info == nil && (errorMessage == nil || (isLoading && !isPullRefreshing))
+    }
 
     private static let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
@@ -564,28 +575,36 @@ private struct BalanceFigure: View {
     @ViewBuilder
     private var amount: some View {
         if let info {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(verbatim: "¥")
-                    .font(.title3.weight(.semibold))
-                Text(verbatim: String(format: "%.2f", info.balance))
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .monospacedDigit()
-            }
-            .foregroundStyle(info.balance < 10 ? Color.red : Color.primary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .refreshPlaceholder(isLoading)
-        } else if isLoading {
-            ProgressView()
-        } else if errorMessage != nil {
+            number(info.balance)
+                .foregroundStyle(info.balance < 10 ? Color.red : Color.primary)
+                .refreshPlaceholder(isLoading)
+        } else if showsPlaceholder {
+            // 没有可保留的内容，下拉刷新期间也占位（refreshPlaceholder 那时不占位，会露出假数字）
+            number(100)
+                .redacted(reason: .placeholder)
+        } else {
             Text("查询失败")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.secondary)
-        } else {
-            Text(verbatim: "—")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .foregroundStyle(.secondary)
         }
+    }
+
+    private func number(_ balance: Double) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(verbatim: "¥")
+                .font(.title3.weight(.semibold))
+            Text(verbatim: String(format: "%.2f", balance))
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    private func priceText(_ price: Double) -> some View {
+        Text(verbatim: String(format: String(localized: "单价 %.4f 元/度"), price))
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 
     /// 单价行；失败时顶替为提示（有旧值时只写「刷新失败」，行高不变）
@@ -600,11 +619,12 @@ private struct BalanceFigure: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             } else if info.price > 0 {
-                Text(verbatim: String(format: String(localized: "单价 %.4f 元/度"), info.price))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                priceText(info.price)
             }
-        } else if let errorMessage, !isLoading {
+        } else if showsPlaceholder {
+            priceText(0.5464)
+                .redacted(reason: .placeholder)
+        } else if let errorMessage {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: errorMessage)
                     .foregroundStyle(.red)
