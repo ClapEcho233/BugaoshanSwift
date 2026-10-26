@@ -122,6 +122,24 @@ func (e *Engine) session(ctx context.Context) (*chingao.Account, error) {
 	if e.account != nil && e.account.Valid(e.now().Add(sessionRefreshLeeway)) && principal(e.account) == c.Principal {
 		return e.account, nil
 	}
+	return e.login(ctx, c, "session")
+}
+
+// relogin 丢弃缓存会话，用加密保存的密码重新登录；调用方须持有 mu。
+func (e *Engine) relogin(ctx context.Context, reason string) (*chingao.Account, error) {
+	e.account = nil
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	c, err := e.store.GetChingaoCredentials()
+	if err != nil {
+		return nil, err
+	}
+	return e.login(ctx, c, reason)
+}
+
+// login 每次成功都记审计，便于事后按时间线对照上游判定（服务器此前不记录创高登录时刻）。
+func (e *Engine) login(ctx context.Context, c *store.ChingaoCredentials, reason string) (*chingao.Account, error) {
 	// 失效、即将到期或身份不符的会话不能在重登失败后继续留在缓存。
 	e.account = nil
 	password, err := cryptoutil.OpenEnvelope(&cryptoutil.Envelope{EncDEK: c.EncDEK, Body: c.Body}, e.kek)
@@ -137,6 +155,7 @@ func (e *Engine) session(ctx context.Context) (*chingao.Account, error) {
 		return nil, invalid("创高登录账号与已绑定身份不一致")
 	}
 	e.account = a
+	e.store.Audit(store.SingleUserID, "chingao_login", "reason="+reason)
 	return a, nil
 }
 
@@ -319,6 +338,11 @@ func (e *Engine) start(ctx context.Context, key, source string) (*store.ChingaoR
 }
 
 func (e *Engine) prepare(ctx context.Context, run *store.ChingaoRun, c Config, route Route) error {
+	// 每次跑步都先重新登录，不沿用之前的会话（用户要求）：10-24 起的原因码 24 出现在
+	// 用户于手机登录官方 App 之后，而服务器一直沿用此前的 token。
+	if _, err := e.relogin(ctx, "run_start"); err != nil {
+		return err
+	}
 	fieldsRaw, err := e.read(ctx, func(a *chingao.Account) (json.RawMessage, error) {
 		fields, err := e.client.Fields(ctx, a)
 		if err != nil {

@@ -583,6 +583,59 @@ func TestFailedSessionRefreshDoesNotRetainOldAccount(t *testing.T) {
 	}
 }
 
+func TestRunStartsWithFreshLogin(t *testing.T) {
+	e, f, now, _ := setup(t)
+	ctx := context.Background()
+	old := e.account
+	if _, err := e.Query(ctx, "fields", "", ""); err != nil || f.logins != 1 {
+		t.Fatalf("普通查询应复用有效会话: %v / 登录 %d", err, f.logins)
+	}
+	run, err := e.Start(ctx, "fresh-login")
+	if err != nil || run.State != "running" {
+		t.Fatalf("启动失败: %+v %v", run, err)
+	}
+	if f.logins != 2 || f.idAccount == old || f.idAccount != e.account {
+		t.Fatalf("跑步前必须重新登录，申请 ID 使用新会话: 登录 %d", f.logins)
+	}
+	if _, err := e.Start(ctx, "fresh-login"); err != nil || f.logins != 2 {
+		t.Fatal("同键重试返回原任务，不应再次登录")
+	}
+	*now = now.Add(2 * time.Minute)
+	if err := e.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	mustState(t, e, run.ID, "completed")
+	if f.logins != 2 || f.saveAccount != f.idAccount {
+		t.Fatalf("提交沿用跑前建立的会话，不再额外登录: 登录 %d", f.logins)
+	}
+	entries, err := e.store.TailAudit(100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reasons []string
+	for _, entry := range entries {
+		if entry.Event == "chingao_login" {
+			reasons = append(reasons, entry.Detail)
+		}
+	}
+	if len(reasons) != 1 || reasons[0] != "reason=run_start" {
+		t.Fatalf("跑前登录应记审计: %v", reasons)
+	}
+}
+
+func TestRunFailsWhenFreshLoginFails(t *testing.T) {
+	e, f, _, _ := setup(t)
+	f.loginError = errors.New("创高登录失败")
+	run, err := e.Start(context.Background(), "login-fails")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustState(t, e, run.ID, "failed")
+	if f.ids != 0 || e.account != nil {
+		t.Fatal("跑前登录失败时不能沿用旧会话申请运动 ID")
+	}
+}
+
 func TestRunChecksRecoverAuthenticationAndUseFreshSession(t *testing.T) {
 	for _, stage := range []string{"time check", "prejudge"} {
 		t.Run(stage, func(t *testing.T) {
@@ -599,7 +652,8 @@ func TestRunChecksRecoverAuthenticationAndUseFreshSession(t *testing.T) {
 				t.Fatal(err)
 			}
 			mustState(t, e, run.ID, "completed")
-			if f.logins != 2 || f.ids != 1 || f.saves != 1 || f.saveAccount == old || f.saveAccount != f.prejudgeAccount {
+			// 设置凭据 1 次 + 跑前重登 1 次 + 失效后重登 1 次
+			if f.logins != 3 || f.ids != 1 || f.saves != 1 || f.saveAccount == old || f.saveAccount != f.prejudgeAccount {
 				t.Fatalf("重登后须用新会话完成预判和一次保存: 登录 %d / ID %d / 保存 %d", f.logins, f.ids, f.saves)
 			}
 			if stage == "time check" && (f.timeChecks != 2 || f.idAccount == old) {
@@ -636,10 +690,11 @@ func TestRunDoesNotRepeatMutationsAfterAuthenticationFailure(t *testing.T) {
 			if stage == "save" {
 				wantSaves = 1
 			}
-			if f.logins != 1 || f.ids != 1 || f.saves != wantSaves || e.account != nil {
+			// 设置凭据 1 次 + 跑前重登 1 次；被拒后不再登录
+			if f.logins != 2 || f.ids != 1 || f.saves != wantSaves || e.account != nil {
 				t.Fatal("写操作被拒只能清缓存，不能自动重登重发")
 			}
-			if _, err := e.Query(context.Background(), "fields", "", ""); err != nil || f.logins != 2 {
+			if _, err := e.Query(context.Background(), "fields", "", ""); err != nil || f.logins != 3 {
 				t.Fatalf("后续查询应重登恢复: %v", err)
 			}
 		})
