@@ -492,3 +492,15 @@ Go 和 Swift 的保守估算均改用 −1.0 km/h；否则增大噪声后，旧�
 - 该测试账号此前无任何记录，本次是其**首次提交**；「新载荷通过保存门」已证，但主账号（2025141460044，10-24 起被拒）是否同时解除仍需在主账号上验证（账号/设备层标记的假设尚未证伪）。
 - 审核结果（checkStatus 0→1）未等到（用户叫停复查）；按此前经验通常当日通过，可在官方 App 或下次只读查询确认。
 - 本次真实提交为用户单次授权，临时程序与本地库已删除，凭据未落盘；未访问用户的远程服务器。
+
+## 2026-10-27 iOS 官方客户端完整逆向（CGTY 5.2.7，纯静态）
+
+用户提供砸壳 dump `build/com.chinahzchingo.huake_5.2.7_und3fined.ipa`（cryptid=0）。5 个并行 agent + IDA Pro 9.1 headless（892 个 Hex-Rays 反编译）完成全量逆向，**综合报告见 `docs/notes/chingao-ios-reverse.md`**（子报告 `docs/notes/chingao-ios-reverse/`）。对 24 排查直接相关的结论：
+
+- **`coordinate.s` 单位终结争议**：iOS 官方也是 **km/h**（`judgeTool getSpeed` 用 2 秒位移 ×1.8 换算，与场地 maxSpeed/minSpeed km/h 比较，格式 `%f` 六位小数字符串）。旧 cg-api 资料「iOS 抓包 s 为 m/s」不再可信——本工作区 records dump 里的 m/s 值是守护 2026-10-26 修复前旧载荷的**服务端回显**，不是官方 iOS 客户端数据。10-26 的 km/h 修正对两端都成立。
+- **issue 语义澄清**：`/api/l/v6/issue` 是 **token 刷新端点**（iOS `TokenUtils` 在三元组过期时 POST，响应 `data="token.secret.timestamp"` 直接更新）。Android「保存前先 issue」＝提交前刷新 token；守护现有行为相容，无需改。
+- **iOS 真机记录也判 24**：dump（账号 2025141530009）里 10-24/10-27 两条疑似官方 iOS 真机手动跑（stepCount 0/2601、max 16.45/17.10 为真实最大速度语义、min 可为 "0.00"）同样 `tip=数据异常`——官方客户端、与守护完全不同的载荷形态也被拒，**账号/设备层标记假设进一步增强**。iOS 的 `maxSpeedPerHour` 语义（真实最大 km/h，`%.2f`）与 Android（÷5 窗口缺陷）不同，服务端按平台不同口径预期。
+- **跨端协议同源**：登录（端点/密码 AES key/表单）、token 5 段拆分、app-key、匿名 sign（legacy MD5 同构同 key）、载荷 AES-128-ECB、v1=MD5(里程) 机制（iOS 残留在 v6.1 常量上、实发 v7 时 v1=MD5(毫秒)）、sign 插入字符位置 12/28/36/38/58——两端同族实现。差异集中在：iOS `client` 头是**加密的** 5 字段环境检测（多 `s`=__RESTRICT、`b`=重打包白名单）、C++ 混淆签名器（自定义摘要，未逐位复刻）、coordinate 全字符串化、无 `indoor`、多 `currentDate`/`virtualGps`（模拟定位嫌疑计数）、`phoneVersion` 四段含 imei、传感器 multipart `image/txt` 形态、UA 自报 `CGTY/5.2.7(Linux;iPhone …)`。
+- **服务端已接受 Android 形态**（测试账号 10-26 通过保存门），无必要切换 iOS 形态；若将来要做，最大缺口是 `sub_100BB7B4C` 签名器的逐位复刻。
+
+本轮纯静态、未发任何请求、未动线上与守护配置。
