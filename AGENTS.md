@@ -22,6 +22,7 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 - 运行目标管理：`xcode_XcodeListRunDestinations` / `xcode_XcodeSwitchRunDestination`；运行与停止 App：`xcode_RunProject` / `xcode_StopProject`
 - 模拟器 UI 交互（tap/swipe/输入）：`xcode_DeviceInteraction*` 系列
 - **按压延迟 / 转场卡顿在模拟器上的实测基准**（2026-10-23，排查用户反馈「按住列表行愣 1 秒才有阴影、跳转闪烁」）：DEBUG 临时探针（窗口上挂不拦截的手势识别器，按下时在顶层窗口画红点并记 `UITouch.timestamp`）+ `simctl io recordVideo` 逐帧比对，List 行 / 校园页磁贴 / 主页 NavigationLink 从红点出现到高亮都是约 150ms，即 UIScrollView `delaysContentTouches` 的系统延迟（与系统设置 App 一致；用户随后确认实际也是 150ms 左右，「1 秒」是估计偏差，不是 bug，不要为此关掉 `delaysContentTouches`）；松手到推入首帧约 260–360ms。**模拟器上的掉帧不能直接归因 App**：CADisplayLink 帧间隔 150–400ms 的同时，`sample <pid> 3 1`（能看到等待态，Time Profiler 默认只采运行态）显示主线程绝大多数时间在 `mach_msg` 空闲，推入时真正的主线程工作约 100–150ms、全在 SwiftUI/UIKit 内部（新页面 hosting 布局、List 单元格测量、转场启动），其余是模拟器在 Mac GPU 上合成液态玻璃的耗时。真机问题要在真机上测
+- **Run 起来的模拟器是 CoreSimulator 会话设备**（因下文「Run 时不拉起 Device Hub」那条设置）：`simctl terminate` 掉 App 后设备会随之关机，接着 `simctl launch booted …`（如 `scripts/home_screenshots.sh`、带启动参数的模拟场景）报「No devices are booted」（2026-10-28 实测）。要用 simctl 反复重启 App 时先 `xcrun simctl boot <UDID>` 让设备独立常驻，新编译的 App 用 `simctl install <UDID> <DerivedData>/Build/Products/Debug-iphonesimulator/BugaoshanSwift.app` 装上
 - `xcode_RenderPreview` 与 `RunProject` 启动的 App 共用同一模拟器时会报 AppLaunchTimeoutError（15 秒内起不来），先 `xcode_StopProject` 再渲染。预览进程有独立 Keychain，`AppEnvironment()` 注入即得「未登录/未配对」初始态，适合看引导页；临时加的 `#Preview` 用完删掉（工程内不保留预览）
 - **RenderPreview 会另起一台 Previews 专用模拟器**（`xcrun simctl --set previews list`），与主模拟器、构建同时跑会把用户电脑 CPU 打满（2026-10-14 用户叫停过）：预览报 AppLaunchTimeout 时不要反复重试，验完用 `xcrun simctl --set previews shutdown <UDID>` 关掉。`RunProject` 超时后 App 可能停在等待调试器（`ps` 状态 `Ts`），用 `xcrun simctl terminate booted io.github.ClapEcho233.BugaoshanSwift` 结束，不要连着重跑
 - **本机 Xcode 已设为 Run 时不拉起 Device Hub**（2026-10-22 用户要求：每次 Run 都把 Device Hub 切到前台、打断手头的事）：`defaults write com.apple.dt.Xcode DVTiPhoneSimulatorAlwaysLaunchInCoreSimulatorSession -bool YES`。Xcode 27 的 `bootSyncForLaunchSession` 在非测试 Run 时以「激活」方式打开 Device Hub，没有「只打开不激活」的选项；该键让 Run 改走无界面的 CoreSimulator 会话，App 照常装进模拟器运行，`simctl`/`DeviceInteraction*` 截图与交互不受影响。Device Hub 不会再自动出现，要看画面手动打开（开着时 Run 也不会再把它切到前台）。**不要删掉这个键**；测试 Run 原本就不拉起 Device Hub（`IDELaunchSimulatorApplicationForTestSessions` 默认关）
@@ -174,6 +175,15 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 - 网格行范围：最早事件（报到/补缓考）所在周 → 「学期末日」与「最晚事件开始日」中较晚者所在周；学期外的行无周次、日期淡显；寒暑假只占开始那一行（延续到网格外的部分不着色，说明里写全区间）。排版逻辑在 `AcademicCalendarLayout`，单测 `AcademicCalendarLayoutTests`
 - 默认学期：今天所在学期（教学周内优先，其次网格含今天）→ 下一个开学的 → 最后一个；含今天时定位到本周（本周行靠上，露出一点上一周）。导航栏「今天」随时回到本周（在别的学期时先切回来），寒暑假中段（不在任何网格里）不显示；学期仍经 `toolbarTitleMenu` 切换
 - 切学期时滚动视图整体 `.id(学期名)` 重建：只换内容会留着旧滚动偏移，且新内容 onAppear 时尚未布局、`scrollTo` 不生效
+
+### 考表页（`Features/Academic/ExamPlanPage.swift`）
+
+- 2026-10-28 拿到真实考表后重做（此前考表一直为空，旧版按 Flutter 字段直接罗列）。真实页面（zhjw `student/examinationManagement/examPlan/index`）每场一个 widget-box：标题「（201018030-41）概率统计（理工）」带**课程号-课序号前缀**；正文「考试名称: 期中考试」「考试时间: 10周 2026-11-07 星期六 16:30-18:00」「地点: 江安&nbsp;综合楼C座&nbsp;C206」「座位号」「准考证号」（没有时 `&nbsp;` 后是一段换行缩进，旧版原样存成非空串，界面显示空的「准考证」）「考试提示信息：无」；块里还有一堆学号水印 div，页末有「未安排具体考试时间的课程，详见备注」小节（目前为空，格式未知、未解析）。脱敏 fixture `BugaoshanSwiftTests/Fixtures/exam_plan.html`（水印换成占位数字），单测 `ExamPlanTests`
+- 解析层保持原文（`courseName` 进考表缓存、ICS UID 也用它），新增可选 `examName`（旧缓存照常解码），准考证号去空白。展示口径在 `ExamPlanLogic.swift`：`displayName` 去掉前缀（考表页、主页近期考试、小组件镜像都用它），`seat/ticket/notice` 把「未知」「无」/空归为 nil，`ExamPlace` 把地点拆成教室号 +「校区 · 楼」
+- 布局：「待考 · N」（含进行中）每场一张卡：日期块（三天内橙色，同主页）+ 课名 +「期中考试 · 周六 · 第 10 周」+ 右侧倒计时（进行中 / N 分钟后 / 今天 / 明天 / N 天后）；下面「开考时刻 | 教室号 | 座位号」三栏大字（同二课详情「学时 | 星级 | 名额」），小字依次为「至 18:00 · 90 分钟」（进行中换成「还剩 N 分钟」）、「江安 · 综合楼C座」、「座位号」；有准考证号、提示才多出对应行。「时间待定」「已结束」（最近的在前、灰色日期块）是紧凑行分区。时间栏大字只放开考时刻：放「16:30–18:00」会撑满一栏、被缩小、贴着分隔线；三栏顶端对齐，考场说明折两行时大字仍在同一行
+- ICS：标题「去前缀课名 + 考试名称」；UID 在有考试名称时追加 `|考试名称`（原来只按课名，同一门课的期中、期末会合成一个日历事件），没有考试名称时与旧版一致
+- 主页近期考试行：「时间 · 座位号」一行、地点一行（拼成一段时会在「综合楼C / 座」中间折行）
+- 验证：Debug 启动参数 `-ExamPlanMock 1`（`ExamPlanMock`：固定 2026-11-07 17:00 + 五场考试，覆盖进行中 / 明天 / 准考证号与提示 / 时间待定 / 已结束；不发请求、不写缓存），深链 `bugaoshan://open/exam_plan` 直达
 
 ### 课表页（`Features/Course/`）
 

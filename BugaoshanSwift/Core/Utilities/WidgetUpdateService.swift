@@ -66,7 +66,8 @@ enum WidgetUpdateService {
         let snapshot = ExamSnapshot(
             fetchedAt: fetchedAt,
             exams: exams.map {
-                .init(courseName: $0.courseName, date: $0.date, timeRange: $0.timeRange,
+                // 课名去掉课程号-课序号前缀（小组件只展示，不需要原文）
+                .init(courseName: $0.displayName, date: $0.date, timeRange: $0.timeRange,
                       location: $0.location, seatNumber: $0.seatNumber)
             }
         )

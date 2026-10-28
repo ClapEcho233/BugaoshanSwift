@@ -316,22 +316,6 @@
         }
       }
     },
-    "%@ %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ %3$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ %3$@"
-          }
-        }
-      }
-    },
     "%@ km/h" : {
       "localizations" : {
         "en" : {
@@ -2837,12 +2821,12 @@
         }
       }
     },
-    "准考证 %@" : {
+    "准考证号" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Admission Ticket %@"
+            "value" : "Admission Ticket No."
           }
         }
       }
@@ -5766,6 +5750,16 @@
         }
       }
     },
+    "已结束 · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed · %lld"
+          }
+        }
+      }
+    },
     "已获学时" : {
       "localizations" : {
         "en" : {
@@ -5882,6 +5876,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Most Seats"
+          }
+        }
+      }
+    },
+    "座位号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seat"
           }
         }
       }
@@ -6164,6 +6168,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pending Review"
+          }
+        }
+      }
+    },
+    "待考 · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming · %lld"
           }
         }
       }
@@ -8047,6 +8061,16 @@
         }
       }
     },
+    "时间待定 · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time TBD · %lld"
+          }
+        }
+      }
+    },
     "时间范围" : {
       "localizations" : {
         "en" : {
@@ -8814,6 +8838,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wangjiang & Huaxi Campus"
+          }
+        }
+      }
+    },
+    "期中考试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midterm Exam"
+          }
+        }
+      }
+    },
+    "期末考试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Final Exam"
           }
         }
       }
@@ -12580,6 +12624,16 @@
         }
       }
     },
+    "考场" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room"
+          }
+        }
+      }
+    },
     "考表" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12841,6 +12895,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "to"
+          }
+        }
+      }
+    },
+    "至 %@ · %lld 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %1$@ · %2$lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "至 %1$@ · %2$lld 分钟"
           }
         }
       }

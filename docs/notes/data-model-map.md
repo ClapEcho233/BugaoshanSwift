@@ -523,14 +523,15 @@ END:VEVENT
   - 课程：`'{courseId}_{week}@bugaoshan'`（保持 legacy 形状）。
   - 考试：`'exam-' + sha1('exam|' + normalizeName(name)).hex[0..24) + '@bugaoshan'`
     （仅按规范化课程名去重；`normalizeName` 去掉 `（已结束）/(已结束)` 标记、空白折叠）。
+    Swift 版（2026-10-28）在解析到「考试名称」时追加 `'|' + 考试名称`（同一门课的期中、期末各自成事件），没有考试名称时与上式一致。
 - GEO / X-APPLE-STRUCTURED-LOCATION 分支存在但当前 `CalendarLocationMapper` 不产出坐标，
   实际不输出（保留待坐标数据源）。
 
 ### 4.3 考试 VEVENT
 
 - 日期时间解析：`date` 需匹配 `^(\d{4})-(\d{2})-(\d{2})$`，`timeRange` 需匹配 `^(\d{2}):(\d{2})-(\d{2}):(\d{2})$`，任一不匹配跳过该考试。
-- `SUMMARY`：课程名（规范化后）不以"考试"结尾则追加"考试"。
-- `DESCRIPTION`：`[exam.week, '座位号: {seatNumber}', '准考证号: {ticketNumber}'(非空才加), '提示: {tip}'(≠'无'才加)].join('\n')`。
+- `SUMMARY`：课程名（规范化后）不以"考试"结尾则追加"考试"。Swift 版（2026-10-28）：课名先去掉课程号-课序号前缀「（201018030-41）」（`ExamInfo.displayName`），有考试名称时追加考试名称（「概率统计（理工）期中考试」）。
+- `DESCRIPTION`：`[exam.week, '座位号: {seatNumber}', '准考证号: {ticketNumber}'(非空才加), '提示: {tip}'(≠'无'才加)].join('\n')`。Swift 版座位号为「未知」、周次为空时也不加。
 - `LOCATION`：`CalendarLocationMapper.resolve(exam.location).title`。
 
 ### 4.4 校历 VEVENT（AcademicCalendarService.genExportPayload）

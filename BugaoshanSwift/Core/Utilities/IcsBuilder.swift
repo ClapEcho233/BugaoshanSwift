@@ -72,9 +72,9 @@ enum IcsBuilder {
         return lines.joined(separator: "\n")
     }
 
-    /// 考试 ICS（ExamInfo 待 Phase 3 模型，此处先按字段约定）
-    static func examIcs(exams: [(name: String, week: String, date: String, timeRange: String,
-                                 location: String, seatNumber: String, ticketNumber: String, tip: String)]) -> String {
+    /// 考试 ICS。标题用去掉课序号前缀的课名 + 考试名称（「概率统计（理工）期中考试」）；
+    /// UID 仍按教务原课名算（与旧版导出一致），有考试名称时再拼上它，同一门课的期中、期末不会合并成一个事件
+    static func examIcs(exams: [ExamInfo]) -> String {
         var lines = [header(productName: "Exam Schedule")]
         for exam in exams {
             // 日期时间解析：不匹配则跳过该考试
@@ -82,19 +82,24 @@ enum IcsBuilder {
                   let (startHM, endHM) = normalizedTimeRange(exam.timeRange) else {
                 continue
             }
-            var summary = exam.name
-            if !summary.hasSuffix("考试") {
+            var summary = exam.displayName
+            if let kind = exam.examName, !kind.isEmpty {
+                summary += kind
+            } else if !summary.hasSuffix("考试") {
                 summary += "考试"
             }
-            var descriptionParts = [exam.week]
-            if !exam.seatNumber.isEmpty {
-                descriptionParts.append("座位号: \(exam.seatNumber)")
+            var descriptionParts: [String] = []
+            if !exam.week.isEmpty {
+                descriptionParts.append("第\(exam.week)周")
             }
-            if !exam.ticketNumber.isEmpty {
-                descriptionParts.append("准考证号: \(exam.ticketNumber)")
+            if let seat = exam.seat {
+                descriptionParts.append("座位号: \(seat)")
             }
-            if !exam.tip.isEmpty && exam.tip != "无" {
-                descriptionParts.append("提示: \(exam.tip)")
+            if let ticket = exam.ticket {
+                descriptionParts.append("准考证号: \(ticket)")
+            }
+            if let notice = exam.notice {
+                descriptionParts.append("提示: \(notice)")
             }
             lines.append("BEGIN:VEVENT")
             lines.append("DTSTART;TZID=Asia/Shanghai:\(dayString)T\(startHM)00")
@@ -105,7 +110,11 @@ enum IcsBuilder {
                 lines.append("LOCATION:\(escape(resolvedExamLocation))")
             }
             lines.append("DESCRIPTION:\(escape(descriptionParts.joined(separator: "\\n")))")
-            lines.append("UID:exam-\(uidHash("exam|\(normalizeExamName(exam.name))"))@bugaoshan")
+            var uidKey = "exam|\(normalizeExamName(exam.courseName))"
+            if let kind = exam.examName, !kind.isEmpty {
+                uidKey += "|\(kind)"
+            }
+            lines.append("UID:exam-\(uidHash(uidKey))@bugaoshan")
             lines.append("END:VEVENT")
         }
         lines.append(footer)

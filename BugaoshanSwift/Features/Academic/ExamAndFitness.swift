@@ -2,7 +2,9 @@ import Foundation
 
 /// 考表条目（对应 exam_info.dart + _parseExamCards）
 struct ExamInfo: Identifiable, Equatable, Codable, Sendable {
-    var id: String { "\(courseName)-\(date)-\(timeRange)" }
+    /// 同一门课的期中、期末时间未定时 date/timeRange 都是「未知」，带上考试名称才不重复
+    var id: String { "\(courseName)-\(examName ?? "")-\(date)-\(timeRange)" }
+    /// 教务原文「（201018030-41）概率统计（理工）」（课程号-课序号前缀，展示用 `displayName`）
     var courseName: String
     var week: String
     var date: String          // yyyy-MM-dd
@@ -12,6 +14,8 @@ struct ExamInfo: Identifiable, Equatable, Codable, Sendable {
     var seatNumber: String
     var ticketNumber: String
     var tip: String
+    /// 「考试名称」：期中考试 / 期末考试…；旧缓存与没有这一行的页面为 nil
+    var examName: String? = nil
 
     /// 考试起止的绝对时刻：date + timeRange 是北京钟面时间，按北京时区换算；
     /// 日期或时间段为「未知」/格式不符时返回 nil
@@ -80,8 +84,13 @@ extension ZhjwApiService {
                 location: (field(#"地点:&nbsp;(.+?)</br>"#) ?? "未知")
                     .replacingOccurrences(of: "&nbsp;", with: " "),
                 seatNumber: field(#"座位号:&nbsp;(\d+)"#) ?? "未知",
-                ticketNumber: field(#"准考证号:&nbsp;(.*?)</br>"#) ?? "",
-                tip: field(#"考试提示信息：&nbsp;(.*?)</span>"#) ?? "无"
+                // 没有准考证号时 &nbsp; 与 </br> 之间是换行和缩进
+                ticketNumber: (field(#"准考证号:&nbsp;(.*?)</br>"#) ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                tip: field(#"考试提示信息：&nbsp;(.*?)</span>"#) ?? "无",
+                examName: field(#"考试名称:&nbsp;(.*?)</br>"#)
+                    .map { $0.replacingOccurrences(of: "&nbsp;", with: " ").trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .flatMap { $0.isEmpty ? nil : $0 }
             ))
         }
         return results
@@ -95,7 +104,7 @@ extension ZhjwApiService {
                 method: "GET", url: url, headers: self.htmlHeaders
             ))
             let body = resp.bodyString
-            try Self.checkSessionExpiry(body: body, statusCode: resp.statusCode)
+                    try Self.checkSessionExpiry(body: body, statusCode: resp.statusCode)
             try Self.checkRateLimit(body)
             return Self.parseExamCards(body)
         }

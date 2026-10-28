@@ -534,14 +534,20 @@ private struct HomeExamRow: View {
         HStack(spacing: 12) {
             HomeDateBadge(date: entry.interval.start, tint: isSoon ? .orange : Color.accentColor)
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: exam.courseName)
+                Text(verbatim: exam.displayName)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(verbatim: detailText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                // 时间座位一行、地点一行：拼成一段时会在「综合楼C / 座」这种词中间折行
+                Group {
+                    Text(verbatim: timeAndSeat)
+                    if let place = exam.place {
+                        Text(verbatim: [place.area, place.room].compactMap { $0 }.joined(separator: " · "))
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
             Spacer(minLength: 8)
             countdown
@@ -554,15 +560,13 @@ private struct HomeExamRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// 「08:30–10:30 · 一教A101 · 座位号 23」
-    private var detailText: String {
+    /// 「08:30–10:30 · 座位号 23」
+    private var timeAndSeat: String {
         let start = BeijingTime.format(entry.interval.start, pattern: "HH:mm")
         let end = BeijingTime.format(entry.interval.end, pattern: "HH:mm")
         var parts = ["\(start)–\(end)"]
-        let location = exam.location.trimmingCharacters(in: .whitespaces)
-        if !location.isEmpty { parts.append(location) }
-        if exam.seatNumber != "未知", !exam.seatNumber.isEmpty {
-            parts.append(String(localized: "座位号 \(exam.seatNumber)"))
+        if let seat = exam.seat {
+            parts.append(String(localized: "座位号 \(seat)"))
         }
         return parts.joined(separator: " · ")
     }
