@@ -54,6 +54,16 @@
         }
       }
     },
+    "%@\n可以在右上角「登录信息」里更新密码。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nYou can update your password under “Login Info” in the top-right corner."
+          }
+        }
+      }
+    },
     "%@ / %@ 学分" : {
       "localizations" : {
         "en" : {
@@ -1684,6 +1694,16 @@
         }
       }
     },
+    "不保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t Save"
+          }
+        }
+      }
+    },
     "不同意" : {
       "localizations" : {
         "en" : {
@@ -2352,6 +2372,16 @@
         }
       }
     },
+    "保存后，打开志愿四川时如果没有登录或登录已过期，会自动用证件号 %@ 登录。密码只保存在本机钥匙串里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once saved, Volunteer Sichuan signs in automatically with ID %@ whenever you open it while signed out or after the session expires. The password is stored only in this device’s keychain."
+          }
+        }
+      }
+    },
     "保存失败" : {
       "localizations" : {
         "en" : {
@@ -2368,6 +2398,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save and Send Test Notification"
+          }
+        }
+      }
+    },
+    "保存志愿四川登录信息？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Volunteer Sichuan Login?"
+          }
+        }
+      }
+    },
+    "保存时会先用这组证件号和密码登录一次，成功才保存。之后打开志愿四川时，如果没有登录或登录已过期，会自动重新登录。密码只保存在本机钥匙串里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving signs in once with this ID number and password, and saves only if that succeeds. After that, opening Volunteer Sichuan while signed out or after the session expires signs you in again automatically. The password is stored only in this device’s keychain."
           }
         }
       }
@@ -2933,12 +2983,32 @@
         }
       }
     },
+    "删除后不再自动登录，网页里当前的登录状态不受影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic sign-in stops. Your current sign-in on the website is not affected."
+          }
+        }
+      }
+    },
     "删除后无法恢复。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This can’t be undone."
+          }
+        }
+      }
+    },
+    "删除志愿四川登录信息？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Volunteer Sichuan Login Info?"
           }
         }
       }
@@ -2959,6 +3029,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete all data on the server?"
+          }
+        }
+      }
+    },
+    "删除登录信息" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Login Info"
           }
         }
       }
@@ -3065,6 +3145,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "前进" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward"
           }
         }
       }
@@ -3924,6 +4014,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名额"
+          }
+        }
+      }
+    },
+    "后退" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
           }
         }
       }
@@ -4958,6 +5058,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dorm Repair"
+          }
+        }
+      }
+    },
+    "密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        }
+      }
+    },
+    "密码改过的话，在上面填新密码后保存，即恢复自动登录。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you changed your password, enter the new one above and save to resume automatic sign-in."
           }
         }
       }
@@ -6269,6 +6389,56 @@
         }
       }
     },
+    "志愿四川登录失败（%lld）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volunteer Sichuan sign-in failed (%lld)"
+          }
+        }
+      }
+    },
+    "志愿四川的密码已被管理员重置，要先在网页里用证件号登录并按提示修改密码。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Volunteer Sichuan password was reset by an administrator. Sign in with your ID number on the website first and change your password as prompted."
+          }
+        }
+      }
+    },
+    "志愿四川认为这个密码过于简单，要先在网页里用证件号登录并按提示修改密码。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volunteer Sichuan considers this password too weak. Sign in with your ID number on the website first and change your password as prompted."
+          }
+        }
+      }
+    },
+    "志愿四川账号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volunteer Sichuan Account"
+          }
+        }
+      }
+    },
+    "志愿四川返回了无法识别的数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volunteer Sichuan returned unrecognized data"
+          }
+        }
+      }
+    },
     "忘记密码" : {
       "localizations" : {
         "en" : {
@@ -7401,6 +7571,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changing a start time shifts the end time too, keeping the period length."
+          }
+        }
+      }
+    },
+    "改为保存这个账号？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save This Account Instead?"
           }
         }
       }
@@ -8559,6 +8739,16 @@
         }
       }
     },
+    "更新保存的密码？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Saved Password?"
+          }
+        }
+      }
+    },
     "更新密码" : {
       "localizations" : {
         "en" : {
@@ -8575,6 +8765,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update Server Configuration"
+          }
+        }
+      }
+    },
+    "更新登录信息" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Login Info"
           }
         }
       }
@@ -9992,6 +10192,16 @@
         }
       }
     },
+    "正在检查登录状态…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking sign-in status…"
+          }
+        }
+      }
+    },
     "正在清除…" : {
       "localizations" : {
         "en" : {
@@ -10014,6 +10224,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signing in to Chingao, generating the track and requesting a run"
+          }
+        }
+      }
+    },
+    "正在登录志愿四川…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in to Volunteer Sichuan…"
           }
         }
       }
@@ -10824,6 +11044,16 @@
         }
       }
     },
+    "用已保存的信息重新登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In Again with Saved Info"
+          }
+        }
+      }
+    },
     "用户信息" : {
       "localizations" : {
         "en" : {
@@ -11015,6 +11245,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录"
+          }
+        }
+      }
+    },
+    "登录信息" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login Info"
           }
         }
       }
@@ -12934,6 +13174,16 @@
         }
       }
     },
+    "自动登录已暂停" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto Login Paused"
+          }
+        }
+      }
+    },
     "自动签到签退" : {
       "localizations" : {
         "en" : {
@@ -13405,6 +13655,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设置课表背景图后，可从中提取主题色。"
+          }
+        }
+      }
+    },
+    "证件号 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID %@"
+          }
+        }
+      }
+    },
+    "证件号码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID Number"
           }
         }
       }
@@ -15343,6 +15613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign-out Required"
+          }
+        }
+      }
+    },
+    "需要先修改密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password Change Required"
           }
         }
       }

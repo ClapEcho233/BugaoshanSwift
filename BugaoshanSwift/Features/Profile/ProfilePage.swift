@@ -87,11 +87,7 @@ struct CampusPage: View {
         case "qe":
             QePage()
         case "zysc":
-            WebViewNoticePage(
-                url: URL(string: "https://zysc.scyol.com/fzysc/#/pages/tabbar/index")!,
-                beautifyJSFileName: "volunteer_sichuan",
-                title: String(localized: "志愿四川")
-            )
+            ZyscPage()
         default:
             PlaceholderFeaturePage(dockId: id)
         }
@@ -420,6 +416,9 @@ struct SoftwareSettingsPage: View {
         // 二课自动签配置与记录（对应 Flutter 清空全部 SharedPreferences）
         defaults.removeObject(forKey: StorageKeys.ccylAutoSignEnabled)
         defaults.removeObject(forKey: StorageKeys.ccylAutoSignRecords)
+        // 志愿四川：保存的证件号与密码 + 网页登录态（独立账号，退出统一认证时不清）
+        await ZyscCredentialStore().delete()
+        await ZyscWeb.removeWebsiteData()
         // 小组件刷新与 isWiping 复位须在 clearAllUserData 之前：
         // 清配置会把 RootView 切回向导，本页面随即销毁
         WidgetUpdateService.reloadTimelines()

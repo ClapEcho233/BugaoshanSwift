@@ -306,6 +306,16 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 - 小组件字符串目录（`CourseWidget/Localizable.xcstrings`）源语言已改为 zh-Hans、键为中文（同 App 目录）。**源语言也必须显式写 zh-Hans 值**（多参数键用位置说明符）：扩展的 `CFBundleDevelopmentRegion` 由生成的 Info.plist 按工程 `developmentRegion = en` 写死（在 `CourseWidget/Info.plist` 里改无效），只有 en 表时中文设备会被解析成英文；显式 zh-Hans 值才会生成 `zh-Hans.lproj`
 - 模拟器验证：桌面长按空白进编辑态后，左上角按钮要带 ~0.2s 按压时长的 tap 才弹出「添加小组件」菜单（零时长 tap 没反应）；添加面板里的预览走 `getSnapshot`，已有真实数据时显示真实数据，适合逐个截图。锁屏组件在锁屏「自定义 → 添加小组件」里看，看完点「取消」不保存，不要改动用户模拟器的锁屏/墙纸
 
+### 志愿四川（`Features/Campus/Zysc/`）
+
+- 2026-11-04 用户要求「App 保存志愿四川登录信息（证件号 + 密码），打开时没登录或登录已过期就自动重新登录」。页面仍是 H5（`zysc.scyol.com/fzysc`，uni-app）+ `volunteer_sichuan.js` 美化，但不再走通用 `WebViewNoticePage`：`ZyscPage` 的模型自己持有 WKWebView，前面加一道原生登录门。协议对照 H5 前端源码（`static/js/index.*`、`pages-regist-regist.*`），写在 `ZyscAccount.swift` 文件头：接口根 `apiv2/zysc/`，请求头 `token` + `edition: dep_code:001`，HTTP 恒 200、业务码在 `code`；证件登录 `POST auth/login` JSON `{openid:"", cardNum, getPwd}`（明文、无验证码）；失效是 `401`（实测空/无效 token 调 `user/userMessage`）或 `434`（「本账号已在其它终端登录」——**单端登录**，任何一端登录都会挤掉别处）。**没有用真实账号抓过登录回包**，`data` 字段按 H5 `loginSuccess` 推断
+- 打开流程：有保存的凭据时先 `loadHTMLString` 一个与站点同源的空白页（baseURL `https://zysc.scyol.com/__bugaoshan_preflight__`，不发请求；localStorage 按源隔离，这样不加载 H5 就能读写它的登录态）→ 读 `localStorage.token` → 原生调 `user/userMessage` 校验（最多等 6 秒）→ 没有 token 或 401/434 才原生登录，按 uni.setStorageSync 编码（字符串原样，其余 `JSON.stringify({type, data})`）写回 token/userid/entryMobile/mobile/schoolStatus/skillStatus/lastLoginInfo，再加载首页。校验超时、网络错误、其它业务码一律按「不确定」直接加载、**不重登**（重登会挤掉用户在微信小程序等处的登录）。空白页会留在前进后退列表里，返回键按 `backItem` 是否为预检页判断（KVO 监听 url/canGoBack，H5 页内跳转不触发 didFinish）。没保存凭据时与原来一样直接加载首页
+- 浏览中：`zysc_bridge.js`（document-start 注入，只在主框架、只在本站）挂 XHR 原型——带 token 的接口回 401/434 时通知 App 重登一次（每文档只报一次，App 侧 60 秒冷却，防止循环），重登后原页重载（停在登录页时回首页）；网页里「证件登录」成功时把证件号和密码交给 App，询问保存/更新；登录页默认停在 App 里用不了的「微信登录」（点了只提示「请在微信客户端内打开链接」），脚本自动切到「证件登录」（每个登录页只切一次）。`window.open` 的链接在当前页打开
+- 自动登录被服务端拒绝（`code≠200`，如密码改过）就**暂停自动登录**（`pausedReason` 存在凭据里），弹「自动登录失败」，免得每次打开都拿错误密码试、触发风控；重新保存或在网页里用同一组信息登录成功后解除。`isWeakPassword=1` / `forcePasswordChange=1` 不写登录态，提示先在网页里改密码并打开登录页
+- 右上角「登录信息」sheet（`DraftEditorChrome`）：保存前先原生登录一次，成功才存 Keychain（`zysc_credentials_v1`）并把登录态写进网页；另有「用已保存的信息重新登录」「删除登录信息」。志愿四川是独立账号（证件号一般是身份证号）：**退出统一认证不清**，「清除所有数据」时删凭据并清 WebView 里 scyol.com 的网站数据
+- 有意没做：登录后 H5 会按 `skillStatus=1` / `isInsertSchool=1` 跳「填写技能」「完善学校信息」页、并调 `cloudPlatformToDock/loginAfterQueryCloudPlatformInfo` 存 `tempCloudParams`——自动登录一律回首页，不复刻这两步（每次过期重登都被拦去填资料太烦；`tempCloudParams` 在已下载的 chunk 里没找到读取方）
+- 验证：Debug 启动参数 `-ZyscMock expired|rejected|weak|valid`（`ZyscMock`：登录与校验接口换内存桩、预置假证件号只在内存，不读写钥匙串），网页仍是真实站点；`expired` 写进网页的是假 token，H5 自己的接口随后报 401、触发一次浏览中重登，属预期。**不要拿真实或编造的证件号去打真实登录接口**（单端登录会挤掉用户别处的登录；编造的号可能是别人的）。网页登录捕获的提示、真实账号下的整条链路尚未实测，要用户本人用真实账号确认
+
 ### SwiftUI / iOS 27 实测坑
 
 - List 行内复合布局里不要用 `Label`（放进 HStack 或 LabeledContent 值位会吞标题、行高暴涨、图标被放大成行图标尺寸）：手排 `Image + Text`，参考 `CcylPages.swift` 的 `CcylInfoRow`；小状态点用 `Circle().frame(width: 8, height: 8)`。整行就是一个 Label 时照常用

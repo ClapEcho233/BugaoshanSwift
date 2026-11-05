@@ -15,6 +15,8 @@ enum StorageKeys {
     static let ccylTokenLegacy = "ccyl_token"
     static let ccylUserIdLegacy = "ccyl_user_id"
     static let qeSession = "qe_session_v1"
+    /// 志愿四川证件号 + 密码（独立账号，JSON：ZyscCredentials）
+    static let zyscCredentials = "zysc_credentials_v1"
 
     // UserDefaults
     static let scuLoginTimestamp = "scu_login_timestamp"
