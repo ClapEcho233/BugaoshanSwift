@@ -7,6 +7,7 @@ import SwiftUI
 struct GuardianNotificationsPage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @StateObject private var model: GuardianNotifyModel
+    @State private var confirmAutoApply = false
 
     init(guardian: GuardianManager) {
         _model = StateObject(wrappedValue: GuardianNotifyModel(service: GuardianNotifyModel.service(guardian)))
@@ -179,6 +180,13 @@ struct GuardianNotificationsPage: View {
         }
     }
 
+    /// 综测查询间隔（分钟）：都能整除一天，网格每天一样
+    private static let qePollOptions = [1, 2, 3, 5, 10, 15, 20, 30, 60, 120]
+
+    private func qePollLabel(_ minutes: Int) -> Text {
+        minutes >= 60 && minutes % 60 == 0 ? Text("\(minutes / 60) 小时") : Text("\(minutes) 分钟")
+    }
+
     private func qeSection(_ settings: NotifySettings, qe: NotifyOverview.Qe) -> some View {
         Section {
             Toggle(isOn: toggle(\.qeActivity)) {
@@ -189,6 +197,39 @@ struct GuardianNotificationsPage: View {
                 Text("签到签退")
                 Text("已报名活动的签到、签退开始时；截止前 10 分钟仍未签再提醒一次")
             }
+            if let autoApply = settings.qeAutoApply, let minutes = settings.qePollMinutes {
+                Toggle(isOn: Binding {
+                    autoApply
+                } set: { value in
+                    if value {
+                        confirmAutoApply = true
+                    } else {
+                        model.update { $0.qeAutoApply = false }
+                    }
+                }) {
+                    Text("自动报名")
+                    Text("新活动、尚未开始报名的活动，一开放报名就替你报名")
+                }
+                // 对话框挂在开关上：iOS 26+ 从来源视图以气泡弹出
+                .confirmationDialog("开启自动报名？", isPresented: $confirmAutoApply, titleVisibility: .visible) {
+                    Button("开启") {
+                        model.update { $0.qeAutoApply = true }
+                    }
+                } message: {
+                    Text("之后出现的新活动，以及还没开始报名的活动，会在开放报名后由服务器替你报名，结果经 Bark 推送。开启前已经可以报名的活动不会自动报名。")
+                }
+                Picker("查询间隔", selection: Binding {
+                    minutes
+                } set: { value in
+                    model.update { $0.qePollMinutes = value }
+                }) {
+                    ForEach(Self.qePollOptions.contains(minutes)
+                            ? Self.qePollOptions
+                            : (Self.qePollOptions + [minutes]).sorted(), id: \.self) { option in
+                        qePollLabel(option).tag(option)
+                    }
+                }
+            }
             if qe.active {
                 if !qe.lastError.isEmpty {
                     NoticeRow(systemImage: "exclamationmark.circle.fill", tint: .red) {
@@ -198,17 +239,47 @@ struct GuardianNotificationsPage: View {
                     LabeledContent("上次查询") {
                         Text(checked, format: .relative(presentation: .named))
                     }
-                    if settings.categories.qeSign, let next = qe.nextSignDate {
-                        LabeledContent("下一签到时段") {
-                            Text(next, format: Date.FormatStyle.dateTime.month().day().hour().minute().beijingTime)
+                }
+                if let next = qe.nextPollDate {
+                    LabeledContent("下次查询") {
+                        Text(next, format: Date.FormatStyle.dateTime.hour().minute().second().beijingTime)
+                    }
+                }
+                if qe.lastError.isEmpty, settings.categories.qeSign, let next = qe.nextSignDate {
+                    LabeledContent("下一签到时段") {
+                        Text(next, format: Date.FormatStyle.dateTime.month().day().hour().minute().beijingTime)
+                    }
+                }
+                if settings.qeAutoApply == true, let pending = qe.pendingApplies, pending > 0 {
+                    // 值是最早一个活动开始报名（服务器届时报名）的时刻
+                    LabeledContent {
+                        if let start = qe.nextApplyDate {
+                            Text(start, format: Date.FormatStyle.dateTime.month().day().hour().minute().beijingTime)
                         }
+                    } label: {
+                        Text("待自动报名 \(pending) 个")
                     }
                 }
             }
         } header: {
             Text("综测")
         } footer: {
-            Text("服务器每 15 分钟用你的统一认证账号查询一次综测，只读取活动，不会替你报名或签到。首次开启「新活动」只记录现有活动，之后出现的才提醒。")
+            if let minutes = settings.qePollMinutes {
+                VStack(alignment: .leading, spacing: 6) {
+                    if minutes == 1 {
+                        Text("服务器每分钟第 2–3 秒用你的统一认证账号查询一次综测（活动多在整点开放报名，整点后稍等几秒才查得到）。")
+                    } else {
+                        Text("服务器按查询间隔，在每个间隔的整点之后 2–3 秒用你的统一认证账号查询综测（活动多在整点开放报名，整点后稍等几秒才查得到）。")
+                    }
+                    if settings.qeAutoApply == true {
+                        Text("自动报名的活动不需要的话，记得在「综测 → 活动报名」里取消报名。服务器不会替你签到。")
+                    } else {
+                        Text("只读取活动，不会替你报名或签到。首次开启「新活动」只记录现有活动，之后出现的才提醒。")
+                    }
+                }
+            } else {
+                Text("服务器每 15 分钟用你的统一认证账号查询一次综测，只读取活动，不会替你报名或签到。首次开启「新活动」只记录现有活动，之后出现的才提醒。")
+            }
         }
     }
 
@@ -397,7 +468,7 @@ private struct GuardianPushTestContent: View {
         ("通用", [.generic]),
         ("电费守护", [.electricityLow, .electricityGuard]),
         ("课程", [.course]),
-        ("综测", [.qeActivity, .qeSignOpen, .qeSignDue]),
+        ("综测", [.qeActivity, .qeApply, .qeSignOpen, .qeSignDue]),
         ("校园跑", [.chingaoStarted, .chingaoResult, .chingaoReview]),
     ]
 
@@ -474,6 +545,7 @@ private struct GuardianPushTestContent: View {
         case .electricityGuard: "守护异常"
         case .course: "上课提醒"
         case .qeActivity: "新活动"
+        case .qeApply: "自动报名"
         case .qeSignOpen: "签到开始"
         case .qeSignDue: "签到即将截止"
         case .chingaoStarted: "定时跑步开始"
@@ -607,8 +679,12 @@ final class GuardianNotifyModel: ObservableObject {
     private func saveBarkConfig(_ bark: NotifySettings.Bark) async throws {
         guard var draft = overview?.settings else { return }
         draft.bark = bark
-        // 开关以界面上的为准（可能有尚未确认的修改）
-        if let categories = settings?.categories { draft.categories = categories }
+        // 开关、综测间隔与自动报名以界面上的为准（可能有尚未确认的修改）
+        if let settings {
+            draft.categories = settings.categories
+            draft.qePollMinutes = settings.qePollMinutes
+            draft.qeAutoApply = settings.qeAutoApply
+        }
         saveGeneration += 1
         apply(try await guardian.saveNotifySettings(draft))
     }

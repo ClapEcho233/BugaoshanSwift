@@ -43,10 +43,20 @@ struct NotifySettings: Codable, Equatable, Sendable {
     var categories: Categories
     /// 上课前多少分钟提醒（1...120）
     var courseLeadMinutes: Int
+    /// 综测查询间隔（分钟，1...1440）：服务器按北京时间对齐到间隔的整点，再晚 2~3 秒查询。
+    /// nil = 旧服务器没有这个字段：不编码（服务端拒收未知字段），界面不显示间隔与自动报名
+    var qePollMinutes: Int?
+    /// 自动报名：之后出现的新活动、以及报名尚未开始的活动，开放报名时由服务器报名（nil 同上）
+    var qeAutoApply: Bool?
+
+    /// 服务器支持自定义综测查询间隔与自动报名（2026-11 起的镜像）
+    var supportsQePolling: Bool { qePollMinutes != nil && qeAutoApply != nil }
 
     enum CodingKeys: String, CodingKey {
         case bark, categories
         case courseLeadMinutes = "course_lead_minutes"
+        case qePollMinutes = "qe_poll_minutes"
+        case qeAutoApply = "qe_auto_apply"
     }
 }
 
@@ -93,9 +103,21 @@ struct NotifyOverview: Decodable, Equatable, Sendable {
         /// 已报名、还有签到/签退未完成的活动数
         var pendingSigns: Int
         var nextSignAt: Int64
+        /// 下一次定时查询（网格点 + 2~3 秒）；以下三项旧服务器没有
+        var nextPollAt: Int64?
+        /// 待自动报名的活动数；nextApplyAt 其中最早的报名开始时刻（0 = 都已开始报名）
+        var pendingApplies: Int?
+        var nextApplyAt: Int64?
 
         var lastSuccessDate: Date? { lastSuccessAt > 0 ? Date(timeIntervalSince1970: TimeInterval(lastSuccessAt) / 1000) : nil }
         var nextSignDate: Date? { nextSignAt > 0 ? Date(timeIntervalSince1970: TimeInterval(nextSignAt) / 1000) : nil }
+        var nextPollDate: Date? { Self.date(nextPollAt) }
+        var nextApplyDate: Date? { Self.date(nextApplyAt) }
+
+        private static func date(_ ms: Int64?) -> Date? {
+            guard let ms, ms > 0 else { return nil }
+            return Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+        }
 
         enum CodingKeys: String, CodingKey {
             case active
@@ -103,6 +125,9 @@ struct NotifyOverview: Decodable, Equatable, Sendable {
             case lastError = "last_error"
             case pendingSigns = "pending_signs"
             case nextSignAt = "next_sign_at"
+            case nextPollAt = "next_poll_at"
+            case pendingApplies = "pending_applies"
+            case nextApplyAt = "next_apply_at"
         }
     }
 
@@ -188,6 +213,7 @@ enum NotifyTestKind: String, CaseIterable, Identifiable, Sendable {
     case electricityGuard = "electricity_guard"
     case course
     case qeActivity = "qe_activity"
+    case qeApply = "qe_apply"
     case qeSignOpen = "qe_sign_open"
     case qeSignDue = "qe_sign_due"
     case chingaoStarted = "chingao_started"

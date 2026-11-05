@@ -1,5 +1,5 @@
 // Package qe 综合素质测评（综测，xsc.scu.edu.cn/QEPhone）客户端：统一认证会话换综测 token，
-// 再调 PhoneAPI 读活动列表与详情。只读，不报名、不签到。
+// 再调 PhoneAPI 读活动列表与详情；开启自动报名时报名（SaveApplyActivity）。不签到、不取消报名。
 // 对应 Swift 版 Core/Auth/XscQeAuth.swift 与 Features/Campus/Qe/QeApiService.swift，
 // 端点与字段语义以 docs/notes/qe-api-map.md 为准，改动任一侧时同步另一侧。
 package qe
@@ -140,7 +140,7 @@ func (c *Client) Activities(ctx context.Context, token string, status, page int)
 	return out, nil
 }
 
-// Detail 活动详情里签到/签退相关字段（GetActivityDetail.Data）
+// Detail 活动详情里签到/签退与报名相关字段（GetActivityDetail.Data + 根级 ActionRole）
 type Detail struct {
 	ID         string
 	Name       string
@@ -148,24 +148,100 @@ type Detail struct {
 	QDTime     string // 签到时段「2026-09-29 18:40:00至2026-09-29 19:10:00」，可为空
 	QTTime     string // 签退时段
 	QDTypeName string // 签到方式（拍照签到/位置签到…）
+	SignStatus string // 1 已报名
+	// Roles 可选参与角色（如「队员」「负责人」）；RoleIndex 为 H5 默认选中的那一项（ActionRoleIndex）
+	Roles     []Role
+	RoleIndex int
+}
+
+// Role 参与角色（ActionRole[{text, value}]）；报名时提交 value
+type Role struct {
+	Text, Value string
+}
+
+func (d Detail) SignedUp() bool { return d.SignStatus == "1" }
+
+// DefaultRole 报名时提交的角色：H5 默认选中的那一项（ActionRoleIndex，越界或是空占位时取第一个有效角色）；
+// 活动没有可选角色时 ok=false，报名不带 UserRole
+func (d Detail) DefaultRole() (Role, bool) {
+	valid := func(r Role) bool { return r.Value != "" && r.Text != "" }
+	if d.RoleIndex >= 0 && d.RoleIndex < len(d.Roles) && valid(d.Roles[d.RoleIndex]) {
+		return d.Roles[d.RoleIndex], true
+	}
+	for _, r := range d.Roles {
+		if valid(r) {
+			return r, true
+		}
+	}
+	return Role{}, false
 }
 
 func (c *Client) Detail(ctx context.Context, token, id string) (Detail, error) {
-	root, err := c.get(ctx, token, "/StudentJudge2/GetActivityDetail", url.Values{"id": {id}})
+	root, err := c.do(ctx, token, http.MethodGet, "/StudentJudge2/GetActivityDetail", url.Values{"id": {id}}, nil)
 	if err != nil {
 		return Detail{}, err
 	}
 	data, _ := root["Data"].(map[string]any)
-	return Detail{
+	d := Detail{
 		ID: str(data["Id"]), Name: str(data["ActionName"]), Field: str(data["ActionField"]),
 		QDTime: str(data["QDTime"]), QTTime: str(data["QTTime"]), QDTypeName: str(data["QDTypeName"]),
-	}, nil
+		SignStatus: str(data["SignStatus"]), RoleIndex: intValue(root["ActionRoleIndex"]),
+	}
+	roles, _ := root["ActionRole"].([]any)
+	for _, raw := range roles {
+		if item, ok := raw.(map[string]any); ok {
+			d.Roles = append(d.Roles, Role{Text: str(item["text"]), Value: str(item["value"])})
+		}
+	}
+	return d, nil
+}
+
+// ApplyResult 报名结果（SaveApplyActivity 的 {errcode, errmsg}，errcode 0 为成功）
+type ApplyResult struct {
+	Code int
+	Msg  string
+}
+
+func (r ApplyResult) OK() bool { return r.Code == 0 }
+
+// Apply 报名：POST 表单 ActionId（+ 活动有参与角色时的 UserRole），同 H5 与 Swift QeService.saveApplyActivity。
+// 拿到明确答复（含 errcode≠0 的拒绝）时 err 为 nil；err 非 nil 表示请求失败、结果未知
+func (c *Client) Apply(ctx context.Context, token, id, role string) (ApplyResult, error) {
+	form := url.Values{"ActionId": {id}}
+	if role != "" {
+		form.Set("UserRole", role)
+	}
+	root, err := c.do(ctx, token, http.MethodPost, "/StudentJudge2/SaveApplyActivity", nil, form)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	code, ok := root["errcode"]
+	if !ok {
+		return ApplyResult{}, errors.New("综测报名响应缺少 errcode")
+	}
+	return ApplyResult{Code: intValue(code), Msg: strings.TrimSpace(str(root["errmsg"]))}, nil
 }
 
 func (c *Client) get(ctx context.Context, token, path string, query url.Values) (map[string]any, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, Base+path+"?"+query.Encode(), nil)
+	return c.do(ctx, token, http.MethodGet, path, query, nil)
+}
+
+// do 发请求并解析 JSON 根对象；form 非 nil 时以 urlencoded 表单 POST
+func (c *Client) do(ctx context.Context, token, method, path string, query, form url.Values) (map[string]any, error) {
+	target := Base + path
+	if len(query) > 0 {
+		target += "?" + query.Encode()
+	}
+	var payload io.Reader
+	if form != nil {
+		payload = strings.NewReader(form.Encode())
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, payload)
 	if err != nil {
 		return nil, err
+	}
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
 	}
 	req.Header.Set("Accept", "application/json, text/plain, */*")
 	req.Header.Set("Referer", referer)

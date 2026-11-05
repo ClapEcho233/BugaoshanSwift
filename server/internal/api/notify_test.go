@@ -37,8 +37,11 @@ func (noQE) Activities(context.Context, string, int, int) (qe.ActivityPage, erro
 	return qe.ActivityPage{}, nil
 }
 func (noQE) Detail(context.Context, string, string) (qe.Detail, error) { return qe.Detail{}, nil }
-func (noQE) Token(context.Context, bool) (string, error)               { return "tok", nil }
-func (noQE) Reset()                                                    {}
+func (noQE) Apply(context.Context, string, string, string) (qe.ApplyResult, error) {
+	return qe.ApplyResult{}, nil
+}
+func (noQE) Token(context.Context, bool) (string, error) { return "tok", nil }
+func (noQE) Reset()                                      {}
 
 func notifyServer(t *testing.T) (*Server, string, *barkRecorder) {
 	t.Helper()
@@ -69,7 +72,8 @@ func TestNotifySettingsRoundTrip(t *testing.T) {
 		t.Fatalf("GET: %d %s", w.Code, w.Body)
 	}
 	o := decodeOverview(t, w.Body.Bytes())
-	if o.Settings.Bark.Configured() || !o.Settings.Categories.Course || o.Settings.CourseLeadMinutes != 15 {
+	if o.Settings.Bark.Configured() || !o.Settings.Categories.Course || o.Settings.CourseLeadMinutes != 15 ||
+		o.Settings.QEPollMinutes != 15 || o.Settings.QEAutoApply {
 		t.Fatalf("默认设置不符: %+v", o.Settings)
 	}
 
@@ -77,14 +81,36 @@ func TestNotifySettingsRoundTrip(t *testing.T) {
 	settings.Bark = notify.BarkConfig{ServerURL: "https://bark.example.com/", DeviceKey: "Abc123"}
 	settings.Categories.QEActivity = false
 	settings.CourseLeadMinutes = 20
+	settings.QEPollMinutes, settings.QEAutoApply = 1, true
 	w = authRequest(s, "PUT", "/v1/notify/settings", key, settings)
 	if w.Code != 200 {
 		t.Fatalf("PUT: %d %s", w.Code, w.Body)
 	}
 	o = decodeOverview(t, w.Body.Bytes())
-	if o.Settings.Bark.ServerURL != "https://bark.example.com" || o.Settings.Categories.QEActivity || o.Settings.CourseLeadMinutes != 20 {
+	if o.Settings.Bark.ServerURL != "https://bark.example.com" || o.Settings.Categories.QEActivity || o.Settings.CourseLeadMinutes != 20 ||
+		o.Settings.QEPollMinutes != 1 || !o.Settings.QEAutoApply {
 		t.Fatalf("保存后应返回规范化的设置: %+v", o.Settings)
 	}
+	if !strings.Contains(w.Body.String(), `"next_poll_at"`) || !strings.Contains(w.Body.String(), `"pending_applies"`) {
+		t.Fatalf("综测状态应带下次查询与待报名: %s", w.Body)
+	}
+
+	// 旧版 App 不认识综测间隔/自动报名：整体保存时缺这两个字段，取默认值
+	if w := authRequest(s, "PUT", "/v1/notify/settings", key, map[string]any{
+		"bark": settings.Bark, "categories": settings.Categories, "course_lead_minutes": 20,
+	}); w.Code != 200 {
+		t.Fatalf("旧版 App 保存: %d %s", w.Code, w.Body)
+	} else if o := decodeOverview(t, w.Body.Bytes()); o.Settings.QEPollMinutes != 15 || o.Settings.QEAutoApply {
+		t.Fatalf("缺字段应取默认值: %+v", o.Settings)
+	}
+
+	for _, minutes := range []int{0, 1441} {
+		settings.QEPollMinutes = minutes
+		if w := authRequest(s, "PUT", "/v1/notify/settings", key, settings); w.Code != 400 || !strings.Contains(w.Body.String(), "1...1440") {
+			t.Fatalf("综测间隔 %d 应 400: %d %s", minutes, w.Code, w.Body)
+		}
+	}
+	settings.QEPollMinutes = 15
 
 	settings.CourseLeadMinutes = 0
 	if w := authRequest(s, "PUT", "/v1/notify/settings", key, settings); w.Code != 400 || !strings.Contains(w.Body.String(), "1...120") {

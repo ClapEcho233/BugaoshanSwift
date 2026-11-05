@@ -4,7 +4,7 @@
 > 综测 H5 SPA 静态资源分析（xsc.scu.edu.cn/QEPhone/Phone/ webpack chunks）+
 > 真机链路实测（2026-09-28，模拟器已登录态验证全链路打通）。
 > 本文件为综测功能的单一事实来源；实现见 `Core/Auth/XscQeAuth.swift`、`Features/Campus/Qe/`。
-> 守护服务器的综测提醒另有一份只读 Go 移植（`server/internal/qe`：SSO 首选入口 + 活动列表/详情，见 `docs/guardian-notify.md`），改动端点或字段时两侧同步。
+> 守护服务器的综测提醒另有一份 Go 移植（`server/internal/qe`：SSO 首选入口 + 活动列表/详情 + 自动报名用的 `SaveApplyActivity`，见 `docs/guardian-notify.md`），改动端点或字段时两侧同步。
 
 ## 1. 认证链路（L2 `XscQeAuth`，已实测打通）
 
@@ -39,7 +39,7 @@ ScuAuth(L3) ──Bearer + 桌面UA──▶ id.scu.edu.cn/enduser/sp/sso/scdxpl
 |---|---|---|
 | `StudentJudge2/GetIndex` | GET | 五育统计 `FiveEduColumn[{TypeName,TypeId,OverNum,GetScore,JLScore}]`、`StuInfo`、`KSScore`（课程成绩）、`IsReportConfirm`（**true = 待确认**，确认后 false；H5 首页 `1==IsReportConfirm` 时弹「请确认我的评价报告！」） |
 | `StudentJudge2/GetActivityPageList` | GET query: status(**1 可参与 / 2 已参与**，H5 chunk 82 页签；2 = 本人已报名的全部活动), typeId(0001德…0005劳/空全部), pageIndex, yearTime, publishUnitNo, actionType, activityLevel, activityName, cyStatus, ddType | 响应含筛选字典 YearTime/ActionType/ActivityLevel/CYStatus + `PageData{CurrentPage,TotalPages,TotalItems,ItemsPerPage,Items[]}`；Item 关键字段：Id, ActionName, ActionTime, BMTime, ActionField, ActionType(大类), TypeName(具体), ActionLevel, SignStatus(1已报名), QDStatus/QTStatus(1已签), IsQD/IsQT(需签) |
-| `StudentJudge2/GetActivityDetail?id=` | GET | `Data{...同上+ LimitNum名额, QDTime/QTTime, QDTypeName, QDMemo, CollegeNoLimit, SpecialtyNameLimit}` + `ActionRole[]`（可选参与角色 {text,value}） |
+| `StudentJudge2/GetActivityDetail?id=` | GET | `Data{...同上+ LimitNum名额, QDTime/QTTime, QDTypeName, QDMemo, CollegeNoLimit, SpecialtyNameLimit}` + `ActionRole[]`（可选参与角色 {text,value}）+ `ActionRoleIndex`（H5 默认选中项，实测 0）；注意详情的活动时间键是 `ActivityTime`，列表是 `ActionTime` |
 | `StudentJudge2/SaveApplyActivity` | POST **form**: ActionId, UserRole(可选) | `{errcode, errmsg}` |
 | `StudentJudge2/CancelApply?id=` | GET | 同上 |
 

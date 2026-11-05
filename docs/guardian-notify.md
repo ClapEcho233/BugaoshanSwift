@@ -8,7 +8,7 @@
 ```
 App「守护 → 通知」──PUT /v1/notify/settings──▶ notify.Hub（设置存 SQLite notify_settings）
                   ──PUT /v1/notify/courses ──▶ courseguard（上课提醒，15 秒检查一次）
-                                               qeguard（综测，15 分钟查询一次）
+                                               qeguard（综测，按设置的间隔对齐整点后 2~3 秒查询；可自动报名）
 电费 guardian / 校园跑 chingaoguard / 上课 / 综测 ──Notify(类别, 标题, 正文)──▶ Hub
 Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → POST {server}/push（bark-server V2 JSON）
 ```
@@ -28,6 +28,7 @@ Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → PO
 | `course` 上课提醒 | 上课前 N 分钟（默认 15，1...120） | `courseguard` |
 | `qe_activity` 综测新活动 | 「可参与」列表出现没见过、报名未截止的活动；多个合并为一条 | `qeguard` |
 | `qe_sign` 综测签到签退 | 签到/签退时段开始时；时段 ≥20 分钟且截止前 10 分钟仍未签再提醒一次 | `qeguard` |
+| `qe_apply` 综测自动报名 | 自动报名报上了（一轮多个合并）；重试 3 次仍没报上、或报名截止/活动下架前没报上。**没有单独开关**，随「自动报名」开启（`Settings.Enabled` 读 `qe_auto_apply`） | `qeguard` `appliedMessage`/`applyFailedMessage` |
 | `chingao` 校园跑 | 定时跑步开始/未能开始/跳过；提交失败、结果未知、未确认入库、中断；入库结果；审核结果 | `chingaoguard/worker.go` `announce`、`review.go` |
 
 手动开始跑步的成败在 App 里直接显示，不推送；之后的提交结果照常推送。
@@ -45,19 +46,35 @@ Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → PO
 
 - 服务器用握手时保存的统一认证密码登录（必要时 OCR），`scu.BindSession` 后走 `scdxplugin_jwt67` SSO 换综测 PhoneAPI token（`internal/qe`，
   移植自 `XscQeAuth`/`QeApiService`，端点与字段以 `docs/notes/qe-api-map.md` 为准）。token 过期先用缓存的统一认证会话重换，再不行才完整登录
-- 只读：`GetActivityPageList`（status 1 可参与 / 2 已参与，最多 3 / 5 页）、`GetActivityDetail`（签到/签退时段 `QDTime/QTTime`，6 小时内不重复拉取）
-- 新活动：首次开启（或关闭后重新开启、Bark 未配置期间）只静默记录现有活动，之后出现的才提醒；见过的活动 90 天未再出现才清理
+- 接口：`GetActivityPageList`（status 1 可参与 / 2 已参与，最多 3 / 5 页）、`GetActivityDetail`（签到/签退时段 `QDTime/QTTime`，6 小时内不重复拉取；
+  参与角色 `ActionRole`/`ActionRoleIndex`）、`SaveApplyActivity`（仅自动报名，POST 表单 `ActionId` + 可选 `UserRole`，`errcode` 0 为成功）。不签到、不取消报名
+- **查询时刻（2026-11-04 用户要求）**：间隔 `qe_poll_minutes` 可设 1...1440 分钟（默认 15；App 提供 1/2/3/5/10/15/20/30 分钟与 1/2 小时），
+  按**北京时间零点起的网格**对齐（1 分钟 = 每分钟整，5 分钟 = XX:00/05/10…，1 小时 = 整点；不整除一天的间隔跨零点重新对齐，`slotAfter`），
+  每次在网格点之后**随机 2~3 秒**查询：活动多在整点开放报名，整点当秒去查常常还查不到。App 触发（`/qe/refresh`、保存设置）、截止前补查、
+  排队活动报名开始时的额外查询不改动网格；改间隔后立即按新网格重排。协程睡到下一次查询或报名开始时刻（最长 20 秒，签到提醒照常检查），不靠 20 秒轮询
+- 新活动：首次开启（或关闭后重新开启、Bark 未配置且未开自动报名期间）只静默记录现有活动，之后出现的才提醒；见过的活动 90 天未再出现才清理。
+  列表逐页处理：新活动在第一页时不必等后面几页就报名
+- **自动报名（`qe_auto_apply`，默认关；2026-11-04 用户要求「防止我抢的太慢，不需要的我会慢慢取消」）**：
+  - 之后出现的新活动、报名已开始 → 立即报名（报上了只推「已自动报名」，不再另推新活动）
+  - 报名尚未开始的活动（**含开启前就已出现的**）排队，入队时预读详情取参与角色；到报名开始后 2~3 秒专门查一次，**先报名、再拉列表**。
+    开启前就已开放报名、用户没报的活动不自动报（视为用户的选择）
+  - 参与角色取详情的默认项（`ActionRoleIndex`，越界或空占位时取第一个有效角色，如「队员」），推送里写明报名身份；活动没有角色时不带 `UserRole`
+  - 没报上（`errcode≠0`、请求失败）在之后的查询里重试，每轮至多一次、共 3 次，放弃时推送失败原因；请求超时等结果未知时，下一轮列表显示已报名即按成功推送。
+    详情显示已报名（App 里自己报的）就不再报
+  - 队列只在内存（上限 50）：重启后下一轮列表会把报名尚未开始的活动重新排队；关闭自动报名即清空。每轮最多报 10 个。每次报上记审计 `qe_auto_applied`
+  - 自动报名不依赖 Bark（未配置 Bark 也照常报名，只是收不到结果推送）
 - 签到/签退：已报名且 `IsQD/IsQT=1`、对应 `QDStatus/QTStatus≠1` 的活动按详情时段提醒；截止提醒前先补查一次列表，已签就不打扰，补查失败照常提醒。
   详情没有给时段的活动不提醒
-- 每 15 分钟查询，失败按 15 分钟起翻倍退避至 2 小时；统一认证密码被拒时 6 小时后再试（避免反复用错误密码登录）。连续 4 次失败推送一次「暂时无法获取数据」
+- 失败按间隔起翻倍退避至 2 小时（不短于间隔），重试仍落在网格上；统一认证密码被拒时 6 小时后再试（避免反复用错误密码登录）。
+  连续失败至少 4 次且持续 1 小时以上推送一次「暂时无法获取数据」（15 分钟间隔约 2 小时；1 分钟间隔不因几分钟的抖动推送）
 - **出口 IP 限制**：xsc.scu.edu.cn 若对服务器出口返回 483（创宇盾），综测提醒不可用，状态里显示错误。尚未用真实服务器验证
 
 ## 接口
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/v1/notify/settings` | `{settings, delivery, course, qe}`：设置、最近投递结果、服务器上的课程摘要、综测监控状态 |
-| PUT | `/v1/notify/settings` | 整体保存（只接受已知字段，缺的字段取默认值），返回同上 |
+| GET | `/v1/notify/settings` | `{settings, delivery, course, qe}`：设置、最近投递结果、服务器上的课程摘要、综测监控状态（`qe.next_poll_at` 下次定时查询、`pending_applies`/`next_apply_at` 待自动报名） |
+| PUT | `/v1/notify/settings` | 整体保存（只接受已知字段，缺的字段取默认值），返回同上。`qe_poll_minutes`/`qe_auto_apply` 是 2026-11-04 新增字段：App 只在服务器回包带这两个键时才编码（旧镜像会拒收未知字段）；旧版 App 保存时不带它们，会回到默认（15 分钟、不自动报名） |
 | POST | `/v1/notify/test` | `{bark?, kind?}`：`bark` 为待保存的配置（App 保存前先验证 Key）；`kind` 为开发者页推送测试的类别 |
 | PUT | `/v1/notify/courses` | `{schedule_name, entries:[{start_at,end_at,name,location,teacher}]}` 整体替换 |
 | POST | `/v1/notify/qe/refresh` | 尽快查询一次综测（App 报名成功后调用） |

@@ -89,10 +89,21 @@ final class GuardianNotifyTests: XCTestCase {
     private let overviewJSON = """
     {"settings":{"bark":{"server_url":"https://api.day.app","device_key":"k"},
       "categories":{"electricity_low":true,"electricity_guard":false,"course":true,"qe_activity":true,"qe_sign":false,"chingao":true},
-      "course_lead_minutes":20},
+      "course_lead_minutes":20,"qe_poll_minutes":1,"qe_auto_apply":true},
      "delivery":{"last_success_at":1,"last_failure_at":2,"last_error":"Bark 拒绝推送（400）：failed to get device token"},
      "course":{"upcoming":3,"next_start_at":1760000000000,"uploaded_at":1759990000000,"schedule_name":"2026秋"},
-     "qe":{"active":true,"last_success_at":0,"last_error":"","pending_signs":1,"next_sign_at":0}}
+     "qe":{"active":true,"last_success_at":0,"last_error":"","pending_signs":1,"next_sign_at":0,
+       "next_poll_at":1760000002500,"pending_applies":2,"next_apply_at":0}}
+    """
+
+    /// 2026-11 之前的服务器：没有综测查询间隔、自动报名与对应状态
+    private let legacyOverviewJSON = """
+    {"settings":{"bark":{"server_url":"https://api.day.app","device_key":"k"},
+      "categories":{"electricity_low":true,"electricity_guard":true,"course":true,"qe_activity":true,"qe_sign":true,"chingao":true},
+      "course_lead_minutes":15},
+     "delivery":{"last_success_at":0,"last_failure_at":0,"last_error":""},
+     "course":{"upcoming":0,"next_start_at":0,"uploaded_at":0,"schedule_name":""},
+     "qe":{"active":true,"last_success_at":0,"last_error":"","pending_signs":0,"next_sign_at":0}}
     """
 
     func testOverviewDecodingAndSettingsEncoding() throws {
@@ -104,20 +115,38 @@ final class GuardianNotifyTests: XCTestCase {
         XCTAssertEqual(overview.course.upcoming, 3)
         XCTAssertNotNil(overview.course.nextStartDate)
         XCTAssertNil(overview.qe.lastSuccessDate)
+        XCTAssertTrue(overview.settings.supportsQePolling)
+        XCTAssertEqual(overview.settings.qePollMinutes, 1)
+        XCTAssertEqual(overview.settings.qeAutoApply, true)
+        XCTAssertEqual(overview.qe.nextPollDate, Date(timeIntervalSince1970: 1_760_000_002.5))
+        XCTAssertEqual(overview.qe.pendingApplies, 2)
+        XCTAssertNil(overview.qe.nextApplyDate, "0 = 都已开始报名")
 
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(overview.settings)) as? [String: Any]
         XCTAssertEqual(encoded?["course_lead_minutes"] as? Int, 20)
+        XCTAssertEqual(encoded?["qe_poll_minutes"] as? Int, 1)
+        XCTAssertEqual(encoded?["qe_auto_apply"] as? Bool, true)
         let categories = encoded?["categories"] as? [String: Bool]
         XCTAssertEqual(Set(categories?.keys.map { $0 } ?? []),
                        ["electricity_low", "electricity_guard", "course", "qe_activity", "qe_sign", "chingao"])
         XCTAssertEqual((encoded?["bark"] as? [String: String])?["device_key"], "k")
     }
 
+    func testLegacyServerOmitsQePollingFields() throws {
+        let overview = try JSONDecoder().decode(NotifyOverview.self, from: Data(legacyOverviewJSON.utf8))
+        XCTAssertFalse(overview.settings.supportsQePolling)
+        XCTAssertNil(overview.qe.nextPollDate)
+        XCTAssertNil(overview.qe.pendingApplies)
+        // 旧服务器拒收未知字段：没收到的键保存时也不能发
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(overview.settings)) as? [String: Any]
+        XCTAssertEqual(Set(encoded?.keys.map { $0 } ?? []), ["bark", "categories", "course_lead_minutes"])
+    }
+
     func testTestKindsMatchServer() {
         // 与服务端 api.TestKinds 一致（顺序即开发者页列表顺序）
         XCTAssertEqual(NotifyTestKind.allCases.map(\.rawValue), [
             "generic", "electricity_low", "electricity_guard", "course",
-            "qe_activity", "qe_sign_open", "qe_sign_due", "chingao_started", "chingao_result", "chingao_review",
+            "qe_activity", "qe_apply", "qe_sign_open", "qe_sign_due", "chingao_started", "chingao_result", "chingao_review",
         ])
     }
 

@@ -725,7 +725,7 @@ struct QeActivityDetailPage: View {
             let result = try await api.saveApplyActivity(actionId: id, userRole: userRole)
             actionResult = result.isSuccess ? (result.errmsg.isEmpty ? String(localized: "报名成功") : result.errmsg) : result.errmsg
             if result.isSuccess {
-                // 守护服务器的签到提醒不必等下一轮 15 分钟查询
+                // 守护服务器的签到提醒不必等下一轮定时查询
                 let guardian = environment.guardian
                 Task { await guardian.refreshQeReminders() }
             }

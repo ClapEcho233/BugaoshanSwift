@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Category 提醒类别：每类在 App 里单独开关
@@ -20,6 +21,7 @@ const (
 	Course           Category = "course"            // 上课前提醒
 	QEActivity       Category = "qe_activity"       // 综测有新活动
 	QESign           Category = "qe_sign"           // 综测签到/签退开始与即将截止
+	QEApply          Category = "qe_apply"          // 综测自动报名的结果（随「自动报名」开关，不单独设开关）
 	Chingao          Category = "chingao"           // 校园跑开始、提交结果、审核结果
 	// Test 测试通知：不受类别开关影响
 	Test Category = "test"
@@ -60,6 +62,7 @@ var styles = map[Category]style{
 	Course:           {"上课提醒", "timeSensitive", "bugaoshan://open/course"},
 	QEActivity:       {"综测", "active", "bugaoshan://open/qe"},
 	QESign:           {"综测签到", "timeSensitive", "bugaoshan://open/qe"},
+	QEApply:          {"综测", "active", "bugaoshan://open/qe"},
 	Chingao:          {"校园跑", "active", "bugaoshan://open/chingao"},
 	Test:             {"守护", "active", ""},
 }
@@ -91,14 +94,30 @@ type Settings struct {
 	Categories Categories `json:"categories"`
 	// CourseLeadMinutes 上课前多少分钟提醒
 	CourseLeadMinutes int `json:"course_lead_minutes"`
+	// QEPollMinutes 综测查询间隔（分钟）：按北京时间对齐到间隔的整点，再晚 2~3 秒查询
+	// （1 分钟 = 每分钟第 2~3 秒，1 小时 = 每个整点后 2~3 秒）；不是通知开关，但综测监控只读这份设置
+	QEPollMinutes int `json:"qe_poll_minutes"`
+	// QEAutoApply 自动报名：之后出现的新活动、以及报名尚未开始的活动，在可以报名时由服务器报名；
+	// 结果经 QEApply 推送
+	QEAutoApply bool `json:"qe_auto_apply"`
 }
 
 const (
 	DefaultCourseLeadMinutes = 15
 	MaxCourseLeadMinutes     = 120
+	DefaultQEPollMinutes     = 15
+	MaxQEPollMinutes         = 24 * 60
 )
 
-// DefaultSettings 未保存过设置时：Bark 未配置（不推送），各类提醒默认开启
+// QEPollInterval 综测查询间隔（保存过的设置已校验；异常值回退到默认 15 分钟）
+func (s Settings) QEPollInterval() time.Duration {
+	if s.QEPollMinutes < 1 || s.QEPollMinutes > MaxQEPollMinutes {
+		return DefaultQEPollMinutes * time.Minute
+	}
+	return time.Duration(s.QEPollMinutes) * time.Minute
+}
+
+// DefaultSettings 未保存过设置时：Bark 未配置（不推送），各类提醒默认开启；综测每 15 分钟查询、不自动报名
 func DefaultSettings() Settings {
 	return Settings{
 		Bark: BarkConfig{ServerURL: DefaultBarkServer},
@@ -107,6 +126,7 @@ func DefaultSettings() Settings {
 			QEActivity: true, QESign: true, Chingao: true,
 		},
 		CourseLeadMinutes: DefaultCourseLeadMinutes,
+		QEPollMinutes:     DefaultQEPollMinutes,
 	}
 }
 
@@ -123,6 +143,8 @@ func (s Settings) Enabled(c Category) bool {
 		return s.Categories.QEActivity
 	case QESign:
 		return s.Categories.QESign
+	case QEApply:
+		return s.QEAutoApply
 	case Chingao:
 		return s.Categories.Chingao
 	case Test:
@@ -162,6 +184,9 @@ func (s *Settings) Normalize() error {
 	}
 	if s.CourseLeadMinutes < 1 || s.CourseLeadMinutes > MaxCourseLeadMinutes {
 		return invalid("上课提醒提前时间须为 1...120 分钟")
+	}
+	if s.QEPollMinutes < 1 || s.QEPollMinutes > MaxQEPollMinutes {
+		return invalid("综测查询间隔须为 1...1440 分钟")
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package qeguard
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,6 +37,11 @@ func (f *fakeCenter) titles() []string {
 	return out
 }
 
+type applyReply struct {
+	result qe.ApplyResult
+	err    error
+}
+
 type fakeAPI struct {
 	available    []qe.Activity
 	participated []qe.Activity
@@ -44,10 +50,16 @@ type fakeAPI struct {
 	expireOnce   bool // 下一次请求返回 token 过期
 	listCalls    int
 	detailCalls  int
+	// replies 各活动依次返回的报名结果（用完后报名成功）；calls 请求顺序（list:<status> / detail:<id> / apply:<id>:<role>）
+	replies map[string][]applyReply
+	calls   []string
+	// onApply 报名成功时把活动标为已报名（模拟服务端）
+	applied map[string]bool
 }
 
 func (f *fakeAPI) Activities(_ context.Context, token string, status, page int) (qe.ActivityPage, error) {
 	f.listCalls++
+	f.calls = append(f.calls, fmt.Sprintf("list:%d", status))
 	if f.err != nil {
 		return qe.ActivityPage{}, f.err
 	}
@@ -56,14 +68,45 @@ func (f *fakeAPI) Activities(_ context.Context, token string, status, page int) 
 		return qe.ActivityPage{}, qe.ErrUnauthenticated
 	}
 	if status == qe.StatusAvailable {
-		return qe.ActivityPage{Items: f.available, TotalPages: 1}, nil
+		items := make([]qe.Activity, len(f.available))
+		for i, a := range f.available {
+			if f.applied[a.ID] {
+				a.SignStatus = "1"
+			}
+			items[i] = a
+		}
+		return qe.ActivityPage{Items: items, TotalPages: 1}, nil
 	}
 	return qe.ActivityPage{Items: f.participated, TotalPages: 1}, nil
 }
 
 func (f *fakeAPI) Detail(_ context.Context, _, id string) (qe.Detail, error) {
 	f.detailCalls++
+	f.calls = append(f.calls, "detail:"+id)
 	return f.details[id], nil
+}
+
+func (f *fakeAPI) Apply(_ context.Context, _, id, role string) (qe.ApplyResult, error) {
+	f.calls = append(f.calls, "apply:"+id+":"+role)
+	if queue := f.replies[id]; len(queue) > 0 {
+		f.replies[id] = queue[1:]
+		if queue[0].err == nil && queue[0].result.OK() {
+			f.applied[id] = true
+		}
+		return queue[0].result, queue[0].err
+	}
+	f.applied[id] = true
+	return qe.ApplyResult{}, nil
+}
+
+func (f *fakeAPI) applyCalls() []string {
+	var out []string
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "apply:") {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 type fakeAuth struct{ fresh int }
@@ -86,12 +129,18 @@ func setup(t *testing.T) (*Engine, *fakeAPI, *fakeAuth, *fakeCenter, *time.Time)
 	settings := notify.DefaultSettings()
 	settings.Bark.DeviceKey = "key"
 	center := &fakeCenter{settings: settings}
-	api := &fakeAPI{details: map[string]qe.Detail{}}
+	api := &fakeAPI{details: map[string]qe.Detail{}, replies: map[string][]applyReply{}, applied: map[string]bool{}}
 	auth := &fakeAuth{}
 	e := New(st, api, auth, center, quietLogger{})
-	now := time.Date(2026, 9, 29, 18, 0, 0, 0, beijing)
+	// 18:00 整点之后 10 秒：首轮立即查询，下一格是 18:15:02.5
+	now := time.Date(2026, 9, 29, 18, 0, 10, 0, beijing)
 	e.now = func() time.Time { return now }
+	e.offset = func() time.Duration { return 2500 * time.Millisecond }
 	return e, api, auth, center, &now
+}
+
+func at(hour, minute, sec, ms int) time.Time {
+	return time.Date(2026, 9, 29, hour, minute, sec, ms*int(time.Millisecond), beijing)
 }
 
 func activity(id, name string) qe.Activity {
@@ -116,7 +165,7 @@ func TestNewActivitiesSeedSilentlyThenNotify(t *testing.T) {
 	*now = now.Add(5 * time.Minute)
 	e.Tick(context.Background())
 	if len(center.sent) != 0 {
-		t.Fatal("未到 15 分钟不查询")
+		t.Fatal("未到下一格（18:15:02.5）不查询")
 	}
 	*now = now.Add(10 * time.Minute)
 	e.Tick(context.Background())
@@ -161,7 +210,7 @@ func TestSignReminderOpenAndDeadline(t *testing.T) {
 	if len(center.sent) != 0 || api.detailCalls != 1 {
 		t.Fatalf("时段未开始不提醒: %v", center.titles())
 	}
-	*now = time.Date(2026, 9, 29, 18, 40, 5, 0, beijing)
+	*now = at(18, 40, 5, 0)
 	e.Tick(context.Background())
 	e.Tick(context.Background())
 	if len(center.sent) != 1 || center.sent[0].Title != "可以签到了：草坪音乐节" ||
@@ -248,5 +297,282 @@ func TestInactiveWithoutBark(t *testing.T) {
 	e.Tick(context.Background())
 	if api.listCalls != 0 || e.Status().Active {
 		t.Fatal("未配置 Bark 时不查询综测")
+	}
+}
+
+// MARK: - 查询网格
+
+func TestSlotAfter(t *testing.T) {
+	day := func(d, h, m, s int) time.Time { return time.Date(2026, 9, d, h, m, s, 0, beijing) }
+	cases := []struct {
+		at       time.Time
+		interval time.Duration
+		want     time.Time
+	}{
+		{day(29, 12, 0, 2), time.Minute, day(29, 12, 1, 0)},
+		{day(29, 12, 0, 0), time.Minute, day(29, 12, 1, 0)}, // 恰在网格点上：取下一格
+		{day(29, 11, 59, 59), time.Hour, day(29, 12, 0, 0)},
+		{day(29, 12, 3, 0), 5 * time.Minute, day(29, 12, 5, 0)},
+		{day(29, 1, 0, 0), 90 * time.Minute, day(29, 1, 30, 0)}, // 按北京零点起算，不按 Unix 纪元
+		{day(29, 23, 58, 0), 7 * time.Minute, day(30, 0, 0, 0)}, // 不整除一天的间隔跨零点重新对齐
+		{day(29, 23, 59, 30), 24 * time.Hour, day(30, 0, 0, 0)},
+		{day(29, 12, 0, 2).UTC(), 15 * time.Minute, day(29, 12, 15, 0)}, // 与传入时区无关
+	}
+	for _, c := range cases {
+		if got := slotAfter(c.at, c.interval); !got.Equal(c.want) {
+			t.Errorf("slotAfter(%v, %v) = %v，应为 %v", c.at.In(beijing), c.interval, got.In(beijing), c.want)
+		}
+	}
+}
+
+func everyMinute(center *fakeCenter) {
+	center.settings.QEPollMinutes = 1
+	center.settings.Categories.QESign = false
+}
+
+func TestPollAlignsToGridPlusOffset(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	everyMinute(center)
+	*now = at(11, 59, 59, 500) // 首轮恰在整点前：查完后整点那一格照常查
+	e.Tick(context.Background())
+	if api.listCalls != 1 || e.Status().NextPollAt != at(12, 0, 2, 500).UnixMilli() {
+		t.Fatalf("下一次应在 12:00:02.5: calls=%d next=%v", api.listCalls, time.UnixMilli(e.Status().NextPollAt).In(beijing))
+	}
+	*now = at(12, 0, 2, 0)
+	e.Tick(context.Background())
+	if api.listCalls != 1 {
+		t.Fatal("网格点后 2.5 秒才查，整点当秒不查")
+	}
+	if wait := e.untilNextWake(); wait != 500*time.Millisecond {
+		t.Fatalf("应睡到 12:00:02.5: %v", wait)
+	}
+	*now = at(12, 0, 2, 500)
+	e.Tick(context.Background())
+	if api.listCalls != 2 || e.Status().NextPollAt != at(12, 1, 2, 500).UnixMilli() {
+		t.Fatalf("查完排到下一分钟第 2.5 秒: calls=%d next=%v", api.listCalls, time.UnixMilli(e.Status().NextPollAt).In(beijing))
+	}
+
+	// App 触发的额外查询不打乱网格
+	*now = at(12, 0, 30, 0)
+	e.Kick()
+	e.Tick(context.Background())
+	if api.listCalls != 3 || e.Status().NextPollAt != at(12, 1, 2, 500).UnixMilli() {
+		t.Fatalf("Kick 查询后网格不变: calls=%d next=%v", api.listCalls, time.UnixMilli(e.Status().NextPollAt).In(beijing))
+	}
+
+	// 查询比间隔还慢时跳过错过的格，不连着补查
+	*now = at(12, 1, 2, 500)
+	e.Tick(context.Background())
+	*now = at(12, 3, 40, 0)
+	e.Tick(context.Background())
+	if e.Status().NextPollAt != at(12, 4, 2, 500).UnixMilli() {
+		t.Fatalf("迟到时排到现在之后的一格: %v", time.UnixMilli(e.Status().NextPollAt).In(beijing))
+	}
+
+	// 改成 1 小时：按新网格重排到下一个整点后 2.5 秒
+	center.settings.QEPollMinutes = 60
+	*now = at(12, 3, 50, 0)
+	e.Tick(context.Background())
+	if e.Status().NextPollAt != at(13, 0, 2, 500).UnixMilli() {
+		t.Fatalf("改间隔后应按新网格排: %v", time.UnixMilli(e.Status().NextPollAt).In(beijing))
+	}
+	if wait := e.untilNextWake(); wait != tickInterval {
+		t.Fatalf("离下次查询还远时每 20 秒醒一次（签到提醒）: %v", wait)
+	}
+}
+
+func TestFailureBackoffStaysOnGrid(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	everyMinute(center)
+	*now = at(12, 0, 2, 500)
+	api.err = errors.New("综测接口 HTTP 502")
+	e.Tick(context.Background())
+	if e.Status().NextPollAt != at(12, 1, 2, 500).UnixMilli() {
+		t.Fatalf("首次失败下一格重试: %v", time.UnixMilli(e.Status().NextPollAt).In(beijing))
+	}
+	*now = at(12, 1, 2, 500)
+	e.Tick(context.Background())
+	if e.Status().NextPollAt != at(12, 3, 2, 500).UnixMilli() {
+		t.Fatalf("第二次失败退避 2 分钟、仍落在网格上: %v", time.UnixMilli(e.Status().NextPollAt).In(beijing))
+	}
+	// 恢复后回到每分钟
+	api.err = nil
+	*now = at(12, 3, 2, 500)
+	e.Tick(context.Background())
+	if st := e.Status(); st.LastError != "" || st.NextPollAt != at(12, 4, 2, 500).UnixMilli() {
+		t.Fatalf("恢复后回到正常网格: %+v", st)
+	}
+	if len(center.sent) != 0 {
+		t.Fatalf("几分钟的失败不推送: %v", center.titles())
+	}
+}
+
+// MARK: - 自动报名
+
+func autoApply(center *fakeCenter) {
+	center.settings.QEAutoApply = true
+	center.settings.Categories.QESign = false
+}
+
+func TestAutoApplyNewActivity(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	autoApply(center)
+	api.available = []qe.Activity{activity("old", "开启前就能报名的讲座")}
+	e.Tick(context.Background())
+	if len(api.applyCalls()) != 0 || len(center.sent) != 0 {
+		t.Fatalf("开启前已开放报名的活动不自动报名: %v %v", api.applyCalls(), center.titles())
+	}
+
+	api.available = append(api.available, activity("new", "草坪音乐节"))
+	api.details["new"] = qe.Detail{ID: "new", RoleIndex: 0,
+		Roles: []qe.Role{{Text: "队员", Value: "队员"}, {Text: "负责人", Value: "负责人"}}}
+	*now = at(18, 15, 2, 500)
+	e.Tick(context.Background())
+	if got := api.applyCalls(); len(got) != 1 || got[0] != "apply:new:队员" {
+		t.Fatalf("新活动应立即以默认角色报名: %v", got)
+	}
+	if len(center.sent) != 1 || center.sent[0].Category != notify.QEApply || center.sent[0].Title != "已自动报名：草坪音乐节" {
+		t.Fatalf("报上后只推送「已自动报名」，不再单独推送新活动: %+v", center.sent)
+	}
+	if body := center.sent[0].Body; !strings.Contains(body, "报名身份：队员") || !strings.HasSuffix(body, "不需要的话记得在 App 里取消报名") {
+		t.Fatalf("正文不符: %q", body)
+	}
+	*now = at(18, 30, 2, 500)
+	e.Tick(context.Background())
+	if len(api.applyCalls()) != 1 || len(center.sent) != 1 {
+		t.Fatal("已报名的活动不重复报名")
+	}
+}
+
+func TestAutoApplyWorksWithoutBark(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	center.settings.Bark.DeviceKey = ""
+	autoApply(center)
+	e.Tick(context.Background())
+	api.available = []qe.Activity{activity("new", "讲座")}
+	*now = at(18, 15, 2, 500)
+	e.Tick(context.Background())
+	if len(api.applyCalls()) != 1 || !e.Status().Active {
+		t.Fatalf("自动报名不依赖 Bark: %v %+v", api.applyCalls(), e.Status())
+	}
+}
+
+func TestAutoApplyGrabsUpcomingAtStart(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	autoApply(center)
+	center.settings.QEPollMinutes = 60
+	upcoming := activity("u", "新生杯辩论赛")
+	upcoming.BMTime = "2026-09-29 18:30:00至2026-09-30 12:00:00" // 报名在两个整点之间开始
+	api.available = []qe.Activity{upcoming}
+	api.details["u"] = qe.Detail{ID: "u"}
+	e.Tick(context.Background()) // 18:00:10 首轮：报名尚未开始的活动（开启前就出现的也算）排队
+	st := e.Status()
+	if st.PendingApplies != 1 || st.NextApplyAt != at(18, 30, 0, 0).UnixMilli() || api.detailCalls != 1 {
+		t.Fatalf("应排队并预读详情: %+v detail=%d", st, api.detailCalls)
+	}
+	*now = at(18, 29, 50, 0)
+	if wait := e.untilNextWake(); wait != 12500*time.Millisecond {
+		t.Fatalf("应睡到报名开始后 2.5 秒: %v", wait)
+	}
+	*now = at(18, 30, 1, 0)
+	e.Tick(context.Background())
+	if len(api.applyCalls()) != 0 {
+		t.Fatal("报名开始后 2.5 秒才报")
+	}
+	api.calls = nil
+	*now = at(18, 30, 2, 500)
+	e.Tick(context.Background())
+	if len(api.calls) < 2 || api.calls[0] != "apply:u:" || api.calls[1] != "list:1" {
+		t.Fatalf("先报名再拉列表，且不再读详情: %v", api.calls)
+	}
+	if len(center.sent) != 1 || center.sent[0].Title != "已自动报名：新生杯辩论赛" {
+		t.Fatalf("应推送报名结果: %v", center.titles())
+	}
+	if st := e.Status(); st.PendingApplies != 0 || st.NextPollAt != at(19, 0, 2, 500).UnixMilli() {
+		t.Fatalf("报上后出队，整点网格不受影响: %+v", st)
+	}
+}
+
+func TestAutoApplyRetriesThenGivesUp(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	autoApply(center)
+	center.settings.QEPollMinutes = 1
+	e.Tick(context.Background())
+	full := applyReply{result: qe.ApplyResult{Code: 1, Msg: "报名人数已满"}}
+	api.replies["x"] = []applyReply{full, full, full}
+	api.available = []qe.Activity{activity("x", "热门讲座")}
+	for _, minute := range []int{1, 2, 3, 4} {
+		*now = at(18, minute, 2, 500)
+		e.Tick(context.Background())
+	}
+	if got := api.applyCalls(); len(got) != 3 {
+		t.Fatalf("每轮一次，最多 3 次: %v", got)
+	}
+	if len(center.sent) != 2 || center.sent[0].Title != "综测新活动：热门讲座" ||
+		!strings.Contains(center.sent[0].Body, "自动报名未成功（报名人数已满），稍后重试") {
+		t.Fatalf("首次没报上随新活动提醒说明: %+v", center.sent)
+	}
+	if last := center.sent[1]; last.Category != notify.QEApply || last.Title != "自动报名失败：热门讲座" || last.Body != "报名 3 次没有成功：报名人数已满" {
+		t.Fatalf("放弃时推送失败: %+v", last)
+	}
+	if e.Status().PendingApplies != 0 {
+		t.Fatal("放弃后出队")
+	}
+}
+
+func TestAutoApplyUncertainConfirmedByList(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	autoApply(center)
+	center.settings.Categories.QEActivity = false
+	center.settings.QEPollMinutes = 1
+	e.Tick(context.Background())
+	api.available = []qe.Activity{activity("x", "讲座")}
+	api.replies["x"] = []applyReply{{err: errors.New("综测请求失败: context deadline exceeded")}}
+	*now = at(18, 1, 2, 500)
+	e.Tick(context.Background())
+	if len(center.sent) != 0 {
+		t.Fatalf("结果未知时先不推送: %v", center.titles())
+	}
+	api.applied["x"] = true // 其实报上了
+	*now = at(18, 2, 2, 500)
+	e.Tick(context.Background())
+	if len(api.applyCalls()) != 1 || len(center.sent) != 1 || center.sent[0].Title != "已自动报名：讲座" {
+		t.Fatalf("列表显示已报名即确认成功、不再重报: %v %v", api.applyCalls(), center.titles())
+	}
+}
+
+func TestAutoApplySkipsWhenAlreadySignedUp(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	autoApply(center)
+	e.Tick(context.Background())
+	api.available = []qe.Activity{activity("x", "讲座")}
+	api.details["x"] = qe.Detail{ID: "x", SignStatus: "1"} // 列表还没反映，详情已报名
+	*now = at(18, 15, 2, 500)
+	e.Tick(context.Background())
+	if len(api.applyCalls()) != 0 || len(center.sent) != 0 {
+		t.Fatalf("详情显示已报名时不报名、不提醒: %v %v", api.applyCalls(), center.titles())
+	}
+}
+
+func TestDisablingAutoApplyDropsQueue(t *testing.T) {
+	e, api, _, center, now := setup(t)
+	autoApply(center)
+	upcoming := activity("u", "辩论赛")
+	upcoming.BMTime = "2026-09-29 19:00:00至2026-09-30 12:00:00"
+	api.available = []qe.Activity{upcoming}
+	e.Tick(context.Background())
+	if e.Status().PendingApplies != 1 {
+		t.Fatal("应排队")
+	}
+	center.settings.QEAutoApply = false
+	*now = at(18, 5, 0, 0)
+	e.Tick(context.Background())
+	if e.Status().PendingApplies != 0 {
+		t.Fatal("关闭自动报名即清空队列")
+	}
+	*now = at(19, 0, 2, 500)
+	e.Tick(context.Background())
+	if len(api.applyCalls()) != 0 {
+		t.Fatal("关闭后不再报名")
 	}
 }

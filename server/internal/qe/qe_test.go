@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +72,69 @@ func TestActivitiesAndDetail(t *testing.T) {
 	}
 	if _, err := c.Activities(context.Background(), "expired", 1, 1); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("401 应映射为登录过期: %v", err)
+	}
+}
+
+func TestApplyAndRoles(t *testing.T) {
+	var form url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/StudentJudge2/GetActivityDetail":
+			// 字段形态同 Swift XscQeTests 的真实详情 fixture
+			w.Write([]byte(`{"Data":{"Id":"2b65e14a-c805","ActionName":"草坪音乐节","SignStatus":"0","UserRole":null},
+  "ActionRole":[{"text":"队员","value":"队员"},{"text":"负责人","value":"负责人"}],"ActionRoleIndex":0,"ActionRoleText":""}`))
+		case "/StudentJudge2/SaveApplyActivity":
+			if r.Method != http.MethodPost || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+				t.Errorf("报名应为 urlencoded 表单 POST: %s %s", r.Method, r.Header.Get("Content-Type"))
+			}
+			r.ParseForm()
+			form = r.PostForm
+			if form.Get("ActionId") == "full" {
+				w.Write([]byte(`{"errcode":1,"errmsg":"报名人数已满 "}`))
+				return
+			}
+			w.Write([]byte(`{"errcode":0,"errmsg":""}`))
+		default:
+			w.Write([]byte(`{"Data":{}}`))
+		}
+	}))
+	defer srv.Close()
+	old := Base
+	Base = srv.URL
+	defer func() { Base = old }()
+
+	c := NewClient()
+	d, err := c.Detail(context.Background(), "tok", "2b65e14a-c805")
+	if err != nil || d.SignedUp() {
+		t.Fatalf("详情: %+v %v", d, err)
+	}
+	role, ok := d.DefaultRole()
+	if !ok || role.Value != "队员" {
+		t.Fatalf("默认角色取 ActionRoleIndex: %+v", role)
+	}
+	res, err := c.Apply(context.Background(), "tok", "2b65e14a-c805", role.Value)
+	if err != nil || !res.OK() || form.Get("ActionId") != "2b65e14a-c805" || form.Get("UserRole") != "队员" {
+		t.Fatalf("报名: %+v %v %v", res, err, form)
+	}
+	if res, err := c.Apply(context.Background(), "tok", "full", ""); err != nil || res.OK() || res.Msg != "报名人数已满" || form.Has("UserRole") {
+		t.Fatalf("拒绝应带 errmsg、无角色时不传 UserRole: %+v %v %v", res, err, form)
+	}
+	if _, err := c.Apply(context.Background(), "tok", "x", ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDefaultRoleFallback(t *testing.T) {
+	d := Detail{Roles: []Role{{Text: "", Value: ""}, {Text: "观众", Value: "1"}}, RoleIndex: 0}
+	if r, ok := d.DefaultRole(); !ok || r.Value != "1" {
+		t.Fatalf("默认项是空占位时取第一个有效角色: %+v", r)
+	}
+	d.RoleIndex = 9
+	if r, ok := d.DefaultRole(); !ok || r.Value != "1" {
+		t.Fatalf("越界时取第一个有效角色: %+v", r)
+	}
+	if _, ok := (Detail{}).DefaultRole(); ok {
+		t.Fatal("没有角色时不带 UserRole")
 	}
 }
 

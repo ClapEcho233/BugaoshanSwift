@@ -22,7 +22,7 @@ import (
 //	PUT  /v1/notify/settings   整体保存设置
 //	POST /v1/notify/test       发送测试通知（body 可带待保存的 bark 配置；kind 指定某类提醒的示例）
 //	PUT  /v1/notify/courses    上传当前课表的未来课程（整体替换）
-//	POST /v1/notify/qe/refresh 尽快查询一次综测（App 报名成功后调用）
+//	POST /v1/notify/qe/refresh 尽快查询一次综测（App 报名成功后调用；不打乱定时查询的网格）
 func (s *Server) notifyRoutes() {
 	register := func(pattern string, handler http.HandlerFunc) {
 		s.mux.HandleFunc(pattern, s.authMiddleware(func(w http.ResponseWriter, r *http.Request) {
@@ -93,14 +93,14 @@ func (s *Server) handlePutNotifySettings(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusInternalServerError, "保存通知设置失败")
 		return
 	}
-	s.qe.Kick() // 开关变化后尽快按新设置查询
+	s.qe.Kick() // 开关、查询间隔或自动报名变化后尽快按新设置查询
 	s.handleNotifyOverview(w, r)
 }
 
 // TestKinds 开发者页可测试的推送（顺序即 App 列表顺序）
 var TestKinds = []string{
 	"generic", "electricity_low", "electricity_guard", "course",
-	"qe_activity", "qe_sign_open", "qe_sign_due", "chingao_started", "chingao_result", "chingao_review",
+	"qe_activity", "qe_apply", "qe_sign_open", "qe_sign_due", "chingao_started", "chingao_result", "chingao_review",
 }
 
 // sampleMessage 各类推送的示例：调用各模块正式提醒的同一文案模板，标题标明是测试
@@ -115,6 +115,8 @@ func sampleMessage(kind string, now time.Time) (notify.Message, bool) {
 		m = courseguard.SampleMessage(now)
 	case "qe_activity":
 		m = qeguard.SampleActivityMessage(now)
+	case "qe_apply":
+		m = qeguard.SampleApplyMessage(now)
 	case "qe_sign_open":
 		m = qeguard.SampleSignMessage(now, false)
 	case "qe_sign_due":
