@@ -59,18 +59,16 @@ struct GradesPage: View {
                 await load()
             }
         }
+        .onScuSignIn {
+            if needsLogin { await load() }
+        }
     }
 
     /// 加载 / 未登录 / 失败 / 空态：覆盖在列表之上（此时列表无行、不画分组底色，覆盖层自带底色）
     @ViewBuilder
     private var stateOverlay: some View {
         if needsLogin {
-            ContentUnavailableView {
-                Label("未登录", systemImage: "person.badge.key")
-            } description: {
-                Text("请先登录统一身份认证后查看成绩")
-            }
-            .stateOverlayBackground()
+            ScuLoginRequiredView("请先登录统一身份认证后查看成绩")
         } else if let errorMessage, !hasData {
             ContentUnavailableView {
                 Label("加载失败", systemImage: "exclamationmark.triangle")
@@ -219,11 +217,7 @@ struct GradesPage: View {
     }
 
     private func load() async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
@@ -246,7 +240,12 @@ struct GradesPage: View {
             summaries = SchemeScoreSummary.parseSummaries(schemeJson)
             selectedPlanIndex = 0
         } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
+            // 统一认证仍可用（子系统 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                errorMessage = error.localizedDescription
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

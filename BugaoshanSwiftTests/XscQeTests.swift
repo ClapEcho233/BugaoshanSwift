@@ -205,6 +205,62 @@ final class XscQeTests: XCTestCase {
         XCTAssertEqual(newToken, "qe-token-abc123")
     }
 
+    /// SSO 每次签发新 token（qe-token-1、qe-token-2…），返回已签发次数的读取器
+    private func stubSsoIssuingFreshTokens() -> () -> Int {
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = 0
+            func next() -> Int { lock.withLock { value += 1; return value } }
+            var count: Int { lock.withLock { value } }
+        }
+        let counter = Counter()
+        StubURLProtocol.handler = { request in
+            let url = request.url!
+            if url.host == "id.scu.edu.cn", url.path.contains("scdxplugin_jwt67") {
+                return (302, ["Location": "https://xsc.scu.edu.cn/QEPhone/PhoneAPI/AppLogin/StuIndex?id_token=jwt"], Data())
+            }
+            if url.host == "xsc.scu.edu.cn", url.path.contains("StuIndex") {
+                let html = "<script>sessionStorage.setItem('token','qe-token-\(counter.next())');</script>"
+                return (200, [:], Data(html.utf8))
+            }
+            return (200, [:], Data(#"{"success":true}"#.utf8))
+        }
+        return { counter.count }
+    }
+
+    /// 首页三个接口并行、存着的 token 过期时同时 401：只重登一次，三个都拿到新 token。
+    /// 原先每次恢复都把代次 +1，后来的作废先来的提交，先来的返回 false（页面报「重新登录失败」）
+    func testConcurrentRecoveriesShareOneSso() async throws {
+        let scuAuth = await makeScuAuthReady()
+        let qe = XscQeAuth(scuAuth: scuAuth, secure: InMemorySecureStore())
+        let issued = stubSsoIssuingFreshTokens()
+        let stale = try await qe.getToken()
+        XCTAssertEqual(stale, "qe-token-1")
+
+        async let a = qe.recoverExpiredSession(failedToken: stale)
+        async let b = qe.recoverExpiredSession(failedToken: stale)
+        async let c = qe.recoverExpiredSession(failedToken: stale)
+        let results = await [a, b, c]
+        XCTAssertEqual(results, [true, true, true])
+        XCTAssertEqual(issued(), 2, "三个并发恢复只应重走一次 SSO")
+        let token = await qe.tokenIfBound()
+        XCTAssertEqual(token, "qe-token-2")
+    }
+
+    /// 别的请求已经恢复过（换上了新 token），迟到的 401 直接用新 token 重放，不再重登
+    func testLateRecoveryReusesFreshToken() async throws {
+        let scuAuth = await makeScuAuthReady()
+        let qe = XscQeAuth(scuAuth: scuAuth, secure: InMemorySecureStore())
+        let issued = stubSsoIssuingFreshTokens()
+        let stale = try await qe.getToken()
+
+        let first = await qe.recoverExpiredSession(failedToken: stale)
+        let late = await qe.recoverExpiredSession(failedToken: stale)
+        XCTAssertTrue(first)
+        XCTAssertTrue(late)
+        XCTAssertEqual(issued(), 2)
+    }
+
     // MARK: - QeApiService（token 获取 + 401 单次重放）
 
     func testApiServiceRetriesOnceOn401() async throws {

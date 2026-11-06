@@ -65,6 +65,13 @@ L1  各 API 服务（ZhjwApiService、WfwApiService 等）
 - 权威规范：Flutter 版 `docs/architecture/authentication.md` 的 16 条不变量（single-flight、principal 绑定、登出代次、有限重试等）必须完整保留
 - `Core/Auth/AuthCoordinator.swift` 是协调中枢；`AuthLogger` 记录认证事件
 - 测试基准：`SubsystemAuthTests`、`ScuAuthTests`、`CookieClientTests` 等，改动认证代码后必跑
+- **登录与自动登录的四处移植缺口（2026-11-06 修，用户反馈「开 App 进综测显示未登录，去『我的』页看是已登录，回来又好了」）**：
+  - **冷启动会话恢复**：token 过了本地 1 小时 TTL 时，`AppEnvironment.resumeScuSession()`（single-flight）先用留存 token 重新 session/save（开了自动登录走 `scuAuth.refresh()`，没开走 `revalidateStoredToken()`，都不要密码、不走验证码，模拟器实测 110ms），不行再凭据 + OCR 自动登录。期间 `AuthBus.isRestoringSession` 为 true（初值 true，启动序列跑完才清），页面显示「正在登录…」。Flutter 版有 `isAutoLoggingIn`，移植时丢了，页面当场判「未登录」
+  - **页面登录门**（`App/ScuSessionGate.swift`）：加载前 `guard await environment.scuSessionReady()`（等会话恢复落地；上次续期因网络失败时按需再试，15 秒冷却），认证类错误用 `environment.isSignedOut(after:)` 决定写「未登录」还是显示可重试的错误（子系统 SSO 被拒时统一认证仍可用），`.onScuSignIn { … }` 在登录态变为可用时重新加载，「未登录」占位统一用 `ScuLoginRequiredView`（带「登录」按钮）。**页面里经 `environment.authBus.scuState` 读登录态不会随之刷新**（AppEnvironment 不转发 AuthBus 的变化）：要么 `@EnvironmentObject authBus`，要么走上面这套。新页面照此接，不要再写 `scuState == .ready` 判断
+  - **子系统重放前要作废缓存**：`withAuthRetry(self.auth) { … }`（`CookieClientAuth` 重载）对应 Dart `retryOnUnauthenticated(…, invalidate: _auth.invalidate)`；移植时 28 个调用点全漏了 invalidate，子站会话在 TTL 内被服务端回收后重放拿到的还是同一个过期 cookie，页面一直报未登录。不要再用只传 getClient 闭包的旧形式
+  - **综测 / 第二课堂 token 过期恢复是 single-flight**（`recoverExpiredSession(failedToken:)`，对应 Dart `_reLoginFuture`）：综测首页三个接口并行，存着的 token 过期时同时 401，原先每次恢复都把代次 +1、后来的作废先来的，首页报「综测登录已过期，重新登录失败」（模拟器实测复现）。`failedToken` 与当前 token 不同时说明别的请求已恢复，直接重放
+  - 续期失败归类 `ScuAuth.lastRenewalFailure`：rest_token 有 2xx/4xx 应答 = `.rejected`（密码错误、token 被拒），验证码连续识别失败 = `.captcha`，其余（取验证码/公钥失败、传输错误、网关 5xx）= `.network`。**只有 `.network` 会在页面需要登录、App 回到前台时自动再试**；密码被拒不再试（错误密码反复尝试可能触发风控），主动登出清空、不会被重试登录回来
+  - 验证方法：`xcrun simctl spawn <UDID> defaults write <容器>/Library/Preferences/io.github.ClapEcho233.BugaoshanSwift scu_login_timestamp -int <两小时前>` 把本地 TTL 拨过期（续期成功后会写回当前时刻，无需复原），再 `simctl openurl … bugaoshan://open/qe` 冷启动直达综测，按 0.6 秒截图 + `log stream --level info --predicate 'subsystem == "io.github.ClapEcho233.BugaoshanSwift"'` 看续期路径。综测 token 本身过期的情形（并发恢复）无法在主模拟器上人为制造，靠 `XscQeTests.testConcurrentRecoveriesShareOneSso` 兜住。另：单测宿主就是 App 本体，跑测试时会用模拟器里的真实登录态续期一次
 
 ### 目录结构
 
@@ -97,7 +104,7 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 UI 约定「小组
 - **CookieClient 语义复刻 Dart 版**：内存 per-host cookie jar、手动重定向（≤10 跳）、跨源敏感头剥离；有 `StubURLProtocol` 单测基准
 - **日志与错误文案里的 URL 一律先过 `AuthLogRedactor.redactURL`**（2026-10-25，排查时发现 SSO 跳转日志带 id_token/access_token JWT——含姓名、手机号、邮箱——以及 CAS ticket、OAuth code，而认证日志可在开发者页导出分享）：只留 scheme://host/path，丢 userinfo 与 `;jsessionid` 矩阵参数，query/fragment 只留参数名、值换成 `***`；只记 host + path 时用 `redactedPath`（`URL.path` 含 `;jsessionid=…`）。与 Go 版 `server/internal/httpclient` 的 `RedactURL` 同一口径、同一组测试向量（`CookieClientTests` ↔ `redact_test.go`），改一侧同步另一侧。`AuthLogRedactor.apply` 的规则只是兜底（已知参数名 ticket/code/state/*token/jsessionid、裸 JWT），不能替代 redactURL
 - 网络解析（zhjw 教务 HTML+AJAX JSON 混合）需 fixture 测试；周次/节次解析规则以 `docs/notes/data-model-map.md` 第 3 节为单一事实来源
-- 页面模式约定：登录门（未登录占位/自动登录中）→ loading → 错误重试 → 数据；**有缓存时刷新失败保留旧数据**
+- 页面模式约定：登录门（未登录占位/自动登录中，见「三层认证」末条的 `ScuSessionGate`）→ loading → 错误重试 → 数据；**有缓存时刷新失败保留旧数据**
 - **时间一律按北京时间换算成绝对时刻再比较**（`Core/Utilities/BeijingTime.swift`，固定 UTC+8；用户要求「用 UTC 时间而不是只看时间数字」）：学校的日期串（开学日/校历/考试日 yyyy-MM-dd）、节次表 HH:mm、二课/综测等服务端时间都是北京钟面时间。`ScheduleConfig.parseDate/formatDate`、`Date.dartWeekday/startOfDay/days(since:)`、`currentSection`、`sectionInterval`、`ExamInfo.interval`、`CcylSignDate.parse` 均已按北京日历实现；**不要**用 `Calendar.current`、`TimeZone.current`、不设时区的 `DateFormatter` 或 `Date.formatted()` 处理学校时间（展示用 `BeijingTime.format` / `Date.FormatStyle….beijingTime`）。根视图注入了 `.environment(\.timeZone, BeijingTime.timeZone)`，DatePicker 等系统控件也按北京日历取值；小组件不共享 App 代码，用自己的 `schoolCalendar`。本机模拟器跟随 Mac 时区（UTC-7），时区类 bug 在模拟器上就能复现；单测切 `NSTimeZone.default` 到东西两侧外国时区验证（`BeijingTimeTests`）
 - 校历事件 `isActive/isFinished`、学期 `isDateInSemester` 按北京「日」比较（传任意时刻都行）：早先与末日零点比较，末日白天被误判为已结束
 - **「某天属于第几教学周」只有一个口径：`ScheduleConfig.teachingWeek(of:semesterStart:)`**（静态版供校历复用；实例版 `teachingWeek(of:)` 不钳制，`getCurrentWeek` = 它钳到 ≥1），是 `dateForCourseDay` 的逆映射——教务把周日挂到下一个周一所在的周。主页、课表页「本周/当前第 N 周/未开学」、网格今天高亮、校历页「当前第 N 周」（`AcademicCalendarSemester.getCurrentWeek(on:)`，1...totalWeeks 外返回 nil）都用它；小组件不共享代码，`computeTeachingWeek` 是同一公式的复制（改一侧必须同步另一侧）。**不要**再用「距开学天数 / 7 + 1」：周一开学的学期（如 2026 秋 08-31）每个周日会少算一周，周日显示的是另一天的课；周日开学的学期两种算法恰好一致，所以老测试没暴露

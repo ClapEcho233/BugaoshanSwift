@@ -584,11 +584,7 @@ struct OnlineImportPage: View {
     }
 
     private func loadSemesters() async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             errorMessage = String(localized: "请先登录统一身份认证")
             return
         }

@@ -35,6 +35,9 @@ final class ClassroomStore: ObservableObject {
     // MARK: 依赖与缓存
 
     private var api: ZhjwApiService?
+    /// 认证类错误时统一认证是否已不可用（AppEnvironment.isSignedOut）：只有这时才显示「未登录」，
+    /// 教务 SSO 被拒而统一认证仍可用时按加载失败显示、可重试
+    private var isSignedOut: (@MainActor (Error) async -> Bool)?
     private var cache: [QueryKey: QueryEntry] = [:]
 
     struct QueryKey: Hashable, Sendable {
@@ -50,10 +53,16 @@ final class ClassroomStore: ObservableObject {
     }
 
     /// 绑定 zhjw 认证（页面 task 阶段调用一次；重复调用无副作用）
-    func attach(auth: SsoRelayAuth) {
+    func attach(auth: SsoRelayAuth, isSignedOut: @escaping @MainActor (Error) async -> Bool) {
         if api == nil {
             api = ZhjwApiService(auth: auth)
+            self.isSignedOut = isSignedOut
         }
+    }
+
+    private func needsLogin(after error: Error) async -> Bool {
+        guard let isSignedOut else { return Self.describe(error).needsLogin }
+        return await isSignedOut(error)
     }
 
     // MARK: - 索引加载
@@ -76,11 +85,11 @@ final class ClassroomStore: ObservableObject {
             indexLoaded = true
             indexLoading = false
         } catch {
+            let signedOut = await needsLogin(after: error)
             guard generation == indexGeneration else { return }
             indexLoading = false
-            let (message, needsLogin) = Self.describe(error)
-            indexNeedsLogin = needsLogin
-            indexError = message
+            indexNeedsLogin = signedOut
+            indexError = Self.describe(error).message
         }
     }
 
@@ -167,11 +176,11 @@ final class ClassroomStore: ObservableObject {
             if let entry = cache[key] {
                 entry.task = nil
             }
+            let signedOut = await needsLogin(after: error)
             guard currentKey == key else { return }
-            let (message, needsLogin) = Self.describe(error)
             queryLoading = false
-            queryNeedsLogin = needsLogin
-            queryError = message   // 保留 queryResult（有缓存时刷新失败保留旧数据）
+            queryNeedsLogin = signedOut
+            queryError = Self.describe(error).message   // 保留 queryResult（有缓存时刷新失败保留旧数据）
         }
     }
 

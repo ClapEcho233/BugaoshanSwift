@@ -41,6 +41,13 @@ final class AppEnvironment: ObservableObject {
     @Published var startupError: String?
     /// bootstrap 是否已执行（幂等保护：init 触发 + RootView task 兑底不双跑）
     private var didBootstrap = false
+    /// init 里起跑的启动序列：页面经 scuSessionReady() 等其中的会话恢复落地
+    private var bootstrapTask: Task<Void, Never>?
+    /// 进行中的统一认证会话恢复（冷启动、网络失败后按需重试共用；MainActor 上串行即 single-flight）
+    private var sessionResumeTask: Task<Void, Never>?
+    /// 上次会话恢复结束的时刻：网络失败后按需重试的冷却起点
+    private var lastSessionResumeAt: Date?
+    private static let sessionRetryCooldown: TimeInterval = 15
 
     func clearStartupError() {
         startupError = nil
@@ -125,7 +132,7 @@ final class AppEnvironment: ObservableObject {
         // 启动序列尽早起跑：与首帧渲染/场景建立重叠执行（DB 打开 + 认证恢复
         // 均为 IO 型等待，不占主线程）；依赖构造顺序不变，仅前移触发时机。
         // RootView.task 仍兑底调用（幂等，见 didBootstrap）。
-        Task { await self.bootstrap() }
+        bootstrapTask = Task { await self.bootstrap() }
     }
 
     /// 启动序列（DB 打开 + 认证恢复）；失败降级。幂等：重复调用直接返回。
@@ -142,32 +149,118 @@ final class AppEnvironment: ObservableObject {
             await zhhqAuth.restoreFromStorage()
             await qeAuth.restoreFromStorage()
             authLogger.i("App", "boot: auth restored")
+            // token 过期/缺失时续期或自动登录（几百毫秒到数秒），页面在此期间显示「正在登录…」。
+            // 二课自动签到放在其后：它要用统一认证，提前起跑会与这里的自动登录各登一次
+            await resumeScuSession()
             await ccylAutoSign.startIfNeeded()
-            if await scuAuth.isReady {
-                // 冷启动恢复后：预热子系统 + 拉取用户资料
-                authCoordinator.warmUpAllInBackground()
-                Task { await self.fetchUserInfo() }
-            } else if await scuAuth.isAutoLoginEnabled {
-                // token 过期/缺失 → 自动登录重建会话（对应 Dart HomePage._attemptAutoLogin：
-                // 未登录即尝试 autoLogin，其内部自检开关与凭据），否则整个 app 静默未登录。
-                // OCR 模型预热与验证码网络请求并行，模型首次加载不叠加在登录路径上。
-                Task.detached(priority: .utility) { DdddOcrRecognizer.warmUp() }
-                Task {
-                    do {
-                        if try await self.scuAuth.autoLogin() {
-                            self.authCoordinator.warmUpAllInBackground()
-                            await self.fetchUserInfo()
-                        }
-                    } catch {
-                        self.authLogger.w("App", "cold-start autoLogin failed: \(error)")
-                    }
-                }
-            }
         } catch {
             didBootstrap = false   // 允许降级页重试
+            authBus.isRestoringSession = false
             startupError = String(localized: "启动失败：\(error.localizedDescription)")
             authLogger.e("App", "bootstrap failed: \(error)")
         }
+    }
+
+    // MARK: - 统一认证会话恢复与页面登录门
+
+    /// 恢复统一认证会话（single-flight）：已可用直接返回；本机留着 token 时先用它重新 session/save
+    /// （不要密码、不走验证码），不行再凭据 + OCR 自动登录（需开启自动登录）。
+    /// 期间 authBus.isRestoringSession 为 true，页面显示「正在登录…」而不是「未登录」
+    private func resumeScuSession() async {
+        if let task = sessionResumeTask {
+            await task.value
+            return
+        }
+        let task = Task { await self.performSessionResume() }
+        sessionResumeTask = task
+        await task.value
+        sessionResumeTask = nil
+        lastSessionResumeAt = Date()
+    }
+
+    private func performSessionResume() async {
+        authBus.isRestoringSession = true
+        let signedIn = await signInFromStoredSession()
+        // ScuAuth 经异步跳转回写 scuState：先按 actor 当前状态同步一次再撤掉「正在登录」，
+        // 免得两者之间露出一帧「未登录」
+        authBus.scuState = await scuAuth.state
+        authBus.isRestoringSession = false
+        if signedIn {
+            didSignIn()
+        }
+    }
+
+    private func signInFromStoredSession() async -> Bool {
+        if await scuAuth.isReady { return true }
+        let autoLoginEnabled = await scuAuth.isAutoLoginEnabled
+        if await scuAuth.hasStoredToken {
+            guard autoLoginEnabled else {
+                return await scuAuth.revalidateStoredToken()
+            }
+            // 与运行中 TTL 过期同一条续期路径（single-flight）：先用现有 token 重新绑定，失败再凭据自动登录
+            Self.warmUpOcr()
+            do {
+                return try await scuAuth.refresh()
+            } catch {
+                authLogger.w("App", "session resume: refresh failed: \(error)")
+                return false
+            }
+        }
+        // 没有 token → 自动登录重建会话（对应 Dart HomePage._attemptAutoLogin），否则整个 app 未登录
+        guard autoLoginEnabled else { return false }
+        Self.warmUpOcr()
+        do {
+            return try await scuAuth.autoLogin()
+        } catch {
+            authLogger.w("App", "session resume: autoLogin failed: \(error)")
+            return false
+        }
+    }
+
+    /// OCR 模型预热与验证码网络请求并行，模型首次加载不叠加在登录路径上
+    private static func warmUpOcr() {
+        Task.detached(priority: .utility) { DdddOcrRecognizer.warmUp() }
+    }
+
+    /// 统一认证登录成功后（冷启动恢复、自动登录、登录页登录）：预热子系统、拉取用户资料、恢复二课自动签到
+    func didSignIn() {
+        authCoordinator.warmUpAllInBackground()
+        Task { await self.fetchUserInfo() }
+        Task { await self.ccylAutoSign.startIfNeeded() }
+    }
+
+    /// 页面加载前的登录门：等冷启动的会话恢复（续期/自动登录）落地再判断，返回统一认证是否可用。
+    /// 2026-11-06 用户反馈：冷启动时 token 过了 1 小时 TTL 要自动登录，这期间进综测，页面当场判
+    /// 「未登录」，而且只在 .task 里加载一次，自动登录完成也不刷新；去「我的」页看是已登录，回来才正常。
+    /// 上次续期因网络失败（离线、超时、网关 5xx）没成功时按需再试一次（15 秒冷却）
+    func scuSessionReady() async -> Bool {
+        await bootstrapTask?.value
+        if let task = sessionResumeTask {
+            await task.value
+        }
+        if await scuAuth.isReady { return true }
+        await retryStalledSessionResume()
+        return await scuAuth.isReady
+    }
+
+    /// 续期因网络失败没成功时再试（页面需要登录、App 回到前台时调用）。密码被拒、验证码连续识别失败、
+    /// 主动登出都不再试：错误密码反复尝试可能触发风控
+    func retryStalledSessionResume() async {
+        guard sessionResumeTask == nil, startupError == nil, didBootstrap else { return }
+        guard !(await scuAuth.isReady), await scuAuth.lastRenewalFailure == .network else { return }
+        if let last = lastSessionResumeAt, Date().timeIntervalSince(last) < Self.sessionRetryCooldown {
+            return
+        }
+        authLogger.i("App", "session resume: retrying after network failure")
+        await resumeScuSession()
+    }
+
+    /// 加载失败是认证类错误时，是否该显示「未登录」：只有统一认证本身不可用才算。
+    /// 子系统 SSO 被拒、子站会话重建失败而统一认证仍可用时显示错误、可重试——
+    /// 否则页面写「未登录」，「我的」页却是已登录
+    func isSignedOut(after error: Error) async -> Bool {
+        guard let error = error as? SCUError, error.isUnauthenticated else { return false }
+        return !(await scuAuth.isReady)
     }
 
     /// 把小组件要用、又不在共享数据库里的数据同步到 App Group（升级前的考表缓存、电费房间

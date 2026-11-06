@@ -71,6 +71,9 @@ struct PlanCompletionPage: View {
                 await load(force: false)
             }
         }
+        .onScuSignIn {
+            if needsLogin { await load(force: true) }
+        }
     }
 
     // MARK: 分区
@@ -163,12 +166,7 @@ struct PlanCompletionPage: View {
     @ViewBuilder
     private func stateOverlay(hits: [PlanOutline.SearchHit]) -> some View {
         if needsLogin {
-            ContentUnavailableView {
-                Label("未登录", systemImage: "person.badge.key")
-            } description: {
-                Text("请先在「我的」页面完成统一身份认证登录")
-            }
-            .stateOverlayBackground()
+            ScuLoginRequiredView()
         } else if !hasLoaded {
             if let errorMessage, !isLoading {
                 ContentUnavailableView {
@@ -234,11 +232,7 @@ struct PlanCompletionPage: View {
     }
 
     private func load(force: Bool) async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
@@ -254,7 +248,12 @@ struct PlanCompletionPage: View {
             errorMessage = nil
             isRateLimited = false
         } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
+            // 统一认证仍可用（子系统 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                errorMessage = error.localizedDescription
+            }
         } catch let error as SCUError where error == .rateLimited {
             // 有缓存时保留旧数据，只提示
             errorMessage = String(localized: "请勿频繁刷新，请稍后再试")

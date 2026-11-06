@@ -145,9 +145,11 @@ let serviceAppCatalog: [ServiceAppInfo] = [
 // MARK: - 办事大厅入口页（service_hall_page.dart）
 
 struct ServiceHallPage: View {
-    @EnvironmentObject private var environment: AppEnvironment
+    /// 直接观察 AuthBus：经 environment.authBus 读登录态不会随之刷新（AppEnvironment 不转发 AuthBus 的变化），
+    /// 冷启动自动登录完成后入口页会一直停在「未登录」
+    @EnvironmentObject private var authBus: AuthBus
 
-    private var isLoggedIn: Bool { environment.authBus.scuState == .ready }
+    private var isLoggedIn: Bool { authBus.scuState == .ready }
 
     var body: some View {
         Group {
@@ -172,7 +174,7 @@ struct ServiceHallPage: View {
                     }
                 }
             } else {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
+                ScuLoginRequiredView()
             }
         }
         .navigationTitle("办事大厅")
@@ -239,8 +241,7 @@ struct ServiceFormPage: View {
         // 原先按「没在加载且没有表单」判失败，推入后先闪一下「表单加载失败」
         Group {
             if needsLogin {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
-                    .stateOverlayBackground()
+                ScuLoginRequiredView()
             } else if holder.schema != nil && holder.controller != nil {
                 formBody
             } else if schemaLoadFailed && !schemaLoading {
@@ -262,6 +263,9 @@ struct ServiceFormPage: View {
             if !schemaLoading && holder.schema == nil {
                 await loadSchema()
             }
+        }
+        .onScuSignIn {
+            if needsLogin { await loadSchema() }
         }
         .alert(
             "提示",
@@ -445,20 +449,20 @@ struct ServiceFormPage: View {
                 }
             }
             await loadDataSources()
-        } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
         } catch {
-            AuthLogger.shared.e("SERVICE", "Schema load failed: \(error.localizedDescription)")
-            schemaLoadFailed = true
+            // 统一认证仍可用（办事大厅 SSO 被拒等）时按加载失败处理、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                AuthLogger.shared.e("SERVICE", "Schema load failed: \(error.localizedDescription)")
+                schemaLoadFailed = true
+            }
         }
     }
 
     private func ensureReady() async -> Bool {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        if !ready { needsLogin = true }
+        let ready = await environment.scuSessionReady()
+        needsLogin = !ready
         return ready
     }
 
@@ -487,7 +491,7 @@ struct ServiceFormPage: View {
     private func loadRegions() async {
         guard regions.isEmpty else { return }
         var data: [Any]?
-        if environment.authBus.scuState == .ready {
+        if await environment.scuSessionReady() {
             data = try? await api.fetchProvinces()
         }
         if data == nil || data!.isEmpty {
@@ -985,8 +989,7 @@ struct MyApplicationsPage: View {
         //（task 还在 await 登录态）也算加载中，否则推入后先闪一下「暂无申请记录」
         Group {
             if needsLogin {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
-                    .stateOverlayBackground()
+                ScuLoginRequiredView()
             } else if !hasLoaded && (isLoading || errorMessage == nil) {
                 ProgressView("加载中…")
                     .stateOverlayBackground()
@@ -1017,6 +1020,9 @@ struct MyApplicationsPage: View {
             if !hasLoaded {
                 await load(force: false)
             }
+        }
+        .onScuSignIn {
+            if needsLogin { await load(force: true) }
         }
         .pageRefreshable {
             await load(force: true)
@@ -1076,14 +1082,11 @@ struct MyApplicationsPage: View {
     }
 
     private func load(force: Bool) async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
+        needsLogin = false
         if !force && hasLoaded { return }
         isLoading = true
         defer { isLoading = false }
@@ -1091,10 +1094,13 @@ struct MyApplicationsPage: View {
             items = try await api.fetchMyApplications(status: 0)
             hasLoaded = true
             errorMessage = nil
-        } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            // 统一认证仍可用（办事大厅 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            }
         }
     }
 }

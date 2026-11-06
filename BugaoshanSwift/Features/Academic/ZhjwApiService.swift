@@ -47,7 +47,7 @@ struct ZhjwApiService {
 
     /// GET / → 第N周；假期返回 nil
     func fetchCurrentWeek() async throws -> Int? {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let resp = try await $0.send(
                 HTTPRequest(method: "GET", url: self.base, headers: self.htmlHeaders))
             let body = resp.bodyString
@@ -71,7 +71,7 @@ struct ZhjwApiService {
 
     /// GET calendarSemesterCurriculum/index → [(value, label)]
     func fetchSemesters() async throws -> [(value: String, label: String)] {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let url = self.base.appendingPathComponent("student/courseSelect/calendarSemesterCurriculum/index")
             let resp = try await $0.send(HTTPRequest(method: "GET", url: url, headers: self.htmlHeaders))
             let body = resp.bodyString
@@ -106,7 +106,7 @@ struct ZhjwApiService {
 
     /// POST thisSemesterCurriculum/ajaxStudentSchedule/callback form planCode=<>
     func fetchJwxtSchedule(planCode: String) async throws -> String {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let url = self.base.appendingPathComponent("student/courseSelect/thisSemesterCurriculum/ajaxStudentSchedule/callback")
             let form = "planCode=\(FormEncoding.encode(planCode))"
             let resp = try await $0.send(HTTPRequest(
@@ -132,7 +132,7 @@ struct ZhjwApiService {
     // MARK: - 成绩（两步：index HTML 提取 callback URL → GET JSON）
 
     func fetchScores(kind: ScoreKind) async throws -> [String: Any] {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let index = kind == .passing
                 ? "student/integratedQuery/scoreQuery/allPassingScores/index"
                 : "student/integratedQuery/scoreQuery/schemeScores/index"

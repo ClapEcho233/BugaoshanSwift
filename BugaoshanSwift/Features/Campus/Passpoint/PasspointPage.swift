@@ -23,7 +23,7 @@ struct PasspointPage: View {
     var body: some View {
         Group {
             if needsLogin {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
+                ScuLoginRequiredView()
             } else {
                 list
             }
@@ -51,6 +51,9 @@ struct PasspointPage: View {
             if !hasLoaded {
                 await load(force: false)
             }
+        }
+        .onScuSignIn {
+            if needsLogin { await load(force: true) }
         }
         .pageRefreshable {
             await load(force: true)
@@ -145,11 +148,7 @@ struct PasspointPage: View {
     }
 
     private func load(force: Bool) async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
@@ -166,7 +165,12 @@ struct PasspointPage: View {
             hasLoaded = true
             loadErrorMessage = nil
         } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
+            // 统一认证仍可用（子系统 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                loadErrorMessage = error.localizedDescription
+            }
         } catch {
             loadErrorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }

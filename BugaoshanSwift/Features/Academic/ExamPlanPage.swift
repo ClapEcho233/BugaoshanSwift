@@ -24,8 +24,7 @@ struct ExamPlanPage: View {
                 // 此时列表无行、画的是白底，各分支自带分组底色（否则加载中白底、考试回来变灰底）
                 PullRefreshReader { pulling in
                     if needsLogin {
-                        ContentUnavailableView("未登录", systemImage: "person.badge.key")
-                            .stateOverlayBackground()
+                        ScuLoginRequiredView()
                     } else if let errorMessage, exams.isEmpty {
                         ContentUnavailableView {
                             Label("加载失败", systemImage: "exclamationmark.triangle")
@@ -72,6 +71,9 @@ struct ExamPlanPage: View {
                 if !hasLoaded {
                     await load()
                 }
+            }
+            .onScuSignIn {
+                if needsLogin { await load() }
             }
             .pageRefreshable {
                 await load()
@@ -150,11 +152,7 @@ struct ExamPlanPage: View {
             return
         }
         #endif
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
@@ -170,7 +168,12 @@ struct ExamPlanPage: View {
             // 同步主页「近期考试」缓存
             environment.examSchedule.update(exams, owner: await environment.scuAuth.principal)
         } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
+            // 统一认证仍可用（子系统 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                errorMessage = error.localizedDescription
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

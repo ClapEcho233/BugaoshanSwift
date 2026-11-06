@@ -300,12 +300,135 @@ final class ScuAuthTests: XCTestCase {
         XCTAssertFalse(ok)
     }
 
+    // MARK: - 续期失败归类（决定能否按需再试，见 AppEnvironment.retryStalledSessionResume）
+
+    func testAutoLoginPasswordErrorIsRejected() async throws {
+        await auth.saveCredentials(username: "u1", password: "wrong")
+        transport.addJson(url: "one_time_login/captcha", body: #"{"data":{"code":"cap","captcha":"aGVsbG8="}}"#)
+        transport.addJson(url: "sm2_key", body: #"{"data":{"publicKey":"\#(Self.stubPublicKeyBase64)","code":"sm2code"}}"#)
+        transport.addJson(url: "rest_token", status: 400, body: #"{"message":"用户名或密码错误"}"#)
+
+        let ok = try await auth.autoLogin()
+        XCTAssertFalse(ok)
+        let failure = await auth.lastRenewalFailure
+        XCTAssertEqual(failure, .rejected, "密码被拒不能归为网络类：否则会拿错误密码反复重试")
+    }
+
+    func testAutoLoginCaptchaUnreachableIsNetwork() async throws {
+        await auth.saveCredentials(username: "u1", password: "pw1")
+        // 没有任何桩：取验证码即失败（等同离线/超时）
+        let ok = try await auth.autoLogin()
+        XCTAssertFalse(ok)
+        let failure = await auth.lastRenewalFailure
+        XCTAssertEqual(failure, .network)
+    }
+
+    func testAutoLoginGateway5xxIsNetwork() async throws {
+        await auth.saveCredentials(username: "u1", password: "pw1")
+        transport.addJson(url: "one_time_login/captcha", body: #"{"data":{"code":"cap","captcha":"aGVsbG8="}}"#)
+        transport.addJson(url: "sm2_key", body: #"{"data":{"publicKey":"\#(Self.stubPublicKeyBase64)","code":"sm2code"}}"#)
+        transport.addJson(url: "rest_token", status: 502, body: "<html>Bad Gateway</html>")
+
+        let ok = try await auth.autoLogin()
+        XCTAssertFalse(ok)
+        let failure = await auth.lastRenewalFailure
+        XCTAssertEqual(failure, .network)
+    }
+
+    func testAutoLoginCaptchaExhaustedIsCaptcha() async throws {
+        await auth.saveCredentials(username: "u1", password: "pw1")
+        for _ in 0..<3 {
+            transport.addJson(url: "one_time_login/captcha", body: #"{"data":{"code":"cap","captcha":"aGVsbG8="}}"#)
+            transport.addJson(url: "sm2_key", body: #"{"data":{"publicKey":"\#(Self.stubPublicKeyBase64)","code":"sm2code"}}"#)
+            transport.addJson(url: "rest_token", status: 400, body: #"{"message":"invalid_captcha"}"#)
+        }
+        _ = try await auth.autoLogin()
+        let failure = await auth.lastRenewalFailure
+        XCTAssertEqual(failure, .captcha)
+    }
+
+    func testSuccessfulLoginClearsRenewalFailure() async throws {
+        await auth.saveCredentials(username: "u1", password: "pw1")
+        _ = try await auth.autoLogin()   // 无桩 → 网络类失败
+        stubLoginSuccess()
+        let ok = try await auth.autoLogin()
+        XCTAssertTrue(ok)
+        let failure = await auth.lastRenewalFailure
+        XCTAssertNil(failure)
+    }
+
+    // MARK: - 冷启动只用留存的 token 恢复（revalidateStoredToken）
+
+    private func restoreStaleToken() async throws {
+        await secure.write(StorageKeys.scuAccessToken, "tok")
+        let binding: [String: String] = [
+            "principal": "user1",
+            "tokenFingerprint": tokenFingerprint("tok"),
+        ]
+        await secure.write(
+            StorageKeys.scuPrincipalBinding,
+            String(data: try JSONSerialization.data(withJSONObject: binding), encoding: .utf8)!
+        )
+        await defaults.setInt(StorageKeys.scuLoginTimestamp, Int(Date().timeIntervalSince1970) - 7200)
+        await auth.restoreFromStorage()
+    }
+
+    func testRevalidateStoredTokenRestoresSession() async throws {
+        try await restoreStaleToken()
+        StubURLProtocol.handler = { _ in (200, [:], Data(#"{"success":true}"#.utf8)) }
+
+        let ok = await auth.revalidateStoredToken()
+        XCTAssertTrue(ok)
+        let state = await auth.state
+        XCTAssertEqual(state, .ready)
+        let expired = await auth.isExpired
+        XCTAssertFalse(expired, "成功后重置本地 TTL")
+        let principal = await auth.principal
+        XCTAssertEqual(principal, "user1")
+        // 不走验证码登录
+        XCTAssertTrue(transport.recordedRequests.isEmpty)
+    }
+
+    func testRevalidateStoredTokenRejectedDoesNotLogInWithPassword() async throws {
+        try await restoreStaleToken()
+        await auth.saveCredentials(username: "u1", password: "pw1")
+        stubLoginSuccess()
+        StubURLProtocol.handler = { _ in (401, [:], Data()) }
+
+        let ok = await auth.revalidateStoredToken()
+        XCTAssertFalse(ok)
+        let state = await auth.state
+        XCTAssertEqual(state, .unknown, "失败不改状态（不置 expired、不弹会话过期）")
+        XCTAssertTrue(transport.recordedRequests.isEmpty, "只试 token，不接着凭据登录")
+        let failure = await auth.lastRenewalFailure
+        XCTAssertEqual(failure, .rejected)
+    }
+
+    func testRevalidateStoredTokenNetworkErrorIsNetwork() async throws {
+        try await restoreStaleToken()
+        StubURLProtocol.handler = { _ in nil }   // 连接错误
+
+        let ok = await auth.revalidateStoredToken()
+        XCTAssertFalse(ok)
+        let failure = await auth.lastRenewalFailure
+        XCTAssertEqual(failure, .network)
+    }
+
+    func testRevalidateWithoutTokenReturnsFalse() async throws {
+        let ok = await auth.revalidateStoredToken()
+        XCTAssertFalse(ok)
+        XCTAssertTrue(StubURLProtocol.recordedRequests.isEmpty)
+    }
+
     // MARK: - 登出
 
     func testLogoutClearsEverything() async throws {
         stubLoginSuccess()
         try await auth.login(username: "20230001", password: "pw", captchaCode: "c", captchaText: "t")
         await auth.saveCredentials(username: "u", password: "p")
+        _ = try await auth.autoLogin()   // 登录桩已用完 → 记一次网络类失败
+        let failureBeforeLogout = await auth.lastRenewalFailure
+        XCTAssertEqual(failureBeforeLogout, .network)
 
         await auth.logout()
         let state = await auth.state
@@ -319,6 +442,9 @@ final class ScuAuthTests: XCTestCase {
         // 登出不动凭据（记住密码保留，由设置页管理）
         let creds = await auth.getSavedCredentials()
         XCTAssertNotNil(creds)
+        // 主动登出后不能被「网络失败后按需重试」重新登录回来
+        let failure = await auth.lastRenewalFailure
+        XCTAssertNil(failure)
 
         // 登出后 getClient → 未登录
         do {

@@ -226,8 +226,7 @@ final class ScuLoginViewModel: ObservableObject {
             } else {
                 await environment.scuAuth.clearCredentials()
             }
-            environment.authCoordinator.warmUpAllInBackground()
-            Task { await environment.fetchUserInfo() }
+            environment.didSignIn()
             result = .success
         } catch {
             // 验证码已消耗，刷新；但错误提示要在刷新后再回填，

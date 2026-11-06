@@ -132,7 +132,7 @@ extension ZhjwApiService {
     /// 3. zNodes 明确为空数组 → 账号无方案，返回 []；
     /// 4. 结构异常：登录页 → 重认证；其余抛 service（避免重 SSO 风暴触发限流）。
     func fetchPlanCompletion() async throws -> [PlanCompletionPlan] {
-        try await withAuthRetry({ try await self.auth.getClient() }) { client in
+        try await withAuthRetry(self.auth) { client in
             let indexUrl = URL(string: "\(Constants.zhjwBase)/student/integratedQuery/planCompletion/index")!
             let resp = try await client.send(HTTPRequest(method: "GET", url: indexUrl, headers: self.htmlHeaders))
             let body = resp.bodyString

@@ -16,17 +16,16 @@ struct QePage: View {
     @State private var participated: [QeActivityItem] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var needsLogin = false
 
     private var api: QeApiService {
         QeApiService(auth: environment.qeAuth)
     }
 
-    private var isLoggedIn: Bool { environment.authBus.scuState == .ready }
-
     var body: some View {
         // 单一稳定 List + 状态覆盖层：加载/失败切换不重建导航栏
         List {
-            if isLoggedIn, let index {
+            if !needsLogin, let index {
                 if index.needsReportConfirm {
                     Section {
                         NavigationLink {
@@ -85,13 +84,8 @@ struct QePage: View {
         }
         .listStyle(.insetGrouped)
         .overlay {
-            if !isLoggedIn {
-                ContentUnavailableView {
-                    Label("未登录", systemImage: "person.badge.key")
-                } description: {
-                    Text("请先登录统一身份认证后查看综测")
-                }
-                .background(Color(.systemGroupedBackground))
+            if needsLogin {
+                ScuLoginRequiredView("请先登录统一身份认证后查看综测")
             } else if index == nil {
                 ListStateOverlay(
                     isLoading: isLoading || errorMessage == nil,
@@ -105,6 +99,9 @@ struct QePage: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if index == nil { await load() }
+        }
+        .onScuSignIn {
+            if !isLoading, needsLogin || index == nil { await load() }
         }
     }
 
@@ -178,10 +175,15 @@ struct QePage: View {
     }
 
     private func load() async {
-        guard isLoggedIn else { return }
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
+        // 冷启动自动登录中不当场判未登录：等会话恢复落地
+        guard await environment.scuSessionReady() else {
+            needsLogin = true
+            return
+        }
+        needsLogin = false
         do {
             // 首页、最新学年报告、已参与活动并行；后两者失败不影响首页
             async let indexTask = api.getIndex()
@@ -199,8 +201,10 @@ struct QePage: View {
                 }
             }
         } catch {
-            // 有旧数据时保留，仅首次失败显示错误页
-            if index == nil {
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else if index == nil {
+                // 有旧数据时保留，仅首次失败显示错误页
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             }
         }

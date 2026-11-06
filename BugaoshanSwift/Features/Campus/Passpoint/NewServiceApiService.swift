@@ -87,7 +87,7 @@ struct NewServiceApiService {
 
     /// 无感设备列表：GET /newservice/site/passpoint/query-user-mab-info?limit=100
     func fetchDevices(limit: Int = 100) async throws -> [PasspointDevice] {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             var components = URLComponents(
                 string: "\(Self.base.absoluteString)\(Self.basePath)/site/passpoint/query-user-mab-info"
             )!
@@ -102,7 +102,7 @@ struct NewServiceApiService {
 
     /// 校园网账户信息：GET /newservice/site/passpoint/query-user
     func fetchUserInfo() async throws -> PasspointUserInfo? {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = URL(string: "\(Self.base.absoluteString)\(Self.basePath)/site/passpoint/query-user")!
             let resp = try await $0.send(HTTPRequest(method: "GET", url: url, headers: self.jsonHeaders))
             return try self.decodeResponse(resp.bodyString, statusCode: resp.statusCode)
@@ -115,7 +115,7 @@ struct NewServiceApiService {
 
     /// 添加无感设备。defaultServiceName 空串 = 校园网出口；macExpireTime 0-365 天，0 = 最长约 6 年。
     func addDevice(userMac: String, macExpireTime: Int, defaultServiceName: String = "") async throws {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = URL(string: "\(Self.base.absoluteString)\(Self.basePath)/site/passpoint/add-user-mab-info")!
             let form = [
                 "userMac=\(FormEncoding.encode(userMac))",
@@ -134,7 +134,7 @@ struct NewServiceApiService {
 
     /// 取消指定设备的无感认证。
     func cancelDevice(userMac: String, userId: String? = nil) async throws {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = URL(string: "\(Self.base.absoluteString)\(Self.basePath)/site/passpoint/cancel-user-mab-info")!
             var parts = ["userMac=\(FormEncoding.encode(userMac))"]
             if let userId, !userId.isEmpty {

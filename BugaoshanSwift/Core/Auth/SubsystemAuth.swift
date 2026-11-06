@@ -15,7 +15,28 @@ func ensureAuthDependencies(_ dependencies: [any SubsystemAuth]) async throws {
     }
 }
 
+/// 直接给出已认证 CookieClient 的子系统（SSO 中继类与 wfw）：API 层经 `withAuthRetry(auth) { … }` 调用
+protocol CookieClientAuth: SubsystemAuth {
+    func getClient() async throws -> CookieClient
+}
+
+extension SsoRelayAuth: CookieClientAuth {}
+extension WfwAuth: CookieClientAuth {}
+
 // MARK: - L1 API 层统一模板（api_request.dart）
+
+/// 子系统 API 的标准包装（对应 Dart `retryOnUnauthenticated(_auth.getClient, fn, invalidate: _auth.invalidate)`）：
+/// 认证过期时先作废该子系统的会话缓存、重新走一遍 SSO，再重放一次。
+///
+/// 不作废就重放，第二次拿到的还是缓存里那个已过期的子站会话，必然再失败：子站会话在统一认证 1 小时 TTL
+/// 内被服务端回收（App 挂后台一阵再回来最常见）时，页面就一直报「未登录」，而「我的」页显示已登录。
+/// 移植时所有调用点都漏了 invalidate（2026-11-06 补上），新增调用一律用这个重载
+func withAuthRetry<T>(
+    _ auth: some CookieClientAuth,
+    _ fn: @escaping (CookieClient) async throws -> T
+) async throws -> T {
+    try await withAuthRetry({ try await auth.getClient() }, invalidate: { await auth.invalidate() }, fn)
+}
 
 /// 认证过期自动重放（精确一次）：仅 UnauthenticatedException 触发；
 /// ServiceException / RateLimited / CCYL 普通错误原样冒泡。

@@ -133,12 +133,7 @@ struct ClassroomPage: View {
     @ViewBuilder
     private var stateOverlay: some View {
         if needsLogin || store.indexNeedsLogin {
-            ContentUnavailableView {
-                Label("未登录", systemImage: "person.badge.key")
-            } description: {
-                Text("请先登录统一身份认证后查询教室")
-            }
-            .stateOverlayBackground()
+            ScuLoginRequiredView("请先登录统一身份认证后查询教室")
         } else if store.campuses.isEmpty {
             if let error = store.indexError {
                 ContentUnavailableView {
@@ -163,16 +158,14 @@ struct ClassroomPage: View {
     }
 
     private func initialLoad() async {
-        var ready = authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
         needsLogin = false
-        store.attach(auth: environment.zhjwAuth)
+        store.attach(auth: environment.zhjwAuth) { [environment] in
+            await environment.isSignedOut(after: $0)
+        }
         // 已加载时内部自动跳过；登录态变化后首次加载在此触发
         await store.ensureIndexLoaded()
     }
@@ -242,6 +235,9 @@ struct ClassroomRoomsPage: View {
         }
         .task { query() }
         .onChange(of: selectedDate) { query() }
+        .onScuSignIn {
+            if store.queryNeedsLogin { query(forceRefresh: true) }
+        }
     }
 
     // MARK: 时钟（每分钟重算：当前节次、「能空多久」的参考节次）
@@ -343,12 +339,7 @@ struct ClassroomRoomsPage: View {
     @ViewBuilder
     private var stateOverlay: some View {
         if store.queryNeedsLogin {
-            ContentUnavailableView {
-                Label("未登录", systemImage: "person.badge.key")
-            } description: {
-                Text("登录已过期，请重新登录后查询")
-            }
-            .stateOverlayBackground()
+            ScuLoginRequiredView("登录已过期，请重新登录后查询")
         } else if store.queryResult == nil {
             if let error = store.queryError {
                 ContentUnavailableView {

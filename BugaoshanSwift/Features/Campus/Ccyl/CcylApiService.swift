@@ -292,7 +292,7 @@ struct CcylApiService {
         do {
             return try await fn(token)
         } catch CcylError.authExpired {
-            let ok = await auth.recoverExpiredSession()
+            let ok = await auth.recoverExpiredSession(failedToken: token)
             guard ok else {
                 throw SCUError.unauthenticated(String(localized: "第二课堂 token 过期，重新登录失败"))
             }

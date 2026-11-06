@@ -156,6 +156,24 @@ struct ProfilePage: View {
                             }
                         }
                     }
+                } else if authBus.isRestoringSession {
+                    // 冷启动续期/自动登录中：不先显示「未登录」再跳成已登录
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.crop.circle")
+                            .font(.system(size: 44))
+                            .foregroundStyle(.tertiary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("正在登录…")
+                                .font(.headline)
+                            Text(verbatim: authBus.username
+                                 ?? UserDefaults.standard.string(forKey: StorageKeys.scuUserNumber) ?? "")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        ProgressView()
+                    }
+                    .padding(.vertical, 4)
                 } else {
                     Button {
                         showLogin = true

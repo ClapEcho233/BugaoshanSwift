@@ -59,6 +59,9 @@ struct RepairPage: View {
         .task {
             await loadIfNeeded()
         }
+        .onScuSignIn {
+            if ticketList.needsLogin { await loadTickets() }
+        }
         .onChange(of: tab) {
             Task { await loadIfNeeded() }
         }
@@ -74,8 +77,7 @@ struct RepairPage: View {
     @ViewBuilder
     private var ticketsOverlay: some View {
         if ticketList.needsLogin {
-            ContentUnavailableView("未登录", systemImage: "person.badge.key")
-                .stateOverlayBackground()
+            ScuLoginRequiredView()
         } else {
             ListStateOverlay(
                 isLoading: ticketList.tickets.isEmpty && (!ticketList.hasLoaded || ticketList.isLoading),
@@ -107,11 +109,7 @@ struct RepairPage: View {
     }
 
     private func loadTickets() async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        await ticketList.load(api: api, isAuthReady: ready)
+        await ticketList.load(api: api, environment: environment)
     }
 }
 
@@ -369,8 +367,8 @@ final class RepairTicketsModel: ObservableObject {
     @Published var needsLogin = false
     @Published var errorMessage: String?
 
-    func load(api: ZhhqApiService, isAuthReady: Bool) async {
-        guard isAuthReady else {
+    func load(api: ZhhqApiService, environment: AppEnvironment) async {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
@@ -386,10 +384,13 @@ final class RepairTicketsModel: ObservableObject {
             let userId = addresses.first?.userId ?? ""
             tickets = try await api.fetchMyTickets(userId: userId)
             errorMessage = nil
-        } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
         } catch {
-            errorMessage = error.localizedDescription
+            // 统一认证仍可用（后勤 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }

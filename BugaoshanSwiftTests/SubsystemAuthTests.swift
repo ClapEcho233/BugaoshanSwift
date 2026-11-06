@@ -164,6 +164,90 @@ final class SubsystemAuthTests: XCTestCase {
         }
     }
 
+    /// 子站会话过期（业务请求判未认证）→ 作废子系统缓存、重新 SSO 后重放成功。
+    /// 移植时漏了 invalidate：重放拿到的还是缓存里那个过期会话，必然再失败，页面一直显示「未登录」
+    func testWithAuthRetryReSsosBeforeReplay() async throws {
+        let scuAuth = await makeScuAuthReady()
+        let relay = SubsystemAuthFactory.zhjw(scuAuth: scuAuth)
+        StubURLProtocol.handler = { request in
+            if request.url!.host == "zhjw.scu.edu.cn" {
+                return (200, [:], Data("index".utf8))
+            }
+            return (200, [:], Data(#"{"success":true}"#.utf8))
+        }
+        let ssoCount = {
+            StubURLProtocol.recordedRequests.filter { $0.url.absoluteString.contains("scdxplugin_jwt23") }.count
+        }
+
+        final class Attempts: @unchecked Sendable {
+            var count = 0
+        }
+        let attempts = Attempts()
+        let result = try await withAuthRetry(relay) { _ in
+            attempts.count += 1
+            // 第一次模拟子站返回登录页（会话被服务端回收）
+            if attempts.count == 1 { throw SCUError.unauthenticated() }
+            return "ok"
+        }
+        XCTAssertEqual(result, "ok")
+        XCTAssertEqual(attempts.count, 2, "只重放一次")
+        XCTAssertEqual(ssoCount(), 2, "重放前应重新走一次 SSO")
+    }
+
+    func testWithAuthRetryGivesUpAfterOneReplay() async throws {
+        let scuAuth = await makeScuAuthReady()
+        let relay = SubsystemAuthFactory.zhjw(scuAuth: scuAuth)
+        StubURLProtocol.handler = { _ in (200, [:], Data(#"{"success":true}"#.utf8)) }
+        final class Attempts: @unchecked Sendable {
+            var count = 0
+        }
+        let attempts = Attempts()
+        do {
+            let _: String = try await withAuthRetry(relay) { _ in
+                attempts.count += 1
+                throw SCUError.unauthenticated()
+            }
+            XCTFail("应抛未认证")
+        } catch let error as SCUError {
+            XCTAssertTrue(error.isUnauthenticated)
+        }
+        XCTAssertEqual(attempts.count, 2, "有限重试：最多重放一次")
+    }
+
+    // MARK: - CcylAuth 过期恢复（single-flight）
+
+    /// 第二课堂几个请求同时报 token 过期：只走一次 OAuth 重登，全部拿到新 token
+    func testCcylConcurrentRecoveriesShareOneLogin() async throws {
+        let scuAuth = await makeScuAuthReady()
+        let transport = StubTransport()
+        for i in 1...3 {
+            transport.addJson(url: "loginByUc", body: #"{"code":0,"token":"ccyl-\#(i)","user":{"id":"u"}}"#)
+        }
+        final class Codes: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = 0
+            func next() -> String { lock.withLock { value += 1; return "code-\(value)" } }
+            var count: Int { lock.withLock { value } }
+        }
+        let codes = Codes()
+        let ccyl = CcylAuth(
+            scuAuth: scuAuth, secure: InMemorySecureStore(), transport: transport,
+            oauthCodeProvider: { codes.next() }
+        )
+        try await ccyl.ensureAuthenticated()
+        let stale = await ccyl.tokenIfBound()
+        XCTAssertEqual(stale, "ccyl-1")
+
+        async let a = ccyl.recoverExpiredSession(failedToken: stale)
+        async let b = ccyl.recoverExpiredSession(failedToken: stale)
+        async let c = ccyl.recoverExpiredSession(failedToken: stale)
+        let results = await [a, b, c]
+        XCTAssertEqual(results, [true, true, true])
+        XCTAssertEqual(codes.count, 2, "三个并发恢复只应重登一次")
+        let token = await ccyl.tokenIfBound()
+        XCTAssertEqual(token, "ccyl-2")
+    }
+
     // MARK: - WfwAuth
 
     func testWfwWarmUpBoundSession() async throws {

@@ -98,7 +98,7 @@ extension ZhjwApiService {
 
     /// 拉取考表页并解析
     func fetchExamPlan() async throws -> [ExamInfo] {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let url = self.base.appendingPathComponent("student/examinationManagement/examPlan/index")
             let resp = try await $0.send(HTTPRequest(
                 method: "GET", url: url, headers: self.htmlHeaders
@@ -286,7 +286,7 @@ struct FitnessApiService {
     }
 
     func fetchNotices() async throws -> [FitnessNotice] {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let resp = try await $0.send(HTTPRequest(
                 method: "POST",
                 url: Self.base.appendingPathComponent("index/News/getSchoolNoticeList"),
@@ -299,7 +299,7 @@ struct FitnessApiService {
     }
 
     func fetchScore(year: String) async throws -> FitnessScore? {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let body = "year_num=\(FormEncoding.encode(year))"
             let resp = try await $0.send(HTTPRequest(
                 method: "POST",

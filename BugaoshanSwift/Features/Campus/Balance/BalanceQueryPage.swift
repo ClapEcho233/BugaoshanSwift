@@ -166,7 +166,7 @@ struct BalanceQueryPage: View {
                         .buttonStyle(.borderedProminent)
                 }
             } else if needsLogin {
-                ContentUnavailableView("未登录", systemImage: "person.badge.key")
+                ScuLoginRequiredView()
             } else {
                 balanceContent
             }
@@ -191,6 +191,9 @@ struct BalanceQueryPage: View {
                 await syncCloudSamples()
                 await loadAll()
             }
+        }
+        .onScuSignIn {
+            if isBound && needsLogin { await loadAll() }
         }
         .pageRefreshable {
             await syncCloudSamples()
@@ -402,8 +405,7 @@ struct BalanceQueryPage: View {
     // MARK: - 查询与采样（对应 balance_query_provider.dart _loadBalanceFor/_recordHistory）
 
     private func ensureAuthReady() async -> Bool {
-        if environment.authBus.scuState == .ready { return true }
-        return await environment.scuAuth.isReady
+        await environment.scuSessionReady()
     }
 
     private func loadAll() async {
@@ -444,10 +446,13 @@ struct BalanceQueryPage: View {
             errors[type] = nil
             await record(info, type: type)
             await loadHistory(types: [type])
-        } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
         } catch {
-            errors[type] = error.localizedDescription
+            // 统一认证仍可用（缴费平台 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                errors[type] = error.localizedDescription
+            }
         }
     }
 

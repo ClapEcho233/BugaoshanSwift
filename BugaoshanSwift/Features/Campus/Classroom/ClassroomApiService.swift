@@ -13,7 +13,7 @@ extension ZhjwApiService {
     /// GET /student/teachingResources/classroomUseStatus/index
     /// → 页面隐藏 input（xqList / jxlList）中内嵌的 JSON
     func fetchClassroomIndex() async throws -> ClassroomIndex {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let url = self.base
                 .appendingPathComponent("student/teachingResources/classroomUseStatus/index")
             let resp = try await $0.send(HTTPRequest(method: "GET", url: url, headers: self.htmlHeaders))
@@ -31,7 +31,7 @@ extension ZhjwApiService {
         buildingNumber: String,
         searchDate: String
     ) async throws -> ClassroomQueryResult {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let url = self.base
                 .appendingPathComponent("student/teachingResources/classroomUseStatus/jasInfo")
             // 与 Dart 版一致的 7 字段表单（jslx/jasm/zwFrom/zwTo 为可选筛选，默认空）

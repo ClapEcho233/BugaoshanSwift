@@ -98,6 +98,10 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
 @MainActor
 final class AuthBus: ObservableObject {
     @Published var scuState: AuthState = .unknown
+    /// 统一认证会话恢复中（冷启动读回 token 后续期或自动登录、网络失败后按需重试，见
+    /// AppEnvironment.resumeScuSession）：页面显示「正在登录…」而不是「未登录」。
+    /// 初值 true：启动序列跑完之前同样不该显示「未登录」
+    @Published var isRestoringSession = true
     @Published var username: String?
     @Published var realname: String?
     /// 各子系统 moduleId → ready

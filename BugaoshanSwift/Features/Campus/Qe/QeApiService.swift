@@ -337,7 +337,7 @@ struct QeApiService {
             return try await fn(token)
         } catch let error as SCUError where error.isUnauthenticated {
             // token 过期：静默重走 SSO 后重放一次
-            let ok = await auth.recoverExpiredSession()
+            let ok = await auth.recoverExpiredSession(failedToken: token)
             guard ok else {
                 throw SCUError.unauthenticated(String(localized: "综测登录已过期，重新登录失败"))
             }

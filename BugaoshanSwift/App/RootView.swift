@@ -46,6 +46,22 @@ struct RootView: View {
         }
         .modifier(GuardianForegroundSync(environment: environment, authBus: authBus))
         .modifier(WidgetBridge(environment: environment, config: config))
+        .modifier(ScuSessionForegroundRetry(environment: environment))
+    }
+}
+
+/// App 回到前台时，若统一认证续期/自动登录上次因网络失败没成功（离线开 App、地铁里信号差），
+/// 再试一次（AppEnvironment 内部有 15 秒冷却；密码被拒、主动登出不再试）。页面需要登录时也会按需再试
+struct ScuSessionForegroundRetry: ViewModifier {
+    let environment: AppEnvironment
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.onChange(of: scenePhase) {
+            guard scenePhase == .active else { return }
+            let env = environment
+            Task { await env.retryStalledSessionResume() }
+        }
     }
 }
 

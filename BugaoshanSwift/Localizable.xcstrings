@@ -10218,6 +10218,16 @@
         }
       }
     },
+    "正在登录…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in…"
+          }
+        }
+      }
+    },
     "正在登录创高、生成轨迹并申请运动" : {
       "localizations" : {
         "en" : {
@@ -13833,22 +13843,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in with university SSO on the Me tab first."
-          }
-        }
-      }
-    },
-    "请先在「我的」页面完成统一身份认证登录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Please complete SCU Unified Identity login in the Profile page first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先在「我的」页面完成统一身份认证登录"
           }
         }
       }

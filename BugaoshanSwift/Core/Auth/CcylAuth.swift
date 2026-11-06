@@ -155,6 +155,9 @@ actor CcylAuth: SubsystemAuth {
     private var boundScuPrincipal: String?
     private var reLoginTask: Task<Void, Error>?
     private var reLoginToken: UUID?
+    /// 进行中的过期恢复（single-flight，见 recoverExpiredSession）
+    private var recoverTask: Task<Bool, Never>?
+    private var recoverToken: UUID?
     /// 代次（同 ScuAuth.authEpoch 语义）
     private var authGeneration = 0
 
@@ -237,6 +240,11 @@ actor CcylAuth: SubsystemAuth {
     /// 静默重绑（single-flight）
     func reLogin() async throws {
         if await boundToken() != nil { return }
+        // 过期恢复进行中：等它落地，不另起一次授权（另起的会与它重复登录）
+        if let recovering = recoverTask {
+            _ = await recovering.value
+            if await boundToken() != nil { return }
+        }
         // 陈旧状态先清
         if token != nil || boundScuPrincipal != nil {
             await invalidateSession()
@@ -270,8 +278,32 @@ actor CcylAuth: SubsystemAuth {
         try await commit(result: result, generation: generation, principal: principal)
     }
 
-    /// 过期恢复（并发共享；废弃当前尝试后重登）
-    func recoverExpiredSession() async -> Bool {
+    /// 过期恢复（single-flight，对应 Dart `_reLoginFuture`；废弃当前 token 后重登）。
+    /// 同一页面几个请求同时报 token 过期时只重登一次：原先每次调用都把代次 +1，后来的作废先来的提交，
+    /// 先来的拿不到新 token 就报「重新登录失败」（2026-11-06 修）。
+    /// failedToken：调用方失败请求所用的 token；别的调用已经换上新 token 时直接返回 true、用新的重放
+    func recoverExpiredSession(failedToken: String? = nil) async -> Bool {
+        if let failedToken, let current = await boundToken(), current != failedToken {
+            return true
+        }
+        if let task = recoverTask {
+            return await task.value
+        }
+        // 非结构化任务：发起恢复的页面被关掉（任务取消）时，不连累一起等它的其他请求
+        let task = Task { await self.doRecoverExpiredSession() }
+        let id = UUID()
+        recoverTask = task
+        recoverToken = id
+        defer {
+            if recoverToken == id {
+                recoverTask = nil
+                recoverToken = nil
+            }
+        }
+        return await task.value
+    }
+
+    private func doRecoverExpiredSession() async -> Bool {
         authGeneration += 1
         let generation = authGeneration
         await secure.delete(StorageKeys.ccylSession)
@@ -280,7 +312,8 @@ actor CcylAuth: SubsystemAuth {
         boundScuPrincipal = nil
         do {
             try await doReLogin(generation: generation)
-            return true
+            // 恢复期间登出/换号时提交会被跳过：以是否真拿到绑定 token 为准
+            return await boundToken() != nil
         } catch {
             log.w("CcylAuth", "recoverExpiredSession failed: \(error)")
             return false

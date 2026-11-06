@@ -46,7 +46,7 @@ struct WfwApiService {
 
     /// GET /uc/wap/user/get-info → d.base
     func fetchUserProfile() async throws -> UserProfile {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let resp = try await $0.send(HTTPRequest(
                 method: "GET",
                 url: Self.base.appendingPathComponent("uc/wap/user/get-info"),
@@ -82,7 +82,7 @@ struct WfwApiService {
 
     /// GET /mashupapp/wap/real/user → d.labels
     func fetchProfileLabels() async throws -> [ProfileLabel] {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let resp = try await $0.send(HTTPRequest(
                 method: "GET",
                 url: Self.base.appendingPathComponent("mashupapp/wap/real/user"),
@@ -126,7 +126,7 @@ struct WfwApiService {
 
     /// POST /netclient/wap/default/get-index（空 JSON POST）
     func fetchNetworkDevices() async throws -> [NetworkDevice] {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let resp = try await $0.send(HTTPRequest(
                 method: "POST",
                 url: Self.base.appendingPathComponent("netclient/wap/default/get-index"),
@@ -148,7 +148,7 @@ struct WfwApiService {
 
     /// POST /netclient/wap/default/offline（form device_id / ip）
     func offlineDevice(deviceId: String, ip: String) async throws {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let form = "device_id=\(FormEncoding.encode(deviceId))&ip=\(FormEncoding.encode(ip))"
             let resp = try await $0.send(HTTPRequest(
                 method: "POST",

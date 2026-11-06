@@ -22,12 +22,7 @@ struct NetworkDevicePage: View {
         deviceList
             .overlay {
                 if needsLogin {
-                    ContentUnavailableView {
-                        Label("未登录", systemImage: "person.badge.key")
-                    } description: {
-                        Text("请先登录统一身份认证后查看在线设备")
-                    }
-                    .stateOverlayBackground()
+                    ScuLoginRequiredView("请先登录统一身份认证后查看在线设备")
                 } else {
                     ListStateOverlay(
                         isLoading: isLoading && devices.isEmpty,
@@ -41,6 +36,9 @@ struct NetworkDevicePage: View {
                 if devices.isEmpty {
                     await load()
                 }
+            }
+            .onScuSignIn {
+                if needsLogin { await load() }
             }
             .pageRefreshable {
                 await load()
@@ -122,11 +120,7 @@ struct NetworkDevicePage: View {
     }
 
     private func load() async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
@@ -138,7 +132,12 @@ struct NetworkDevicePage: View {
             devices = try await api.fetchNetworkDevices()
             errorMessage = nil
         } catch let error as SCUError where error.isUnauthenticated {
-            needsLogin = true
+            // 统一认证仍可用（子系统 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            if await environment.isSignedOut(after: error) {
+                needsLogin = true
+            } else {
+                errorMessage = error.localizedDescription
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

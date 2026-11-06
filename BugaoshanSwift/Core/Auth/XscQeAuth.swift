@@ -54,6 +54,9 @@ actor XscQeAuth: SubsystemAuth {
     private var loginTask: Task<String, Error>?
     private var loginToken: UUID?
     private var lastScuClient: CookieClient?
+    /// 进行中的过期恢复（single-flight，见 recoverExpiredSession）
+    private var recoverTask: Task<Bool, Never>?
+    private var recoverToken: UUID?
     /// 登出/失效代次（同 CcylAuth.authGeneration 语义）
     private var authGeneration = 0
 
@@ -113,6 +116,11 @@ actor XscQeAuth: SubsystemAuth {
     /// 取可用 token；已绑定直接返回，否则 single-flight 走 SSO
     func getToken() async throws -> String {
         if let bound = await boundToken() { return bound }
+        // 过期恢复进行中：等它落地。另起登录会把代次 +1，让恢复的提交被跳过
+        if let recovering = recoverTask {
+            _ = await recovering.value
+            if let bound = await boundToken() { return bound }
+        }
         if let task = loginTask {
             return try await task.value
         }
@@ -231,8 +239,32 @@ actor XscQeAuth: SubsystemAuth {
 
     // MARK: - 过期恢复
 
-    /// PhoneAPI 401 后的静默重登（清 token 重走 SSO；并发共享）
-    func recoverExpiredSession() async -> Bool {
+    /// PhoneAPI 401 后的静默重登（清 token 重走 SSO；single-flight）。
+    /// 综测首页三个接口并行，存着的 token 过期时会同时 401：原先每次调用都把代次 +1，后来的作废先来的提交，
+    /// 首页接口拿不到新 token 就报「综测登录已过期，重新登录失败」（2026-11-06 模拟器实测）。
+    /// failedToken：调用方失败请求所用的 token；别的调用已经换上新 token 时直接返回 true、用新的重放
+    func recoverExpiredSession(failedToken: String? = nil) async -> Bool {
+        if let failedToken, let current = await boundToken(), current != failedToken {
+            return true
+        }
+        if let task = recoverTask {
+            return await task.value
+        }
+        // 非结构化任务：发起恢复的请求被取消（页面关掉、并行的 async let 被连带取消）时不连累其他等待者
+        let task = Task { await self.doRecoverExpiredSession() }
+        let id = UUID()
+        recoverTask = task
+        recoverToken = id
+        defer {
+            if recoverToken == id {
+                recoverTask = nil
+                recoverToken = nil
+            }
+        }
+        return await task.value
+    }
+
+    private func doRecoverExpiredSession() async -> Bool {
         authGeneration += 1
         let generation = authGeneration
         await secure.delete(StorageKeys.qeSession)

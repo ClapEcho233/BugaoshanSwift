@@ -9,6 +9,9 @@ enum CcylTab: Hashable {
 
 struct CcylPage: View {
     @EnvironmentObject private var environment: AppEnvironment
+    /// 直接观察 AuthBus：经 environment.authBus 读登录态不会随之刷新（AppEnvironment 不转发 AuthBus 的变化），
+    /// 冷启动自动登录完成后页面会一直停在「未登录」
+    @EnvironmentObject private var authBus: AuthBus
     /// 各 tab 共用的数据：已报名列表要用成绩单标「学时已发放」，成绩单的多选按钮在导航栏
     @StateObject private var store = CcylStore()
 
@@ -26,13 +29,8 @@ struct CcylPage: View {
         // 各状态都铺分组底色，与 tab 里的列表一致：检查绑定要 await 一次，推入转场中约 0.25 秒，
         // 原先这期间是白底转圈，随后换成灰底列表，加载快时就是一次白闪
         Group {
-            if environment.authBus.scuState != .ready {
-                ContentUnavailableView {
-                    Label("未登录", systemImage: "person.badge.key")
-                } description: {
-                    Text("登录统一身份认证后即可使用第二课堂")
-                }
-                .stateOverlayBackground()
+            if authBus.scuState != .ready {
+                ScuLoginRequiredView("登录统一身份认证后即可使用第二课堂")
             } else if ccylBound == nil {
                 // 与随后活动 tab 的加载态同样子，换到 tab 时只多出搜索栏与 tab bar
                 ProgressView("加载中…")
@@ -79,7 +77,9 @@ struct CcylPage: View {
         } message: {
             Text(verbatim: store.exportMessage ?? "")
         }
-        .task {
+        // 绑定与否要对照当前统一认证账号：等会话恢复落地再查，登录态变化（自动登录完成、换号）后重查
+        .task(id: authBus.scuState) {
+            guard await environment.scuSessionReady() else { return }
             ccylBound = await environment.ccylAuth.isLoggedIn()
         }
     }

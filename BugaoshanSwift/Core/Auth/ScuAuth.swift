@@ -67,6 +67,22 @@ actor ScuAuth {
     /// 登出代次：logout() 自增，飞行中的刷新据此放弃写回
     private var authEpoch: UInt64 = 0
 
+    /// 会话续期（用现有 token 重新 session/save、凭据自动登录）最近一次失败的原因
+    enum RenewalFailure: Equatable, Sendable {
+        /// 取验证码/公钥失败、传输错误、网关 5xx 等：网络恢复后可以再试
+        case network
+        /// 服务端明确拒绝（token 被拒、密码错误）：不自动再试，免得错误密码反复尝试触发风控
+        case rejected
+        /// 验证码连续识别失败（已弹「自动登录失败」提示）
+        case captcha
+    }
+
+    /// 最近一次续期失败的原因；续期/登录成功与登出时清空。
+    /// AppEnvironment 据此决定页面需要登录、App 回到前台时要不要再试（只有 .network 才再试）
+    private(set) var lastRenewalFailure: RenewalFailure?
+    /// 本次登录尝试中 rest_token 的 HTTP 状态（nil = 还没拿到应答）：区分「服务端拒绝」与「网络类失败」
+    private var restTokenStatus: Int?
+
     /// session 过期且自动刷新失败时调用（UI 显示提示）
     var onSessionExpired: (@Sendable () async -> Void)?
 
@@ -96,6 +112,8 @@ actor ScuAuth {
 
     var state: AuthState { stateStorage }
     var isReady: Bool { stateStorage == .ready }
+    /// 本机还留着 token（冷启动读回的、或续期失败后仍未登出的）：可以先试 revalidateStoredToken
+    var hasStoredToken: Bool { accessToken != nil }
     var principal: String? { principalStorage }
     var loginTimestamp: Int? { loginTimestampStorage }
 
@@ -241,6 +259,7 @@ actor ScuAuth {
             body: try JSONSerialization.data(withJSONObject: payload)
         )
         let tokenResp = try await transport.request(tokenRequest)
+        restTokenStatus = tokenResp.statusCode
 
         if !(200..<300).contains(tokenResp.statusCode) {
             let detail = Self.extractTokenErrorMessage(tokenResp.bodyString)
@@ -280,6 +299,7 @@ actor ScuAuth {
             await secure.write(StorageKeys.scuPrincipalBinding, bindingJson)
         }
         await defaults.setInt(StorageKeys.scuLoginTimestamp, loginTimestampStorage)
+        lastRenewalFailure = nil
         log.i("ScuAuth", "login: ok, token len=\(token.count)")
         if let bus {
             let name = username
@@ -475,9 +495,12 @@ actor ScuAuth {
             }
             loginTimestampStorage = Int(Date().timeIntervalSince1970)
             await defaults.setInt(StorageKeys.scuLoginTimestamp, loginTimestampStorage)
+            lastRenewalFailure = nil
             setState(.ready)
             return true
         } catch {
+            // 没有保存凭据时 autoLogin 直接返回、不改这个原因，所以这里先记下第 1 步的
+            lastRenewalFailure = Self.renewalFailure(for: error)
             log.w("ScuAuth", "refresh: bindSession failed (\(error)), trying autoLogin")
         }
 
@@ -504,6 +527,39 @@ actor ScuAuth {
         try await synchronizedRefresh()
     }
 
+    /// 只用本机留着的 token 恢复会话（冷启动 token 过了本地 1 小时 TTL、且没开自动登录时用）：
+    /// 重新 session/save，成功即可用。TTL 只是本地估计，token 往往仍然有效，这一步不要密码、不走验证码。
+    /// 与 doRefresh 第 1 步相同，但失败时不改状态、不弹会话过期提示，也不接着凭据登录
+    func revalidateStoredToken() async -> Bool {
+        if stateStorage == .ready && !isExpired { return true }
+        guard accessToken != nil else { return false }
+        let epoch = authEpoch
+        invalidateCachedClient()
+        do {
+            _ = try await bindSession()
+        } catch {
+            lastRenewalFailure = Self.renewalFailure(for: error)
+            log.w("ScuAuth", "revalidate: stored token not accepted (\(error))")
+            return false
+        }
+        guard authEpoch == epoch else {
+            log.w("ScuAuth", "revalidate: logged out meanwhile")
+            return false
+        }
+        loginTimestampStorage = Int(Date().timeIntervalSince1970)
+        await defaults.setInt(StorageKeys.scuLoginTimestamp, loginTimestampStorage)
+        lastRenewalFailure = nil
+        log.i("ScuAuth", "revalidate: stored token ok")
+        setState(.ready)
+        return true
+    }
+
+    /// session/save 失败归类：token 被拒（401/403/invalid_token）是明确拒绝，其余按网络类
+    private static func renewalFailure(for error: Error) -> RenewalFailure {
+        if let error = error as? SCUError, error.isUnauthenticated { return .rejected }
+        return .network
+    }
+
     // MARK: - 登出
 
     func logout() async {
@@ -520,6 +576,7 @@ actor ScuAuth {
         refreshTask = nil
         refreshToken = nil
         loginTimestampStorage = nil
+        lastRenewalFailure = nil
         await secure.delete(StorageKeys.scuAccessToken)
         await secure.delete(StorageKeys.scuPrincipalBinding)
         await defaults.setInt(StorageKeys.scuLoginTimestamp, nil)
@@ -580,6 +637,7 @@ actor ScuAuth {
         log.i("ScuAuth", "autoLogin: starting")
         let maxAttempts = 3
         for attempt in 1...maxAttempts {
+            restTokenStatus = nil
             do {
                 let captcha = try await fetchCaptcha()
                 let captchaText: String
@@ -617,10 +675,15 @@ actor ScuAuth {
                 log.w("ScuAuth", "autoLogin: invalid captcha (attempt \(attempt)/\(maxAttempts))")
                 if attempt == maxAttempts { break }
             } catch {
-                log.w("ScuAuth", "autoLogin: failed: \(error)")
+                // rest_token 已有 2xx/4xx 应答 = 服务端处理过凭据后拒绝（密码错误等）；其余（取验证码/公钥失败、
+                // 传输错误、网关 5xx）按网络类，网络恢复后可以再试
+                let rejected = restTokenStatus.map { $0 < 500 } ?? false
+                lastRenewalFailure = rejected ? .rejected : .network
+                log.w("ScuAuth", "autoLogin: failed (\(rejected ? "rejected" : "network")): \(error)")
                 return false
             }
         }
+        lastRenewalFailure = .captcha
         log.e("ScuAuth", "autoLogin: all \(maxAttempts) attempts failed")
         // 三次全败 → UI 弹警告（重新登录引导）
         let bus = self.bus

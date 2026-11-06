@@ -101,7 +101,7 @@ struct ServiceApiService {
         _ appId: String,
         starterDepartId: String = ServiceApiService.defaultStarterDepartId
     ) async throws -> ServiceFormDefinition {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = Self.url("formStartData", query: [
                 "app_id": appId, "node_id": "", "userview": "1",
                 "agent_uid": "", "starter_depart_id": starterDepartId,
@@ -117,7 +117,7 @@ struct ServiceApiService {
 
     /// 流程信息（含 bpmn_id 与 form 列表）：GET /site/process/start-info。返回原始 d。
     func fetchStartInfo(_ appId: String) async throws -> [String: Any] {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = Self.url("processStartInfo", query: ["app_id": appId])
             let resp = try await $0.send(HTTPRequest(method: "GET", url: url, headers: self.jsonHeaders))
             return try self.decodeResponse(resp.bodyString, statusCode: resp.statusCode)
@@ -134,7 +134,7 @@ struct ServiceApiService {
         formId: String,
         starterDepartId: String = ServiceApiService.defaultStarterDepartId
     ) async throws -> [String: Any] {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = Self.url("formPlugins", query: [
                 "id": formId, "bpmn_id": bpmnId, "sess_id": "0", "report_id": "0",
                 "agent_uid": "", "starter_depart_id": starterDepartId,
@@ -152,7 +152,7 @@ struct ServiceApiService {
 
     /// 发起人部门 id：d.depart[] 中 select==1 项的 college；解析不出返回 nil。
     func fetchStarterDepartId(_ appId: String) async throws -> String? {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = Self.url("selectDepartment", query: ["app_id": appId])
             let resp = try await $0.send(HTTPRequest(method: "GET", url: url, headers: self.jsonHeaders))
             return try self.decodeResponse(resp.bodyString, statusCode: resp.statusCode)
@@ -207,7 +207,7 @@ struct ServiceApiService {
         ref: ServiceDataSourceRef,
         starterDepartId: String = ServiceApiService.defaultStarterDepartId
     ) async throws -> [String: Any]? {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             var parts = [
                 "id=\(FormEncoding.encode(ref.id))",
                 "inst_id=0",
@@ -240,7 +240,7 @@ struct ServiceApiService {
 
     /// 省市区字典（Region 三级联动）：返回原始列表（d / d.list / d.children）。
     func fetchProvinces() async throws -> [Any] {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = Self.url("provinceDict", query: [
                 "agent_uid": "", "starter_depart_id": "395876",
             ])
@@ -270,7 +270,7 @@ struct ServiceApiService {
         mimeType: String,
         appId: String = ServiceApiService.leaveAppId
     ) async throws -> ServiceAttachment {
-        try await withAuthRetry({ try await self.auth.getClient() }) { client in
+        try await withAuthRetry(self.auth) { client in
             let boundary = "bugaoshan-\(UUID().uuidString)"
             var body = Data()
             body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"upfile\"; filename=\"\(fileName)\"\r\nContent-Type: \(mimeType)\r\n\r\n".utf8))
@@ -355,7 +355,7 @@ struct ServiceApiService {
             "agent_uid=",
             "starter_depart_id=\(FormEncoding.encode(starterDepartId))",
         ].joined(separator: "&")
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let url = URL(string: "\(Self.base.absoluteString)/site/apps/launch")!
             let resp = try await $0.send(HTTPRequest(
                 method: "POST", url: url, headers: self.formHeaders,
@@ -371,7 +371,7 @@ struct ServiceApiService {
     /// 我的申请：status 0=全部 / 1=进行中+草稿 / 3=已完成。行内实际 status=2、
     /// inst_status 为中文文本。
     func fetchMyApplications(status: Int = 0, page: Int = 1) async throws -> [[String: Any]] {
-        let json = try await withAuthRetry({ try await self.auth.getClient() }) {
+        let json = try await withAuthRetry(self.auth) {
             let url = Self.url("instList", query: [
                 "p": String(page), "page_size": "20", "status": String(status),
                 "keyword": "", "time_lower": "", "time_upper": "",

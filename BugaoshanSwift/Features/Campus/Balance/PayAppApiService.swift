@@ -75,7 +75,7 @@ struct PayAppApiService {
     // MARK: - 端点
 
     private func request(path: String, body: [String: Any]) async throws -> [String: Any] {
-        try await withAuthRetry({ try await self.auth.getClient() }) {
+        try await withAuthRetry(self.auth) {
             let resp = try await $0.send(HTTPRequest(
                 method: "POST",
                 url: Self.base.appendingPathComponent(path),

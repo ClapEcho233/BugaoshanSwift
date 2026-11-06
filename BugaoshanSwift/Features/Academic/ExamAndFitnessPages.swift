@@ -128,7 +128,6 @@ struct FitnessTestPage: View {
     @State private var needsLogin = false
     @State private var scoreError: String?
     @State private var scoreGeneration = 0
-    @State private var showLogin = false
 
     private var api: FitnessApiService {
         FitnessApiService(auth: environment.fitnessAuth)
@@ -192,6 +191,9 @@ struct FitnessTestPage: View {
         .task {
             await load()
         }
+        .onScuSignIn {
+            if needsLogin { await load() }
+        }
         .onChange(of: year) {
             Task { await loadScore(allowFallback: false) }
         }
@@ -203,8 +205,7 @@ struct FitnessTestPage: View {
     @ViewBuilder
     private func stateOverlay(pulling: Bool) -> some View {
         if needsLogin {
-            loginPrompt
-                .stateOverlayBackground()
+            ScuLoginRequiredView()
         } else if isScoreLoading && score == nil && !pulling {
             ProgressView("查询中…")
                 .stateOverlayBackground()
@@ -300,30 +301,10 @@ struct FitnessTestPage: View {
         return .secondary
     }
 
-    private var loginPrompt: some View {
-        ContentUnavailableView {
-            Label("未登录", systemImage: "person.badge.key")
-        } actions: {
-            Button("去登录") { showLogin = true }
-                .buttonStyle(.borderedProminent)
-        }
-        .sheet(isPresented: $showLogin, onDismiss: {
-            Task { await load() }
-        }) {
-            NavigationStack {
-                ScuLoginPage()
-            }
-        }
-    }
-
     // MARK: - 加载
 
     private func load() async {
-        var ready = environment.authBus.scuState == .ready
-        if !ready {
-            ready = await environment.scuAuth.isReady
-        }
-        guard ready else {
+        guard await environment.scuSessionReady() else {
             needsLogin = true
             return
         }
@@ -356,12 +337,15 @@ struct FitnessTestPage: View {
                currentYear - 1 >= enrollmentYear {
                 year = String(currentYear - 1)
             }
-        } catch let error as SCUError where error.isUnauthenticated {
-            guard generation == scoreGeneration else { return }
-            needsLogin = true
         } catch {
+            // 统一认证仍可用（体测 SSO 被拒等）时显示错误、可重试，不写「未登录」
+            let signedOut = await environment.isSignedOut(after: error)
             guard generation == scoreGeneration else { return }
-            scoreError = error.localizedDescription
+            if signedOut {
+                needsLogin = true
+            } else {
+                scoreError = error.localizedDescription
+            }
         }
     }
 }
