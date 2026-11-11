@@ -1,7 +1,7 @@
 # 守护通知（Bark）
 
 > 2026-10-22 用户要求：「不要本地通知，全部使用 Bark 通知」。守护服务器经用户自己的 [Bark](https://bark.day.app) 推送全部提醒；
-> App 不发本地通知、不注册 APNs（免费个人团队本来也没有推送能力，见 AGENTS.md）。
+> App 不发本地通知、不注册 APNs（免费个人团队本来也没有推送能力，见 `docs/agents/server.md`）。
 
 ## 总览
 

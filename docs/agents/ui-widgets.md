@@ -1,0 +1,16 @@
+# UI 约定：小组件
+
+`AGENTS.md` 的分册（用户已拍板，不要推翻；被否决的方案都写在条目里）。改 `CourseWidget/`、`WidgetUpdateService` 或镜像给小组件的数据前先读。
+
+## 小组件（`CourseWidget/`）
+
+- 2026-10-18 用户要求「完善，增加更多小组件」。原先只有移植自 Flutter 的单个课表组件（单文件约 1200 行、满屏调试 print），现拆成多文件、5 个组件（`WidgetBundle.swift`）：**今日课程**（kind 沿用 `CourseWidget`，已添加的不丢；小/中/大 + 锁屏矩形/单行/圆形）、**本周课表**（大/超大，周网格）、**考试倒计时**（小/中/大 + 锁屏三种）、**教学周**（小/中 + 锁屏三种，学期进度 + 最近校历事件）、**电费**（小/中 + 锁屏三种，中尺寸带近 7 天走势线与用量）。视觉沿用主页卡片语言（日期块、课程色竖条、照明橙/空调蓝、考试三天内橙色），强调色跟 App 主题色
+- **数据只来自 App 写进 App Group 的本地数据，小组件不发网络请求**：课表与电费采样直读共享 SQLite（`WidgetDatabase` 只读）；考表、电费房间、校历（展开格式 JSON 文件）、主题色由 App 端 `WidgetUpdateService` 镜像，键名/文件名两侧各一份（小组件 `WidgetShared`，改一侧同步另一侧）。镜像时机：考表 `ExamScheduleStore` 的 `onChange`（AppEnvironment 注入；**测试构造不传**，否则单测会把假考表写进模拟器的共享容器）、房间 `RoomBinding.publishToWidgets`（电费页绑定/解绑）、校历与存量数据在 `bootstrap` 的 `publishWidgetData`、主题色在 RootView `WidgetBridge`。内容不变不重写（JSON `sortedKeys`），变了才 `reloadTimelines(ofKind:)`；电费落库（`ElectricitySampler`、守护 `syncSamples` 有新行）后刷新电费组件
+- **校园卡/网费余额刻意不镜像**：`ProfileLabelsStore` 约定余额只驻内存、不落盘，所以电费组件只有照明/空调
+- 学期外按**主页口径**（`HomeSchedule.status`/`entries`）：只在教学周 1...totalWeeks 内排课，学期前「未开学 · N 天开学」、学期后「放假中」；旧组件把周次钳到 [1, totalWeeks]，假期里会按第 1 周/末周显示不存在的课，已废弃。旧的「只有内置校历判断放假」从未生效过（`academic_calendar.json` 不在扩展 bundle 里），现改读 App 镜像的校历
+- 时间线预排条目，不依赖系统刷新预算：今日课程/本周课表在今天每节课的上课、下课时刻各一条 + 零点（`.atEnd` 后重排）；考试为未来 7 个零点 + 开考/结束时刻；教学周为未来 3 个零点；电费每小时一条只为更新「更新于 N 小时前」（`RelativeDateTimeFormatter` 以**条目时刻**为基准算，WidgetKit 会提前渲染后续条目，不能用当前时间）。「近 7 天用电」与电费页同一窗口（含今天的 7 个北京日 + 相邻降幅累加 + 平台段压缩），实测两边同为 ¥24.45；滚动 168 小时会对不上
+- 今日课程小/中尺寸是主页课程卡的「此刻 + 之后」（2026-10-18 用户反馈小尺寸「太拥挤，字都快到边框外面去了」）：病根是**溢出**——页眉 + 两张三行卡片 + 「还有 N 节课」约需 150pt，小尺寸边距内只有约 126pt（中尺寸约 123pt），超出后整体居中、文字被挤出边距。现为：页眉（小尺寸只写「周一 · 第8周 / 明天 · 第8周」）→ 接下来那节课（课名最多两行 + 时间 + 地点，上课中时间用课程色、下方 `ProgressView(timerInterval:)` 细进度条）→「之后」：小尺寸只写下一节一行，中尺寸右栏每节一行、最多 3 行 + 「还有 N 节课」。被否决：小尺寸列两张卡片。大尺寸仍是全天列表。明天模式只在页眉用橙色「明天」，课名不再整体染橙。**改小组件排版先按行高估算高度预算**，最坏情况（两行课名 + 上课中 + 多节课）用临时 `#Preview(as: .systemSmall) { … } timeline: { … }` 渲染核对（`RenderPreview` 前先 `StopProject`，验完删预览文件、`simctl --set previews shutdown`）
+- 今日课程的三项偏好（课上完后显示明天，默认开 / 配色 / 排版）改为 `AppIntentConfiguration`，长按「编辑小组件」逐个配置。旧 App Group 键 `widget_show_tomorrow/color_style/density` 来自 Flutter，Swift 版 App 从未提供设置入口（`updatePreferences` 无调用方），已删除
+- 点按跳转：`widgetURL(bugaoshan://open/<Dock id>)`（课表→`course`、考试→`exam_plan`、电费→`balance_query`、教学周→`academic_calendar`），Info.plist 登记了 `bugaoshan` scheme，RootView `onOpenURL` 经 `WidgetUpdateService.route(fromDeepLink:)` 写 `environment.pendingRoute`（`AppRoute` = Dock id + 页面参数），`MainTabView.open` 对根页面切 tab 并收起快捷入口页、对功能页推入（与 dock 快捷入口同一路径，`CampusPage.destination(for: AppRoute)`）。电费页深链可带 `?type=1|2`（BalanceType）：中尺寸电费小组件每列包一个 `Link` 打开对应类型，锁屏圆形按所显示的类型；小尺寸与锁屏矩形/单行不支持 Link，打开默认照明。Bark 通知（服务端 `notify.styles`）目前仍是不带类型的固定深链
+- 小组件字符串目录（`CourseWidget/Localizable.xcstrings`）源语言已改为 zh-Hans、键为中文（同 App 目录）。**源语言也必须显式写 zh-Hans 值**（多参数键用位置说明符）：扩展的 `CFBundleDevelopmentRegion` 由生成的 Info.plist 按工程 `developmentRegion = en` 写死（在 `CourseWidget/Info.plist` 里改无效），只有 en 表时中文设备会被解析成英文；显式 zh-Hans 值才会生成 `zh-Hans.lproj`
+- 模拟器验证：桌面长按空白进编辑态后，左上角按钮要带 ~0.2s 按压时长的 tap 才弹出「添加小组件」菜单（零时长 tap 没反应）；添加面板里的预览走 `getSnapshot`，已有真实数据时显示真实数据，适合逐个截图。锁屏组件在锁屏「自定义 → 添加小组件」里看，看完点「取消」不保存，不要改动用户模拟器的锁屏/墙纸
