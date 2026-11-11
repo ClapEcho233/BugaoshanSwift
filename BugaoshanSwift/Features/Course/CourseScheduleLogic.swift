@@ -111,6 +111,21 @@ extension Course {
             .filter { !$0.isEmpty }
             .joined(separator: "、")
     }
+
+    /// 课程卡上的地点：去掉教务「教学楼 + 教室」拼接里重复的部分，一行能写下（卡片只有五个字宽）。
+    /// 「一教A座A411」→「一教A411」（座号与教室号首字母相同才去，「A座B101」这类保留原样）；
+    /// 「未来游泳馆未来游泳馆」→「未来游泳馆」（教室名与楼名相同）。详情页仍显示完整地点
+    var gridDisplayLocation: String {
+        let half = location.count / 2
+        if half > 0, location.count % 2 == 0, location.prefix(half) == location.suffix(half) {
+            return String(location.prefix(half))
+        }
+        if let match = location.firstMatch(of: #/^(.+?)([A-Za-z])座([A-Za-z])(\d.*)$/#),
+           match.2.uppercased() == match.3.uppercased() {
+            return "\(match.1)\(match.3)\(match.4)"
+        }
+        return location
+    }
 }
 
 extension AppConfig {

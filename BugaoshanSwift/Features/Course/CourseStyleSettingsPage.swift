@@ -269,9 +269,9 @@ private struct CourseStylePreview: View {
     /// 预览固定高度
     private let height: Double = 320
 
-    /// 预览内行高：固定均分（不读取 courseRowHeight）
+    /// 预览内行高：固定均分（不读取 courseRowHeight）；35 = 表头一行（日期圆 24 + 上下各 5）与分隔线
     private var rowHeight: Double {
-        (height - 44) / Double(CourseStyleDemo.config.sectionsPerDay)
+        (height - 35) / Double(CourseStyleDemo.config.sectionsPerDay)
     }
 
     private var style: CourseGridStyle {
@@ -300,8 +300,7 @@ private struct CourseStylePreview: View {
                     config: CourseStyleDemo.config,
                     week: CourseStyleDemo.week,
                     todayWeek: CourseStyleDemo.week,
-                    rowHeight: rowHeight,
-                    showGridLines: config.showCourseGrid
+                    rowHeight: rowHeight
                 )
                 CourseGridDayColumns(
                     courses: CourseStyleDemo.courses,

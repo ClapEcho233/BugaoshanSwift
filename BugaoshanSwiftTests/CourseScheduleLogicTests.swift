@@ -156,4 +156,22 @@ final class CourseScheduleLogicTests: XCTestCase {
         multi.teacher = "陈岚*,陈春华,陈鸿"
         XCTAssertEqual(multi.displayTeacherList, "陈岚、陈春华、陈鸿")
     }
+
+    /// 课程卡上的地点只去掉重复的部分，信息不丢
+    func testGridDisplayLocation() {
+        func compact(_ location: String) -> String {
+            var c = course("a")
+            c.location = location
+            return c.gridDisplayLocation
+        }
+        XCTAssertEqual(compact("一教A座A411"), "一教A411")
+        XCTAssertEqual(compact("综合楼C座C307"), "综合楼C307")
+        XCTAssertEqual(compact("未来游泳馆未来游泳馆"), "未来游泳馆")
+        // 座号与教室号对不上、没有座号、手动录入的地点都原样保留
+        XCTAssertEqual(compact("一教A座B101"), "一教A座B101")
+        XCTAssertEqual(compact("实验室二基楼A503"), "实验室二基楼A503")
+        XCTAssertEqual(compact("一教A座"), "一教A座")
+        XCTAssertEqual(compact("体育馆"), "体育馆")
+        XCTAssertEqual(compact(""), "")
+    }
 }

@@ -207,99 +207,117 @@ struct CoursePage: View {
     // MARK: - 顶栏
 
     /// 页内顶栏（根级导航栏透明、无内容且不占版面，见 MainTabView）：布局对齐系统导航栏——
-    /// 前导翻周、居中标题菜单（回到本周/切换课表/管理）、尾随更多（添加课程也收在里面：
-    /// 课表以看为主、课程几乎都来自教务导入，用户不要一点就加课的顶栏按钮）；
-    /// 按钮用系统液态玻璃按钮样式
+    /// 前导翻周（一组）、居中标题菜单（回到本周/选择周次/切换课表/管理）、尾随更多（添加课程也收在里面：
+    /// 课表以看为主、课程几乎都来自教务导入，用户不要一点就加课的顶栏按钮）。
+    /// 周次只用小标题：主页大标题下已经写着第几周，这里不再用大标题重复（2026-11-10 试过与主页
+    /// 同款的左对齐大标题，被否决：「没必要大张旗鼓展示第 11 周，主页已经有了，还都在一个角落」）
     private func headerBar(title: Text, subtitle: String, pageCount: Int) -> some View {
-        HStack(spacing: 8) {
+        ZStack {
+            // 标题按整行居中，两侧让出翻周胶囊的宽度（右侧「…」较窄，让同样的宽度标题才居中）
+            titleMenu(title: title, subtitle: subtitle)
+                .padding(.horizontal, Self.stepperWidth + 8)
+            HStack(spacing: 0) {
+                weekStepper(pageCount: pageCount)
+                Spacer(minLength: 0)
+                moreMenu
+            }
+        }
+        .scenePadding(.horizontal)
+        .padding(.bottom, 8)
+    }
+
+    /// 「…」的字形框；玻璃按钮样式给它四周各加 7pt，实测是 42pt 的圆，翻周胶囊取同样的高度
+    private static let headerGlyphSize: Double = 28
+    private static let headerButtonHeight: Double = 42
+    private static let stepperButtonWidth: Double = 38
+    private static let stepperWidth: Double = stepperButtonWidth * 2 + 8
+
+    /// 上一周 / 下一周：两个按钮共用一块玻璃胶囊（同系统导航栏里成组的按钮），比三个并排圆钮轻
+    private func weekStepper(pageCount: Int) -> some View {
+        HStack(spacing: 0) {
             Button {
                 movePage(-1, total: pageCount)
             } label: {
-                headerIcon("上一周", systemImage: "chevron.left")
+                stepperIcon("上一周", systemImage: "chevron.left", enabled: pageIndex > 0)
             }
             .disabled(pageIndex <= 0)
             Button {
                 movePage(1, total: pageCount)
             } label: {
-                headerIcon("下一周", systemImage: "chevron.right")
+                stepperIcon("下一周", systemImage: "chevron.right", enabled: pageIndex < pageCount - 1)
             }
             .disabled(pageIndex >= pageCount - 1)
-
-            Spacer(minLength: 0)
-            titleMenu(title: title, subtitle: subtitle)
-            Spacer(minLength: 0)
-
-            // 右侧只有「…」：垫一个等大的隐形按钮与左侧两个翻周钮对称，标题保持居中
-            Button {} label: {
-                headerIcon("更多", systemImage: "ellipsis")
-            }
-            .hidden()
-            .accessibilityHidden(true)
-            Menu {
-                Button {
-                    showImportSheet = true
-                } label: {
-                    Label("导入课表", systemImage: "square.and.arrow.down")
-                }
-                Button {
-                    exportSchedule()
-                } label: {
-                    Label("导出课表", systemImage: "square.and.arrow.up")
-                }
-                Button {
-                    activeSheet = .create
-                } label: {
-                    Label("添加课程", systemImage: "plus")
-                }
-                Divider()
-                Button {
-                    showRecolorConfirm = true
-                } label: {
-                    Label("随机配色", systemImage: "paintpalette")
-                }
-                .disabled(provider.courses.isEmpty)
-                Button {
-                    showCourseStyle = true
-                } label: {
-                    Label("课程样式", systemImage: "square.grid.3x3")
-                }
-                Divider()
-                Button {
-                    showScheduleSettings = true
-                } label: {
-                    Label("课表设置", systemImage: "slider.horizontal.3")
-                }
-                Button {
-                    showManagement = true
-                } label: {
-                    Label("管理课表", systemImage: "list.bullet")
-                }
-            } label: {
-                headerIcon("更多", systemImage: "ellipsis")
-            }
-            .confirmationDialog("随机配色", isPresented: $showRecolorConfirm, titleVisibility: .visible) {
-                Button("重新配色") {
-                    Task { await provider.recolorCourses() }
-                }
-            } message: {
-                Text("为本课表的课程重新随机分配颜色：同一门课同色，不同课程不重复。手动选过的颜色会被替换。")
-            }
         }
-        .labelStyle(.iconOnly)
-        .font(.title3)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .scenePadding(.horizontal)
-        .padding(.bottom, 8)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 
-    /// 顶栏图标：统一字形框，使不同符号（… 较扁）的玻璃圆钮等大（约 44pt，同系统栏按钮）
-    private func headerIcon(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(systemName: systemImage)
-                .frame(width: 28, height: 28)
+    /// 字形颜色同「…」（玻璃按钮样式用主题色）；到头时置灰
+    private func stepperIcon(_ title: LocalizedStringKey, systemImage: String, enabled: Bool) -> some View {
+        Label(title, systemImage: systemImage)
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .foregroundStyle(enabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+            .frame(width: Self.stepperButtonWidth, height: Self.headerButtonHeight)
+            .contentShape(.rect)
+    }
+
+    /// 「…」：导入、导出、添加课程 | 随机配色、课程样式 | 课表设置、管理课表
+    private var moreMenu: some View {
+        Menu {
+            Button {
+                showImportSheet = true
+            } label: {
+                Label("导入课表", systemImage: "square.and.arrow.down")
+            }
+            Button {
+                exportSchedule()
+            } label: {
+                Label("导出课表", systemImage: "square.and.arrow.up")
+            }
+            Button {
+                activeSheet = .create
+            } label: {
+                Label("添加课程", systemImage: "plus")
+            }
+            Divider()
+            Button {
+                showRecolorConfirm = true
+            } label: {
+                Label("随机配色", systemImage: "paintpalette")
+            }
+            .disabled(provider.courses.isEmpty)
+            Button {
+                showCourseStyle = true
+            } label: {
+                Label("课程样式", systemImage: "square.grid.3x3")
+            }
+            Divider()
+            Button {
+                showScheduleSettings = true
+            } label: {
+                Label("课表设置", systemImage: "slider.horizontal.3")
+            }
+            Button {
+                showManagement = true
+            } label: {
+                Label("管理课表", systemImage: "list.bullet")
+            }
+        } label: {
+            Label("更多", systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .frame(width: Self.headerGlyphSize, height: Self.headerGlyphSize)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .confirmationDialog("随机配色", isPresented: $showRecolorConfirm, titleVisibility: .visible) {
+            Button("重新配色") {
+                Task { await provider.recolorCourses() }
+            }
+        } message: {
+            Text("为本课表的课程重新随机分配颜色：同一门课同色，不同课程不重复。手动选过的颜色会被替换。")
         }
     }
 
@@ -362,6 +380,8 @@ struct CoursePage: View {
                     .minimumScaleFactor(0.85)
             }
             .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -422,8 +442,7 @@ struct CoursePage: View {
                 config: scheduleConfig,
                 week: headerWeek,
                 todayWeek: provider.currentWeek,
-                rowHeight: rowHeight,
-                showGridLines: config.showCourseGrid
+                rowHeight: rowHeight
             )
             CourseWeekPager(
                 pageCount: showVacationPage ? scheduleConfig.totalWeeks + 1 : scheduleConfig.totalWeeks,
