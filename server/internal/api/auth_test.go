@@ -356,3 +356,92 @@ func TestBadHandshakeDoesNotReplaceCredentialsOrSessions(t *testing.T) {
 		t.Fatal("换学号后旧凭证不能跨账号访问")
 	}
 }
+
+// 连续被统一认证拒绝达到阈值后进入退避：期间不再打上游，等待逐次翻倍、封顶 1 小时；
+// 验证通过后清零。已保存且未变的密码不需要验证，退避期间照常能连。
+func TestRepeatedRejectionsBackOff(t *testing.T) {
+	s, calls, _ := authServer(t)
+	clock := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return clock }
+	connect := func(device, password string) *httptest.ResponseRecorder {
+		private, _ := ecdh.P256().GenerateKey(rand.Reader)
+		return authRequest(s, "POST", "/v1/auth/connect", "", map[string]string{
+			"scu_username": testStudentID, "scu_password": password, "device_id": device,
+			"client_public_key": base64.StdEncoding.EncodeToString(private.PublicKey().Bytes()),
+		})
+	}
+	// 先正常连上一台设备：之后这台用同一密码重连不需要再验证
+	if w := connect("phone", "SCU-pass"); w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	base := calls.Load()
+
+	// 前 authBackoffAfter 次错误密码：每次都打上游、回 401（只受最小间隔约束）
+	for i := 1; i <= authBackoffAfter; i++ {
+		clock = clock.Add(authMinInterval)
+		if w := connect("attacker", "wrong"); w.Code != 401 {
+			t.Fatalf("第 %d 次应为 401，实际 %d %s", i, w.Code, w.Body.String())
+		}
+	}
+	if got := calls.Load() - base; got != authBackoffAfter {
+		t.Fatalf("阈值内每次都应验证，实际 %d 次", got)
+	}
+
+	// 进入退避：最小间隔已过也不再验证，回 429 并给出 Retry-After
+	clock = clock.Add(authMinInterval)
+	w := connect("attacker", "wrong")
+	if w.Code != 429 || calls.Load()-base != authBackoffAfter {
+		t.Fatalf("退避期间不得再打上游: %d", w.Code)
+	}
+	if w.Header().Get("Retry-After") != "55" || !strings.Contains(w.Body.String(), "55 秒") {
+		t.Fatalf("应提示剩余等待: %q %s", w.Header().Get("Retry-After"), w.Body.String())
+	}
+	// 正确的新密码在退避期间同样要等（服务器分不清是谁）
+	if w := connect("phone", "new-pass"); w.Code != 429 {
+		t.Fatalf("退避期间新密码也不验证: %d", w.Code)
+	}
+	// 已保存且未变的密码不走验证：照常重连
+	if w := connect("phone", "SCU-pass"); w.Code != 200 {
+		t.Fatalf("已连接设备用原密码重连不受退避影响: %d %s", w.Code, w.Body.String())
+	}
+
+	// 退避到期后再错：等待翻倍（1 → 2 → 4 … 分钟），封顶 1 小时
+	for i, want := range []time.Duration{2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour} {
+		clock = s.authBlockedUntil
+		if w := connect("attacker", "wrong"); w.Code != 401 {
+			t.Fatalf("到期后应再验证一次: %d", w.Code)
+		}
+		if got := s.authBlockedUntil.Sub(clock); got != want {
+			t.Fatalf("第 %d 轮退避应为 %s，实际 %s", i, want, got)
+		}
+	}
+
+	// 上游故障（非明确拒绝）不计入失败次数
+	failures := s.authFailures
+	clock = s.authBlockedUntil
+	s.verifyCredentials = func(context.Context, string, string) error { return errors.New("网络故障") }
+	if w := connect("attacker", "wrong"); w.Code != 502 || s.authFailures != failures {
+		t.Fatalf("上游故障不应计数: %d", w.Code)
+	}
+
+	// 验证通过即清零
+	s.verifyCredentials = func(context.Context, string, string) error { return nil }
+	clock = clock.Add(authMinInterval)
+	if w := connect("phone", "new-pass"); w.Code != 200 {
+		t.Fatalf("到期后正确的新密码应通过: %d %s", w.Code, w.Body.String())
+	}
+	if s.authFailures != 0 || !s.authBlockedUntil.IsZero() {
+		t.Fatal("验证通过后应清零退避状态")
+	}
+}
+
+func TestAuthBackoffSchedule(t *testing.T) {
+	for failures, want := range map[int]time.Duration{
+		0: 0, authBackoffAfter - 1: 0, authBackoffAfter: time.Minute, authBackoffAfter + 1: 2 * time.Minute,
+		authBackoffAfter + 5: 32 * time.Minute, authBackoffAfter + 6: time.Hour, 1000: time.Hour,
+	} {
+		if got := authBackoff(failures); got != want {
+			t.Fatalf("authBackoff(%d) = %s，应为 %s", failures, got, want)
+		}
+	}
+}

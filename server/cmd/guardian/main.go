@@ -189,7 +189,18 @@ func serve() error {
 
 	srv := api.New(st, engine, cfg, chingaoEngine)
 	srv.SetNotify(hub, courses, qeEngine)
-	httpServer := &http.Server{Addr: cfg.Addr, Handler: srv.Handler()}
+	// 默认部署直接对外暴露端口，没有反向代理兜底：给读请求头/请求体、空闲连接设上限，
+	// 慢连接不能一直占着。读超时要容得下弱网上传路线文件（上限 8MB）；写超时从读完请求头起算，
+	// 要长于「读请求体 + 最慢的接口」（握手验证、创高上游各 60 秒）
+	httpServer := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       2 * time.Minute,
+		WriteTimeout:      4 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
+	}
 	log.Info("guardian 监听 %s（轮询间隔 %s）", cfg.Addr, cfg.PollInterval)
 
 	// 优雅退出

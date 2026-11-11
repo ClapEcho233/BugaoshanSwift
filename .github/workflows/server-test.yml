@@ -1,0 +1,45 @@
+# 守护服务端（server/，Go）的静态检查与测试。只在 server/ 有改动时触发；
+# 跑在 Linux 上（私有仓库按 1 倍分钟计费，macOS 运行器是 10 倍）。测试全部用离线桩，不发真实请求。
+name: 服务端测试
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".github/workflows/server-test.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/server-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: 检出
+        uses: actions/checkout@v7
+
+      - name: 安装 Go（版本取 server/go.mod）
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test（带竞态检测）
+        run: go test -race ./...

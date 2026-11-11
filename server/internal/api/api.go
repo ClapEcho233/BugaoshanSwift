@@ -22,17 +22,25 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
 )
 
+// Version 服务端版本，/v1/health 原样返回。构建镜像时由 -ldflags "-X …/internal/api.Version=…" 注入
+// （见 Dockerfile 的 VERSION 构建参数）；本机 go run / go test 时为 dev。
+var Version = "dev"
+
 type Server struct {
-	store             *store.Store
-	engine            *guardian.Engine
-	cfg               *config.Config
-	mux               *http.ServeMux
-	chingao           *chingaoguard.Engine
-	notify            *notify.Hub
-	courses           *courseguard.Engine
-	qe                *qeguard.Engine
-	authGate          chan struct{}
-	lastAuthAttempt   time.Time
+	store           *store.Store
+	engine          *guardian.Engine
+	cfg             *config.Config
+	mux             *http.ServeMux
+	chingao         *chingaoguard.Engine
+	notify          *notify.Hub
+	courses         *courseguard.Engine
+	qe              *qeguard.Engine
+	authGate        chan struct{}
+	lastAuthAttempt time.Time
+	// 握手验证连续失败计数与退避截止时刻（见 auth.go authBackoff；只在持有 authGate 时读写）
+	authFailures      int
+	authBlockedUntil  time.Time
+	now               func() time.Time
 	verifyCredentials func(context.Context, string, string) error
 }
 
@@ -42,6 +50,7 @@ func New(st *store.Store, engine *guardian.Engine, cfg *config.Config, chingao .
 		s.chingao = chingao[0]
 	}
 	s.authGate = make(chan struct{}, 1)
+	s.now = time.Now
 	s.verifyCredentials = productionVerifier(cfg.OCRURL)
 	s.routes()
 	return s
@@ -108,7 +117,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"time":    time.Now().UnixMilli(),
-		"version": "1.4.0-bark",
+		"version": Version,
 	})
 }
 

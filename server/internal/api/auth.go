@@ -9,7 +9,10 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/cryptoutil"
@@ -21,7 +24,36 @@ import (
 const (
 	sessionKeyInfo  = "BugaoshanGuardian/session/v1"
 	sessionLifetime = 90 * 24 * time.Hour
+
+	// 握手里需要向统一认证验证密码的请求：两次之间至少隔 authMinInterval；
+	// 连续被拒 authBackoffAfter 次后进入退避，从 authBackoffBase 起每多错一次翻倍、封顶 authBackoffMax。
+	// 没有退避时知道服务器地址和学号的人每天能试约 1.7 万次密码，每次都以该学号真实登录统一认证
+	// （服务器替他过验证码），既是猜密码的通道，也可能触发学校风控锁号；退避后稳态每小时 1 次。
+	authMinInterval  = 5 * time.Second
+	authBackoffAfter = 5
+	authBackoffBase  = time.Minute
+	authBackoffMax   = time.Hour
 )
+
+// authBackoff 连续失败 failures 次后，下一次验证前要等多久（未到阈值为 0）
+func authBackoff(failures int) time.Duration {
+	if failures < authBackoffAfter {
+		return 0
+	}
+	wait := authBackoffBase
+	for i := authBackoffAfter; i < failures && wait < authBackoffMax; i++ {
+		wait *= 2
+	}
+	return min(wait, authBackoffMax)
+}
+
+// waitText 等待时长的中文说法（向上取整到分钟；不足一分钟写秒）
+func waitText(wait time.Duration) string {
+	if wait < time.Minute {
+		return fmt.Sprintf("%d 秒", int(math.Ceil(wait.Seconds())))
+	}
+	return fmt.Sprintf("%d 分钟", int(math.Ceil(wait.Minutes())))
+}
 
 // 登录校验不记录上游原始响应、验证码或凭据。
 type silentAuthLogger struct{}
@@ -111,23 +143,39 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		replace = subtle.ConstantTimeCompare(plain, []byte(req.SCUPassword)) != 1
 	}
 	// 旧版上传的凭据不能直接充当身份验证，首次迁移仍需验证统一认证。
+	// 已保存且未变的密码（上面比对通过、已有设备连接）不走这里，所以退避不影响已连接设备重连。
 	if replace || !s.store.HasGuardianSessions(req.SCUUsername) {
-		if time.Since(s.lastAuthAttempt) < 5*time.Second {
+		now := s.now()
+		if wait := s.authBlockedUntil.Sub(now); wait > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+			writeError(w, http.StatusTooManyRequests, "密码验证连续失败次数过多，请 "+waitText(wait)+"后再试")
+			return
+		}
+		if now.Sub(s.lastAuthAttempt) < authMinInterval {
 			w.Header().Set("Retry-After", "5")
 			writeError(w, http.StatusTooManyRequests, "连接验证过于频繁，请稍后重试")
 			return
 		}
-		s.lastAuthAttempt = time.Now()
+		s.lastAuthAttempt = now
 		if err := s.verifyCredentials(ctx, req.SCUUsername, req.SCUPassword); err != nil {
-			s.store.Audit(store.SingleUserID, "auth_rejected", clientIP(r))
 			var loginErr *scu.LoginError
 			if errors.As(err, &loginErr) {
+				// 只有统一认证明确拒绝才计数；网络/OCR 等故障不计（仍受最小间隔约束）
+				s.authFailures++
+				if wait := authBackoff(s.authFailures); wait > 0 {
+					s.authBlockedUntil = s.now().Add(wait)
+					s.store.Audit(store.SingleUserID, "auth_backoff", fmt.Sprintf("%s failures=%d wait=%s", clientIP(r), s.authFailures, wait))
+				}
+				s.store.Audit(store.SingleUserID, "auth_rejected", clientIP(r))
 				writeError(w, http.StatusUnauthorized, "统一认证账号或密码验证失败")
 			} else {
+				s.store.Audit(store.SingleUserID, "auth_rejected", clientIP(r))
 				writeError(w, http.StatusBadGateway, "暂时无法验证统一认证，请稍后重试")
 			}
 			return
 		}
+		s.authFailures = 0
+		s.authBlockedUntil = time.Time{}
 	}
 	if ctx.Err() != nil {
 		writeError(w, http.StatusRequestTimeout, "连接验证已取消或超时")

@@ -78,7 +78,8 @@ curl -f http://127.0.0.1:1896/v1/health
 ```bash
 # 本机（Mac 是 arm64，必须 --platform linux/amd64；Dockerfile 内置 goproxy.cn）
 cd server && go test ./...
-docker buildx build --platform linux/amd64 -f Dockerfile \
+# VERSION 写进 /v1/health 的 version 字段（不传为 dev）
+docker buildx build --platform linux/amd64 -f Dockerfile --build-arg VERSION=<版本号> \
   -t clapecho233/bugaoshanswift:latest -t clapecho233/bugaoshanswift:<版本号> --push .
 
 # 服务器
