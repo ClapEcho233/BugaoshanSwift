@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 主页自绘卡片组件（布局与配色说明见 HomePage 顶部注释与 AGENTS.md「主页」）
+// 主页自绘卡片组件（布局与配色说明见 HomePage 顶部注释与 docs/agents/ui-home.md）
 
 // MARK: - 通用
 

@@ -117,7 +117,9 @@ struct IcsPreviewSheet: View {
     }
 }
 
-/// 体测页（成绩单页）：右上角菜单切换年份（入学学年 → 当前学年）+ 成绩列表
+/// 体测页（成绩单页）：右上角菜单切换年份（入学学年 → 当前学年）+ 成绩列表。
+/// 查过的年份存本地快照（`PageSnapshotCache`）：进页面先显示当年（当年还没有成绩时显示上一年），
+/// 超过半小时才后台刷新；切到查过的年份立即显示、再静默核对
 struct FitnessTestPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
@@ -128,6 +130,20 @@ struct FitnessTestPage: View {
     @State private var needsLogin = false
     @State private var scoreError: String?
     @State private var scoreGeneration = 0
+    /// 各年份查到的成绩（来自本地快照与本次查询）
+    @State private var cachedScores: [String: FitnessApiService.FitnessScore] = [:]
+    /// 当前显示的成绩的拉取时刻与所属账号
+    @State private var fetchedAt: Date?
+    @State private var dataOwner: String?
+    @State private var didRestoreSnapshot = false
+    /// 进页面后没能刷新（会话不可用）：列表末尾注明显示的是上次的数据
+    @State private var isOutdated = false
+
+    /// 本地快照的内容：年份 → 该年查到的成绩
+    private typealias Snapshot = [String: FitnessApiService.FitnessScore]
+
+    /// 快照超过这段时间，进页面时后台刷新一次（下拉刷新不受限）
+    private static let refreshInterval: TimeInterval = 30 * 60
 
     private var api: FitnessApiService {
         FitnessApiService(auth: environment.fitnessAuth)
@@ -159,6 +175,7 @@ struct FitnessTestPage: View {
             if let score, !needsLogin {
                 totalScoreSection(score)
                 itemsSection(score)
+                SnapshotTimeSection(fetchedAt: fetchedAt, isOutdated: isOutdated)
             }
         }
         .listStyle(.insetGrouped)
@@ -177,7 +194,12 @@ struct FitnessTestPage: View {
             if !needsLogin {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Picker("查询年份", selection: $year) {
+                        // 自定义 Binding：选年即查询。不用 onChange(of: year)——恢复快照、
+                        // 当年无成绩回退上一年也会改 year，那些情形各自决定怎么查
+                        Picker("查询年份", selection: Binding(
+                            get: { year },
+                            set: { selectYear($0) }
+                        )) {
                             ForEach(availableYears.reversed(), id: \.self) { year in
                                 Text(verbatim: year).tag(year)
                             }
@@ -188,13 +210,40 @@ struct FitnessTestPage: View {
                 }
             }
         }
+        // 首帧前同步读本地快照：推入时就有内容，不先闪一次「查询中…」
+        .onAppear(perform: restoreSnapshot)
         .task {
             await load()
         }
         .onScuSignIn {
-            if needsLogin { await load() }
+            if needsLogin || isOutdated { await load() }
         }
-        .onChange(of: year) {
+    }
+
+    private func restoreSnapshot() {
+        guard !didRestoreSnapshot else { return }
+        didRestoreSnapshot = true
+        guard score == nil, let snapshot = environment.pageSnapshots.read(
+            .fitness, as: Snapshot.self, viewer: environment.authBus.username) else { return }
+        cachedScores = snapshot.value
+        dataOwner = snapshot.owner
+        // 与首次查询同一口径：先看当年，当年没有成绩再看上一年（上次手动切到的更早年份不算）
+        let candidates = [String(currentYear), String(currentYear - 1)]
+        guard let shown = candidates.first(where: { cachedScores[$0] != nil }) else { return }
+        year = shown
+        score = cachedScores[shown]
+        fetchedAt = snapshot.fetchedAt
+        isScoreLoading = false
+    }
+
+    /// 右上角菜单选年份：查过的年份先显示快照再静默核对，没查过的照常查询
+    private func selectYear(_ newYear: String) {
+        guard newYear != year else { return }
+        year = newYear
+        if let cached = cachedScores[newYear] {
+            score = cached
+            Task { await loadScore(allowFallback: false, keepingScore: true) }
+        } else {
             Task { await loadScore(allowFallback: false) }
         }
     }
@@ -305,11 +354,69 @@ struct FitnessTestPage: View {
 
     private func load() async {
         guard await environment.scuSessionReady() else {
-            needsLogin = true
+            // 有上次的数据就继续显示（离线、自动登录没成功）；没有才写「未登录」
+            needsLogin = score == nil
+            isOutdated = score != nil
             return
         }
         needsLogin = false
-        await loadScore(allowFallback: true)
+        let owner = await environment.scuAuth.principal
+        if score != nil, owner != dataOwner {
+            // 登录的是另一个账号：不显示上一个账号的成绩
+            score = nil
+            cachedScores = [:]
+            fetchedAt = nil
+            year = String(currentYear)
+        }
+        dataOwner = owner
+        guard score != nil else {
+            await loadScore(allowFallback: true)
+            return
+        }
+        // 显示的是本地快照：够新就不再查
+        if let fetchedAt, Date().timeIntervalSince(fetchedAt) <= Self.refreshInterval, !isOutdated {
+            return
+        }
+        if year == String(currentYear) {
+            await loadScore(allowFallback: false, keepingScore: true)
+        } else {
+            await probeCurrentYear()
+        }
+    }
+
+    /// 上次当年还没有成绩、停在了往年：静默看一眼当年出了没有，出了就切过去；
+    /// 没出就保持现状（往年成绩不会再变，不必重查），只把「更新于」记成这次核对的时刻
+    private func probeCurrentYear() async {
+        scoreGeneration += 1
+        let generation = scoreGeneration
+        let current = String(currentYear)
+        do {
+            let result = try await api.fetchScore(year: current)
+            guard generation == scoreGeneration else { return }
+            if let result {
+                year = current
+                score = result
+                remember(result, year: current)
+            } else if let shown = score {
+                remember(shown, year: year)
+            }
+        } catch {
+            guard generation == scoreGeneration else { return }
+            isOutdated = true
+        }
+    }
+
+    /// 记下某年的查询结果（nil = 该年没有成绩）；是当前显示的年份时同步本地快照
+    private func remember(_ result: FitnessApiService.FitnessScore?, year fetchedYear: String) {
+        cachedScores[fetchedYear] = result
+        guard fetchedYear == year else { return }
+        isOutdated = false
+        fetchedAt = result == nil ? nil : Date()
+        if cachedScores.isEmpty {
+            environment.pageSnapshots.remove(.fitness)
+        } else {
+            environment.pageSnapshots.write(cachedScores, for: .fitness, owner: dataOwner)
+        }
     }
 
     /// keepingScore：下拉刷新同一年时保留旧成绩到新数据回来；切换年份要先清空
@@ -331,18 +438,22 @@ struct FitnessTestPage: View {
             let result = try await api.fetchScore(year: fetchedYear)
             guard generation == scoreGeneration else { return }
             score = result
+            remember(result, year: fetchedYear)
             // 首次进入默认查当前历年；无数据（体测在秋季，年初尚未开测）时
             // 自动回退上一年（仍在滚轮范围内）。用户手动选年不回退。
             if result == nil, allowFallback, fetchedYear == String(currentYear),
                currentYear - 1 >= enrollmentYear {
                 year = String(currentYear - 1)
+                await loadScore(allowFallback: false)
             }
         } catch {
             // 统一认证仍可用（体测 SSO 被拒等）时显示错误、可重试，不写「未登录」
             let signedOut = await environment.isSignedOut(after: error)
             guard generation == scoreGeneration else { return }
+            // 有旧成绩时保留（错误页只在没有成绩时显示），由列表末尾的「未能刷新」说明
+            isOutdated = score != nil
             if signedOut {
-                needsLogin = true
+                needsLogin = score == nil
             } else {
                 scoreError = error.localizedDescription
             }

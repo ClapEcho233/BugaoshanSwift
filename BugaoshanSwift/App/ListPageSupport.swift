@@ -240,3 +240,34 @@ struct ListStateOverlay: View {
         }
     }
 }
+
+// MARK: - 本地快照的「更新于」说明
+
+/// 列表末尾的一行「更新于 …」：页面先显示本地快照（`PageSnapshotCache`）时，让人知道数据是什么时候的。
+/// 放在列表最后一个分区之后；没有快照时刻时不占位
+struct SnapshotTimeSection: View {
+    let fetchedAt: Date?
+    /// 进页面后没能刷新（未登录、离线、自动登录没成功）：注明显示的是上次的数据
+    var isOutdated = false
+
+    var body: some View {
+        if let fetchedAt {
+            Section {
+            } footer: {
+                let time = Self.timeText(fetchedAt)
+                (isOutdated
+                    ? Text("更新于 \(time) · 未能刷新，显示的是上次的数据")
+                    : Text("更新于 \(time)"))
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+    }
+
+    /// 今天只写时刻「10:32」，其他日子带日期「11月8日 10:32」（北京时间）
+    static func timeText(_ date: Date, now: Date = Date()) -> String {
+        let time = BeijingTime.format(date, pattern: "HH:mm")
+        if BeijingTime.isSameDay(date, now) { return time }
+        let day = date.formatted(Date.FormatStyle.dateTime.month().day().beijingTime)
+        return "\(day) \(time)"
+    }
+}

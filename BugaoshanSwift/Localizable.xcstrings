@@ -8739,6 +8739,26 @@
         }
       }
     },
+    "更新于 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@"
+          }
+        }
+      }
+    },
+    "更新于 %@ · 未能刷新，显示的是上次的数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@ · Couldn't refresh. Showing saved data."
+          }
+        }
+      }
+    },
     "更新保存的密码？" : {
       "localizations" : {
         "en" : {

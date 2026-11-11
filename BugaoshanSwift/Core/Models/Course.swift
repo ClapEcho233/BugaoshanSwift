@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// 周类型（枚举序号 0/1/2，JSON 与 DB 均存序号）
 enum WeekType: Int, Codable, Equatable, Sendable, CaseIterable {
@@ -29,19 +30,17 @@ struct Course: Identifiable, Codable, Equatable, Hashable, Sendable {
     var colorValue: Int = 0xFF2196F3
     var weekType: WeekType = .every
 
+    /// 进程内递增计数（多线程下各取各的号）
+    private static let idCounter = OSAllocatedUnfairLock(initialState: 0)
+
     /// `'{microsecondsSinceEpoch}_{++counter}'`（进程内静态计数）
     static func generateId() -> String {
-        struct Counter {
-            static let lock = NSLock()
-            static var value = 0
-            static func next() -> Int {
-                lock.lock(); defer { lock.unlock() }
-                value += 1
-                return value
-            }
+        let count = idCounter.withLock { value -> Int in
+            value += 1
+            return value
         }
         let micros = Int(Date().timeIntervalSince1970 * 1_000_000)
-        return "\(micros)_\(Counter.next())"
+        return "\(micros)_\(count)"
     }
 
     var generatedId: Course {

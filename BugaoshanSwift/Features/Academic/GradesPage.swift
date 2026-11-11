@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 成绩页（对应 grades_page.dart）：及格成绩（按学期分组）+ 方案成绩（统计 + 明细）
+/// 成绩页（对应 grades_page.dart）：及格成绩（按学期分组）+ 方案成绩（统计 + 明细）。
+/// 进页面先显示本地快照（`PageSnapshotCache`），再后台刷新；刷新失败、离线时保留上次的数据
 struct GradesPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
@@ -13,6 +14,21 @@ struct GradesPage: View {
     @State private var summaries: [SchemeScoreSummary] = []
     @State private var searchText = ""
     @State private var selectedPlanIndex = 0
+    /// 当前数据的拉取时刻与所属账号（来自本地快照或本次加载）
+    @State private var fetchedAt: Date?
+    @State private var dataOwner: String?
+    @State private var didRestoreSnapshot = false
+    /// 进页面后没能刷新（会话不可用）：列表末尾注明显示的是上次的数据
+    @State private var isOutdated = false
+
+    /// 本地快照：两组成绩解析后的模型
+    private struct Snapshot: Codable, Sendable {
+        var passingGroups: [PassingScoreGroup]
+        var summaries: [SchemeScoreSummary]
+    }
+
+    /// 快照在这段时间内算新的：来回进出页面不重复请求（下拉刷新不受限）
+    private static let freshInterval: TimeInterval = 60
 
     private var api: ZhjwApiService {
         ZhjwApiService(auth: environment.zhjwAuth)
@@ -54,14 +70,33 @@ struct GradesPage: View {
         .navigationTitle("成绩")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "搜索课程")
+        // 首帧前同步读本地快照：推入时就有内容，不先闪一次加载态
+        .onAppear(perform: restoreSnapshot)
         .task {
-            if passingGroups.isEmpty && summaries.isEmpty {
+            if !hasData || isSnapshotStale {
                 await load()
             }
         }
         .onScuSignIn {
-            if needsLogin { await load() }
+            if needsLogin || isOutdated { await load() }
         }
+    }
+
+    private var isSnapshotStale: Bool {
+        guard let fetchedAt else { return true }
+        return Date().timeIntervalSince(fetchedAt) > Self.freshInterval
+    }
+
+    private func restoreSnapshot() {
+        guard !didRestoreSnapshot else { return }
+        didRestoreSnapshot = true
+        guard !hasData, let snapshot = environment.pageSnapshots.read(
+            .grades, as: Snapshot.self, viewer: environment.authBus.username) else { return }
+        passingGroups = snapshot.value.passingGroups
+        summaries = snapshot.value.summaries
+        fetchedAt = snapshot.fetchedAt
+        dataOwner = snapshot.owner
+        hasLoaded = true
     }
 
     /// 加载 / 未登录 / 失败 / 空态：覆盖在列表之上（此时列表无行、不画分组底色，覆盖层自带底色）
@@ -118,6 +153,9 @@ struct GradesPage: View {
                 }
             }
         }
+        if !filteredPassingGroups.isEmpty {
+            SnapshotTimeSection(fetchedAt: fetchedAt, isOutdated: isOutdated)
+        }
     }
 
     @ViewBuilder
@@ -149,6 +187,7 @@ struct GradesPage: View {
                     }
                 }
             }
+            SnapshotTimeSection(fetchedAt: fetchedAt, isOutdated: isOutdated)
         }
     }
 
@@ -218,10 +257,20 @@ struct GradesPage: View {
 
     private func load() async {
         guard await environment.scuSessionReady() else {
-            needsLogin = true
+            // 有上次的数据就继续显示（离线、自动登录没成功）；没有才写「未登录」
+            needsLogin = !hasData
+            isOutdated = hasData
             return
         }
         needsLogin = false
+        let owner = await environment.scuAuth.principal
+        if hasData, owner != dataOwner {
+            // 登录的是另一个账号：不显示上一个账号的成绩
+            passingGroups = []
+            summaries = []
+            fetchedAt = nil
+            hasLoaded = false
+        }
         isLoading = true
         errorMessage = nil
         defer {
@@ -238,16 +287,26 @@ struct GradesPage: View {
             passingGroups = PassingScoreGroup.parse(passingJson)
 
             summaries = SchemeScoreSummary.parseSummaries(schemeJson)
-            selectedPlanIndex = 0
+            // 后台刷新不打断正在看的方案；方案数变少才回到第一个
+            if selectedPlanIndex >= summaries.count { selectedPlanIndex = 0 }
+            fetchedAt = Date()
+            dataOwner = owner
+            isOutdated = false
+            environment.pageSnapshots.write(
+                Snapshot(passingGroups: passingGroups, summaries: summaries), for: .grades, owner: owner)
         } catch let error as SCUError where error.isUnauthenticated {
             // 统一认证仍可用（子系统 SSO 被拒等）时显示错误、可重试，不写「未登录」
             if await environment.isSignedOut(after: error) {
-                needsLogin = true
+                needsLogin = !hasData
+                isOutdated = hasData
             } else {
                 errorMessage = error.localizedDescription
+                isOutdated = hasData
             }
         } catch {
+            // 有数据时错误页不显示（保留旧数据），由列表末尾的「未能刷新」说明
             errorMessage = error.localizedDescription
+            isOutdated = hasData
         }
     }
 }

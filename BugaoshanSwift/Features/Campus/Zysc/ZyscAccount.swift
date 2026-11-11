@@ -46,7 +46,7 @@ struct ZyscCredentials: Codable, Equatable, Sendable {
     }
 }
 
-/// 凭据的 Keychain 读写（测试注入 InMemorySecureStore）
+/// 凭据的 Keychain 读写（测试注入内存实现）
 struct ZyscCredentialStore: Sendable {
     var secure: any SecureStore = KeychainStore()
 

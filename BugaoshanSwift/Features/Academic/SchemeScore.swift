@@ -1,7 +1,7 @@
 import Foundation
 
 /// 成绩单模型（对应 lib/models/scheme_score.dart）
-struct SchemeScoreItem: Identifiable, Equatable, Sendable {
+struct SchemeScoreItem: Identifiable, Equatable, Codable, Sendable {
     var id: String { "\(academicYearCode)-\(termName)-\(courseName)-\(startSectionKey)" }
     var courseName: String
     var englishCourseName: String?
@@ -40,7 +40,7 @@ struct SchemeScoreItem: Identifiable, Equatable, Sendable {
 }
 
 /// 方案成绩汇总（lnList 每个方案）
-struct SchemeScoreSummary: Equatable, Sendable {
+struct SchemeScoreSummary: Equatable, Codable, Sendable {
     var planName: String
     var items: [SchemeScoreItem]
 
@@ -122,7 +122,7 @@ struct SchemeScoreSummary: Equatable, Sendable {
 }
 
 /// 及格成绩按学期分组；学年倒序、同学年春在前秋在后
-struct PassingScoreGroup: Identifiable, Equatable, Sendable {
+struct PassingScoreGroup: Identifiable, Equatable, Codable, Sendable {
     var label: String
     var items: [SchemeScoreItem]
 

@@ -1,43 +1,20 @@
-//
-//  BugaoshanSwiftUITests.swift
-//  BugaoshanSwiftUITests
-//
-//  Created by ClapEcho233 on 2026/9/19.
-//
-
 import XCTest
 
+/// 界面冒烟测试：App 能启动并显示出主界面或首启向导。
+/// UI 测试启动的是独立的 App 进程（会照常走启动序列），所以只保留一次启动；
+/// 模板自带的启动性能测试会连续启动 App 多次、每次都带着模拟器里的真实登录态联网，已删除
 final class BugaoshanSwiftUITests: XCTestCase {
 
     override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testAppLaunches() throws {
         let app = XCUIApplication()
+        // 固定课表与时刻的主页模拟场景（只在内存替换课表，见 HomeMockScenario）
+        app.launchArguments += ["-HomeMockScenario", "during"]
         app.launch()
-
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
-    }
-
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
     }
 }

@@ -106,7 +106,7 @@ struct ServiceValidationIssue {
 }
 
 /// 条件显示兜底规则（仅当服务端 ShowHide 未覆盖该字段时使用）
-struct FieldVisibilityRule {
+struct FieldVisibilityRule: Sendable {
     var dependsOnKey: String
     var visibleWhenValues: Set<String>
 
@@ -117,7 +117,7 @@ struct FieldVisibilityRule {
 }
 
 /// 每事项覆盖配置（服务端表达不了的部分）
-struct ServiceAppOverrides {
+struct ServiceAppOverrides: Sendable {
     /// 条件显示兜底（key 为被控制字段）
     var visibility: [String: FieldVisibilityRule] = [:]
     /// DataSource → 配对 Input 兜底（正常由插件 resultKey 提供）
@@ -127,7 +127,7 @@ struct ServiceAppOverrides {
     /// 字段展示顺序（350 的 sort 异常修正）
     var fieldOrder: [String] = []
     /// 附加校验（如 350 返校晚于离校——服务端无对应 Validate 规则）
-    var extraValidators: [(ServiceFormController) -> ServiceValidationIssue?] = []
+    var extraValidators: [@Sendable (ServiceFormController) -> ServiceValidationIssue?] = []
 }
 
 /// 本地待上传文件（提交前逐个 uploadAttachment 换成 ServiceAttachment）

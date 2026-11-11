@@ -213,7 +213,7 @@ struct CcylCreditListPage: View {
 
 }
 
-/// 导出到邮箱：铺满宽度的 large sheet（半屏浮动 sheet 在 iOS 27.0 出现时会从左往右漂，见 AGENTS.md），
+/// 导出到邮箱：铺满宽度的 large sheet（半屏浮动 sheet 在 iOS 27.0 出现时会从左往右漂，见 docs/agents/ui-patterns.md），
 /// 空间用来列出要发送的内容：数量/学时/能力类型、按能力类型分项、所选记录。邮箱记住上次填的
 /// （成绩单 PDF 由第二课堂服务器发送，H5 要求 QQ 邮箱）
 struct CcylExportSheet: View {

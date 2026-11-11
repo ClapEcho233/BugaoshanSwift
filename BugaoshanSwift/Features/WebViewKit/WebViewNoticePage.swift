@@ -136,12 +136,13 @@ struct WebViewContainer: UIViewRepresentable {
             NotificationCenter.default.addObserver(
                 forName: .webViewGoBack, object: nil, queue: .main
             ) { [weak webView] _ in
-                webView?.goBack()
+                // queue: .main 保证在主线程回调
+                MainActor.assumeIsolated { _ = webView?.goBack() }
             },
             NotificationCenter.default.addObserver(
                 forName: .webViewGoForward, object: nil, queue: .main
             ) { [weak webView] _ in
-                webView?.goForward()
+                MainActor.assumeIsolated { _ = webView?.goForward() }
             },
         ]
 
@@ -168,7 +169,9 @@ struct WebViewContainer: UIViewRepresentable {
         func webView(
             _ webView: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction,
-            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+            // 与协议声明逐字一致（@MainActor @Sendable）：少了这两个标注，严格并发检查下
+            // 本方法不再算作协议方法的实现，WKWebView 不会调用它，附件拦截失效
+            decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
         ) {
             // 附件拦截：download 意图或附件扩展名链接 → 走下载而非网页加载
             if parent?.interceptAttachments == true,

@@ -4,7 +4,8 @@ import SwiftUI
 /// （每行直接给出学分进度与缺口）→ 点模块就地展开课程（跳过冗余中间层，见 `PlanOutline`）；
 /// 导航栏搜索直接查课，「全部展开」一次看全部课程；多方案经导航标题菜单切换。
 /// 2026-10-17 用户反馈旧版逐级 push（模块 → 「必修」→ 课程，看完再一层层返回）「要点好多下
-/// 才能看到」后重做
+/// 才能看到」后重做。进页面先显示本地快照（`PageSnapshotCache`），超过半小时才后台刷新
+/// （教务对这个接口限流，不能每次进页面都查）
 struct PlanCompletionPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
@@ -18,6 +19,15 @@ struct PlanCompletionPage: View {
     @State private var isRateLimited = false
     @State private var searchText = ""
     @State private var expanded: Set<String> = []
+    /// 当前数据的拉取时刻与所属账号（来自本地快照或本次加载）
+    @State private var fetchedAt: Date?
+    @State private var dataOwner: String?
+    @State private var didRestoreSnapshot = false
+    /// 进页面后没能刷新（会话不可用）：列表末尾注明显示的是上次的数据
+    @State private var isOutdated = false
+
+    /// 快照超过这段时间，进页面时后台刷新一次（下拉刷新不受限）
+    private static let refreshInterval: TimeInterval = 30 * 60
     /// 展开的课程行左缩进 = 模块行图标列宽：课程图标与模块名对齐
     @ScaledMetric(relativeTo: .title3) private var courseIndent = PlanModuleRow.iconColumnWidth
 
@@ -66,14 +76,36 @@ struct PlanCompletionPage: View {
             rebuildOutline()
             expanded = []
         }
+        // 首帧前同步读本地快照：推入时就有内容，不先闪一次加载态
+        .onAppear(perform: restoreSnapshot)
         .task {
             if !hasLoaded {
                 await load(force: false)
+            } else if isSnapshotStale {
+                await load(force: true)
             }
         }
         .onScuSignIn {
-            if needsLogin { await load(force: true) }
+            if needsLogin || isOutdated { await load(force: true) }
         }
+    }
+
+    private var isSnapshotStale: Bool {
+        guard let fetchedAt else { return true }
+        return Date().timeIntervalSince(fetchedAt) > Self.refreshInterval
+    }
+
+    private func restoreSnapshot() {
+        guard !didRestoreSnapshot else { return }
+        didRestoreSnapshot = true
+        guard !hasLoaded, let snapshot = environment.pageSnapshots.read(
+            .planCompletion, as: [PlanCompletionPlan].self, viewer: environment.authBus.username) else { return }
+        plans = snapshot.value
+        currentPlanIndex = 0
+        rebuildOutline()
+        fetchedAt = snapshot.fetchedAt
+        dataOwner = snapshot.owner
+        hasLoaded = true
     }
 
     // MARK: 分区
@@ -103,6 +135,7 @@ struct PlanCompletionPage: View {
                 Text("已完成 · \(completed.count)")
             }
         }
+        SnapshotTimeSection(fetchedAt: fetchedAt, isOutdated: isOutdated)
     }
 
     /// 有课程的模块点按整行就地展开；没有课程的（美育等认定类）只展示进度。
@@ -233,24 +266,42 @@ struct PlanCompletionPage: View {
 
     private func load(force: Bool) async {
         guard await environment.scuSessionReady() else {
-            needsLogin = true
+            // 有上次的数据就继续显示（离线、自动登录没成功）；没有才写「未登录」
+            needsLogin = !hasLoaded
+            isOutdated = hasLoaded
             return
         }
         needsLogin = false
         if !force && hasLoaded { return }
+        let owner = await environment.scuAuth.principal
+        if hasLoaded, owner != dataOwner {
+            // 登录的是另一个账号：不显示上一个账号的修读数据
+            plans = []
+            outline = nil
+            expanded = []
+            fetchedAt = nil
+            errorMessage = nil
+            hasLoaded = false
+        }
         isLoading = true
         defer { isLoading = false }
         do {
             plans = try await api.fetchPlanCompletion()
-            currentPlanIndex = 0
+            // 后台刷新不打断正在看的方案；方案数变少才回到第一个
+            if currentPlanIndex >= plans.count { currentPlanIndex = 0 }
             rebuildOutline()
             hasLoaded = true
             errorMessage = nil
             isRateLimited = false
+            fetchedAt = Date()
+            dataOwner = owner
+            isOutdated = false
+            environment.pageSnapshots.write(plans, for: .planCompletion, owner: owner)
         } catch let error as SCUError where error.isUnauthenticated {
             // 统一认证仍可用（子系统 SSO 被拒等）时显示错误、可重试，不写「未登录」
             if await environment.isSignedOut(after: error) {
-                needsLogin = true
+                needsLogin = !hasLoaded
+                isOutdated = hasLoaded
             } else {
                 errorMessage = error.localizedDescription
             }

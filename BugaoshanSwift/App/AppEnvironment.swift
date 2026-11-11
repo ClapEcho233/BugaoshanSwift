@@ -32,6 +32,8 @@ final class AppEnvironment: ObservableObject {
     let profileLabels = ProfileLabelsStore()
     /// 考表缓存（主页「近期考试」与考表页共用；持久化，登出清空）
     let examSchedule = ExamScheduleStore(onChange: WidgetUpdateService.publishExams)
+    /// 成绩 / 计划完成度 / 体测的本地快照（进页面先显示上次的数据；登出清空）
+    let pageSnapshots = PageSnapshotCache()
     /// 电费守护（服务端同步 + 低额推送；未开启时全部行为不变）
     let guardian: GuardianManager
     /// 跨 tab 跳转：推送点击、小组件、主页「去导入」等要打开的页面（MainTabView 消费后清空）
@@ -132,7 +134,10 @@ final class AppEnvironment: ObservableObject {
         // 启动序列尽早起跑：与首帧渲染/场景建立重叠执行（DB 打开 + 认证恢复
         // 均为 IO 型等待，不占主线程）；依赖构造顺序不变，仅前移触发时机。
         // RootView.task 仍兑底调用（幂等，见 didBootstrap）。
-        bootstrapTask = Task { await self.bootstrap() }
+        // 单测宿主里不起跑：测试不发真实请求，也不该动模拟器里的真实登录态
+        if !AppRuntime.isHostingUnitTests {
+            bootstrapTask = Task { await self.bootstrap() }
+        }
     }
 
     /// 启动序列（DB 打开 + 认证恢复）；失败降级。幂等：重复调用直接返回。
@@ -224,6 +229,11 @@ final class AppEnvironment: ObservableObject {
 
     /// 统一认证登录成功后（冷启动恢复、自动登录、登录页登录）：预热子系统、拉取用户资料、恢复二课自动签到
     func didSignIn() {
+        // 登录到了别的账号（会话过期后在登录页换号，不经登出）：丢弃上一个账号的页面快照
+        Task {
+            let principal = await self.scuAuth.principal
+            self.pageSnapshots.removeSnapshots(notOwnedBy: principal)
+        }
         authCoordinator.warmUpAllInBackground()
         Task { await self.fetchUserInfo() }
         Task { await self.ccylAutoSign.startIfNeeded() }
@@ -286,6 +296,7 @@ final class AppEnvironment: ObservableObject {
         await scuAuth.logout()
         profileLabels.clear()
         examSchedule.clear()
+        pageSnapshots.removeAll()
         QeReportDetailCache.removeAll()
     }
 

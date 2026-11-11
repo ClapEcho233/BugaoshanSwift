@@ -5,7 +5,7 @@ import Foundation
 /// 一份培养方案的修读数据。
 /// 多方案用户（主修+辅修等）index 页是选择页，树数据在 getPyfaIndex/<ID> 详情页；
 /// 单方案用户 index 页直接返回。id 为空串表示数据直接来自 index 页。
-struct PlanCompletionPlan: Identifiable, Equatable, Sendable {
+struct PlanCompletionPlan: Identifiable, Equatable, Codable, Sendable {
     var id: String
     var name: String
     var nodes: [PlanCompletionNode]
@@ -14,7 +14,7 @@ struct PlanCompletionPlan: Identifiable, Equatable, Sendable {
     var uid: String { id.isEmpty ? "plan-index" : "plan-\(id)" }
 }
 
-struct PlanCompletionNode: Equatable, Sendable {
+struct PlanCompletionNode: Equatable, Codable, Sendable {
     var id: String
     var pId: String
     var flagId: String

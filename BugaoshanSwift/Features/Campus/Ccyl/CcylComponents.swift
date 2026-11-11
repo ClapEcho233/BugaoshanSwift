@@ -450,7 +450,7 @@ struct CcylStarRating: View {
 
     /// 解析填充数：原始字段（"3"，或活动星级代码 "A03"——H5 取 star.substr(2)），
     /// 其次名称里的中文/阿拉伯数字（"三星级"/"3星级"）
-    static func parse(starName: String?, raw: String?) -> Int? {
+    nonisolated static func parse(starName: String?, raw: String?) -> Int? {
         if let r = raw?.trimmingCharacters(in: .whitespaces) {
             if let n = Int(r), (1...5).contains(n) { return n }
             if r.count == 3, r.hasPrefix("A0"), let n = Int(r.suffix(1)), (1...5).contains(n) { return n }

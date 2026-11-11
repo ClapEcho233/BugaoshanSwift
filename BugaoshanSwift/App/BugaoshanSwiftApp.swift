@@ -9,7 +9,10 @@ struct BugaoshanSwiftApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let startupError = environment.startupError {
+            if AppRuntime.isHostingUnitTests {
+                // 单测宿主：不建界面、不走启动序列（见 AppRuntime）
+                Color.clear
+            } else if let startupError = environment.startupError {
                 StartupErrorView(message: startupError) {
                     environment.clearStartupError()
                     Task { await environment.bootstrap() }

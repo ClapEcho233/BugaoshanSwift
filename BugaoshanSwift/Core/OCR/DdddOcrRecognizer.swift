@@ -1,10 +1,14 @@
 import Foundation
-import CoreML
+// MLModel 的预测接口线程安全，但 SDK 没给它标 Sendable
+@preconcurrency import CoreML
 import CoreGraphics
 
 /// ddddocr（MIT，github.com/sml2h3/ddddocr）common CRNN 模型的 CoreML 移植。
 /// 模型由 ONNX float 版手工移植至 PyTorch（数值对齐 onnxruntime）后经 coremltools 转换，
 /// 在 356 张真机验证码样本上与源模型 100% 一致。
+/// 权重以 FP16 存储、加载时还原成 FP32 计算（`scripts/ocr_fp16_weights.py`，54 MB → 27 MB）：
+/// 2026-11-09 在 528 个输入（8 张真实样本及其平移/缩放/亮度/噪声扰动、纯噪声）上与 FP32 原模型
+/// 解码结果全部一致。没有用 coremltools 的 FP16 计算精度转换：同一批输入有 3 个结果不同。
 ///
 /// 管线（与 ddddocr 预处理一致）：
 /// 去灰色干扰线 → 等比缩放至 64×196（高质量插值）→ ITU-R 601-2 灰度 → /255
@@ -38,7 +42,7 @@ enum DdddOcrRecognizer {
     }()
 
     /// 预热模型（提前触发懒加载）：冷启动自动登录前与验证码网络请求并行调用，
-    /// 避免 103MB 模型首次加载串行叠加在登录关键路径上
+    /// 避免模型首次加载串行叠加在登录关键路径上
     static func warmUp() {
         _ = model
     }

@@ -5,7 +5,7 @@ import Combine
 // MARK: - 事项目录（service_app_catalog.dart）
 
 /// 单个事项（办事大厅列表项）
-struct ServiceAppInfo: Identifiable {
+struct ServiceAppInfo: Identifiable, Sendable {
     var id: String { appId }
     let appId: String
     let icon: String              // SF Symbol
@@ -13,7 +13,7 @@ struct ServiceAppInfo: Identifiable {
     let desc: String
     var overrides = ServiceAppOverrides()
     /// 实时表单定义失败时的硬编码 fallback（仅 350）；其他事项失败封闭
-    var fallbackSchema: ((ServiceFormDefinition) -> ServiceFormSchema)? = nil
+    var fallbackSchema: (@Sendable (ServiceFormDefinition) -> ServiceFormSchema)? = nil
 }
 
 /// 350 覆盖配置：字段顺序修正（Calendar_25=2/Calendar_26=3 sort 异常）+

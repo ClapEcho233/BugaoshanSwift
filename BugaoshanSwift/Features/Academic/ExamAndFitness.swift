@@ -153,7 +153,7 @@ struct FitnessApiService {
         "sec-ch-ua-platform": #""Windows""#,
     ]
 
-    struct FitnessScoreItem: Equatable, Sendable {
+    struct FitnessScoreItem: Equatable, Codable, Sendable {
         var rawScore: String
         var gradedScore: String
         var grade: String
@@ -168,7 +168,7 @@ struct FitnessApiService {
     }
 
     /// 体测总成绩（字段与 Dart 版 FitnessScore.fromJson 一一对应）
-    struct FitnessScore: Equatable, Sendable {
+    struct FitnessScore: Equatable, Codable, Sendable {
         var totalScore: String       // 已格式化（"54.4" / "60"）
         var totalGrade: String
         var studentName: String

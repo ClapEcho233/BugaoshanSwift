@@ -1,0 +1,12 @@
+# 本地产物：导出的 IPA、逆向样本与打包件、截图（见 docs/agents/build.md、server.md）
+/build/
+
+# 各 agent 的本地目录（工作树、设置、私有记忆）
+/.claude/
+/.pi/
+
+# macOS / Xcode 个人状态
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/

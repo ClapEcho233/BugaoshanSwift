@@ -197,16 +197,21 @@ actor CookieClient {
         }
     }
 
+    private static let cookieSeparator = try! NSRegularExpression(
+        pattern: ",\\s*(?=[A-Za-z][^,=\\s]*\\s*=)")
+
     /// `,\s*(?=[A-Za-z][^,=\s]*\s*=)`：仅当逗号后紧跟 `name=` 形态才切分
     static func splitSetCookieHeader(_ raw: String) -> [String] {
         var parts: [String] = []
         var current = ""
         var scanner = raw.startIndex
-        let lookahead = try! NSRegularExpression(pattern: ",\\s*(?=[A-Za-z][^,=\\s]*\\s*=)")
+        let lookahead = cookieSeparator
 
         while scanner < raw.endIndex {
             let rest = NSRange(scanner..<raw.endIndex, in: raw)
-            if let match = lookahead.firstMatch(in: raw, range: rest),
+            // .anchored：只在当前位置试匹配。不加时每个字符位置都把余下的串搜一遍，
+            // 整体 O(n²)——带 JWT 的 cookie（1.6KB）实测 5.7ms，4KB 19ms，每个响应一次
+            if let match = lookahead.firstMatch(in: raw, options: .anchored, range: rest),
                match.range.location == rest.location {
                 // 在此处切分
                 parts.append(String(current))

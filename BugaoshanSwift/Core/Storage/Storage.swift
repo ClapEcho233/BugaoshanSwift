@@ -75,24 +75,6 @@ final class KeychainStore: SecureStore {
     }
 }
 
-/// 测试用内存实现
-final class InMemorySecureStore: SecureStore, @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: [String: String] = [:]
-
-    func read(_ key: String) async -> String? {
-        lock.withLock { storage[key] }
-    }
-
-    func write(_ key: String, _ value: String) async {
-        lock.withLock { storage[key] = value }
-    }
-
-    func delete(_ key: String) async {
-        lock.withLock { _ = storage.removeValue(forKey: key) }
-    }
-}
-
 /// 偏好存储协议
 protocol DefaultsStore: Sendable {
     func string(_ key: String) async -> String?
@@ -135,36 +117,6 @@ final class UserDefaultsStore: DefaultsStore, @unchecked Sendable {
         }
     }
     func remove(_ key: String) async { defaults.removeObject(forKey: key) }
-}
-
-/// 测试用内存实现
-final class InMemoryDefaultsStore: DefaultsStore, @unchecked Sendable {
-    private let lock = NSLock()
-    private var strings: [String: String] = [:]
-    private var ints: [String: Int] = [:]
-
-    func string(_ key: String) async -> String? {
-        lock.withLock { strings[key] }
-    }
-
-    func setString(_ key: String, _ value: String?) async {
-        lock.withLock { strings[key] = value }
-    }
-
-    func int(_ key: String) async -> Int? {
-        lock.withLock { ints[key] }
-    }
-
-    func setInt(_ key: String, _ value: Int?) async {
-        lock.withLock { ints[key] = value }
-    }
-
-    func remove(_ key: String) async {
-        lock.withLock {
-            strings.removeValue(forKey: key)
-            ints.removeValue(forKey: key)
-        }
-    }
 }
 
 /// principal 绑定的 token 指纹（SHA-256 hex，对应 Dart 版 sha256Hex）

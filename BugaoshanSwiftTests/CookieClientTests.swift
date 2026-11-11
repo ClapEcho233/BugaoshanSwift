@@ -73,6 +73,20 @@ final class CookieClientTests: XCTestCase {
         XCTAssertTrue(parts[1].hasPrefix("b=2"))
     }
 
+    /// 长 cookie（带 JWT）+ 多个 cookie + 值里含逗号：只在「逗号后紧跟 name=」处切分，其余原样保留
+    func testSplitSetCookieHeaderLongValuesAndCommasInsideValues() {
+        let jwt = String(repeating: "eyJhbGciOiJSUzI1NiJ9.", count: 200)
+        let raw = "id_token=\(jwt); Path=/; HttpOnly,  JSESSIONID=abc, def; Path=/zhjw, x-y_z=1"
+        let parts = CookieClient.splitSetCookieHeader(raw)
+        XCTAssertEqual(parts, [
+            "id_token=\(jwt); Path=/; HttpOnly",
+            "JSESSIONID=abc, def; Path=/zhjw",
+            "x-y_z=1",
+        ])
+        XCTAssertEqual(CookieClient.splitSetCookieHeader(""), [""])
+        XCTAssertEqual(CookieClient.splitSetCookieHeader("a=1"), ["a=1"])
+    }
+
     // MARK: - followRedirects
 
     func testFollowRedirectsPerHopCookies() async throws {

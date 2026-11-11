@@ -112,6 +112,7 @@ enum DownloadStatus: Equatable {
     case error
 }
 
+@MainActor
 final class DownloadTask: Identifiable, ObservableObject {
     let id: String
     let url: String
@@ -145,7 +146,8 @@ enum DownloadError: LocalizedError {
     }
 }
 
-/// 会话级下载管理器（页面导航不中断）
+/// 会话级下载管理器（页面导航不中断）。任务表驱动界面，只在主线程读写
+@MainActor
 final class DownloadManager: ObservableObject {
 
     static let shared = DownloadManager()
@@ -217,7 +219,7 @@ final class DownloadManager: ObservableObject {
     }
 
     /// 纯函数下载（file_utils.dart downloadFile）
-    static func downloadFile(
+    nonisolated static func downloadFile(
         url: String, dirName: String, fileName: String,
         referer: String,
         extraHeaders: [String: String] = [:]
@@ -272,7 +274,7 @@ final class DownloadManager: ObservableObject {
     }
 
     /// Content-Disposition：filename*=UTF-8''…（RFC5987）优先，回退 filename=
-    static func fileNameFromContentDisposition(_ cd: String) -> String? {
+    nonisolated static func fileNameFromContentDisposition(_ cd: String) -> String? {
         if let m = RegexHelper.firstMatch(
             #"filename\*\s*=\s*UTF-8'[^']*'([^;]+)"#, in: cd
         ) {

@@ -44,7 +44,7 @@ private struct ChingaoPageContent: View {
         .navigationTitle("校园跑")
         .navigationBarTitleDisplayMode(.inline)
         // 齿轮常驻、加载完成前置灰：状态加载恰在推入转场中途完成时，导航栏中途插入按钮会把返回键
-        // 从页面上拉开再弹回（真机录屏实测，见 AGENTS.md「导航栏按钮在推入/返回转场中保持稳定」）
+        // 从页面上拉开再弹回（真机录屏实测，见 docs/agents/ui-navigation.md「导航栏按钮在推入/返回转场中保持稳定」）
         .toolbar {
             if connected {
                 ToolbarItem(placement: .primaryAction) {
