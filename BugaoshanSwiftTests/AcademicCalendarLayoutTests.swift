@@ -131,6 +131,38 @@ final class AcademicCalendarLayoutTests: XCTestCase {
         XCTAssertNil(other.event(on: day("2026-01-25")))
     }
 
+    /// 色条按行分段：单日一段、区间跨行时两行各一段并标出延续的那一端
+    func testEventRuns() {
+        let layout = AcademicCalendarLayout(semester: fall2026)
+        func runs(_ date: String) -> [String] {
+            layout.eventRuns(in: layout.week(containing: day(date))!).map {
+                "\($0.continuesBefore ? "<" : "")\($0.event.label) \($0.start)-\($0.end)\($0.continuesAfter ? ">" : "")"
+            }
+        }
+        // 08-23 行：报到的 28 日被补缓考盖住，只剩周四一天；补缓考周五、周六，延续到下一行
+        XCTAssertEqual(runs("2026-08-23"), ["在校生报到时间 4-4", "本科生补缓考时间 5-6>"])
+        XCTAssertEqual(runs("2026-08-30"), ["<本科生补缓考时间 0-0", "教学第一周开始 / 正式行课 1-1"])
+        XCTAssertEqual(runs("2026-09-06"), [])
+        XCTAssertEqual(runs("2026-10-01"), ["国庆节假期 4-6>"])
+        XCTAssertEqual(runs("2026-10-04"), ["<国庆节假期 0-3"])
+        // 考试周占满两行；01-16 周六结束，下一行周日是寒假，不算延续
+        XCTAssertEqual(runs("2027-01-03"), ["期末考试周 0-6>"])
+        XCTAssertEqual(runs("2027-01-10"), ["<期末考试周 0-6"])
+        XCTAssertEqual(runs("2027-01-17"), ["寒假 0-0"])
+
+        // 寒假 01-17（周六）开始、延续到网格之外：开始那行只有周六一天，
+        // 最后一行（01-18…24）整行都是，周六那端仍算延续
+        let semester = AcademicCalendarSemester(
+            name: "秋", startDate: day("2025-09-07"), totalWeeks: 20,
+            events: [event("寒假", "2026-01-17", "2026-02-28", tag: "holiday")])
+        let other = AcademicCalendarLayout(semester: semester)
+        let tail = other.weeks.suffix(2).map { other.eventRuns(in: $0) }
+        XCTAssertEqual(tail.map { $0.map(\.start) }, [[6], [0]])
+        XCTAssertEqual(tail.map { $0.map(\.end) }, [[6], [6]])
+        XCTAssertEqual(tail.map { $0.map(\.continuesBefore) }, [[false], [true]])
+        XCTAssertEqual(tail.map { $0.map(\.continuesAfter) }, [[true], [true]])
+    }
+
     func testEventStatus() {
         let national = event("国庆节假期", "2026-10-01", "2026-10-07", tag: "holiday")
         XCTAssertEqual(national.dayCount, 7)

@@ -158,6 +158,9 @@ struct AcademicCalendarPage: View {
 /// 网格列宽：月份 | 周次 | 日 一 … 六（星期表头与各周行共用，保证列对齐）
 private struct GridMetrics: DynamicProperty {
     static let horizontalPadding: CGFloat = 16
+    /// 本周行底色：向左右页边距各探出的宽度与圆角
+    static let currentWeekBleed: CGFloat = 8
+    static let currentWeekCornerRadius: CGFloat = 12
 
     @ScaledMetric(relativeTo: .footnote) var monthWidth: CGFloat = 34
     @ScaledMetric(relativeTo: .footnote) var weekWidth: CGFloat = 26
@@ -229,15 +232,30 @@ private struct SemesterGrid: View {
     let today: Date
 
     var body: some View {
+        let currentIndex = layout.weeks.firstIndex { $0.contains(today) }
         VStack(spacing: 0) {
             ForEach(Array(layout.weeks.enumerated()), id: \.element.id) { index, week in
-                WeekBlock(week: week, layout: layout, today: today, showsDivider: index > 0)
-                    .id(week.id)
+                WeekBlock(
+                    week: week, layout: layout, today: today,
+                    isCurrent: index == currentIndex,
+                    showsDivider: showsDivider(above: index, currentIndex: currentIndex)
+                )
+                .id(week.id)
             }
             footer
         }
         .padding(.horizontal, GridMetrics.horizontalPadding)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// 本周行有底色托着，紧贴它上下的两条分隔线不画（线压着圆角底色的边显得碎）。
+    /// 本周下方列着事件说明时，下一周的线照留：它隔开的是说明与下一行
+    private func showsDivider(above index: Int, currentIndex: Int?) -> Bool {
+        guard index > 0 else { return false }
+        guard let currentIndex else { return true }
+        if index == currentIndex { return false }
+        if index == currentIndex + 1 { return !layout.weeks[currentIndex].events.isEmpty }
+        return true
     }
 
     private var footer: some View {
@@ -259,13 +277,16 @@ private struct WeekBlock: View {
     let week: AcademicCalendarLayout.Week
     let layout: AcademicCalendarLayout
     let today: Date
+    /// 今天所在的那一周：整行铺主题色浅底，滚动长学期时一眼找得到
+    let isCurrent: Bool
     let showsDivider: Bool
 
     var metrics = GridMetrics()
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         let days = week.days
-        let isCurrent = week.contains(today)
         VStack(alignment: .leading, spacing: 0) {
             if showsDivider {
                 Divider()
@@ -273,8 +294,11 @@ private struct WeekBlock: View {
             }
             GridColumns(metrics: metrics) {
                 if let date = week.monthLabelDate {
+                    // 当前月份的标签着主题色（同系统日历），与本周周次、今天圆点同一套提示
+                    let isCurrentMonth = BeijingTime.calendar.isDate(date, equalTo: today, toGranularity: .month)
                     Text(verbatim: date.formatted(Date.FormatStyle.dateTime.month(.abbreviated).beijingTime))
                         .font(.footnote.weight(.semibold))
+                        .foregroundStyle(isCurrentMonth ? Color.accentColor : Color.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -287,19 +311,36 @@ private struct WeekBlock: View {
                         .accessibilityLabel(Text("第 \(number) 周"))
                 }
             } day: { index in
-                let event = layout.event(on: days[index])
                 DayCell(
                     day: days[index],
-                    event: event,
-                    // 跨行的区间在行边平切（不收圆角），表示延续到上/下一周
-                    joinsPrevious: event != nil && layout.event(on: days[index].adding(days: -1)) == event,
-                    joinsNext: event != nil && layout.event(on: days[index].adding(days: 1)) == event,
+                    event: layout.event(on: days[index]),
                     isToday: BeijingTime.isSameDay(days[index], today),
                     inSemester: week.number != nil,
                     markSize: metrics.markSize
                 )
             }
             .frame(height: metrics.rowHeight)
+            .background {
+                // 事件色条：一段一个形状，铺在七个日期格那一块（月份、周次两列空出来）
+                HStack(spacing: 0) {
+                    Color.clear
+                        .frame(width: metrics.leadingWidth)
+                    ZStack {
+                        ForEach(layout.eventRuns(in: week)) { run in
+                            EventBar(run: run, markSize: metrics.markSize)
+                        }
+                    }
+                }
+            }
+            .background {
+                if isCurrent {
+                    // 整行（含月份、周次两列）的圆角浅底，向页边距里探出一段：行尾平切的色条不会戳出圆角。
+                    // 深色底上同样的透明度太暗，提一档（同事件色条）
+                    RoundedRectangle(cornerRadius: GridMetrics.currentWeekCornerRadius, style: .continuous)
+                        .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.2 : 0.1))
+                        .padding(.horizontal, -GridMetrics.currentWeekBleed)
+                }
+            }
 
             if !week.events.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -315,13 +356,11 @@ private struct WeekBlock: View {
     }
 }
 
-/// 日期格：今天实心主题色圆；事件日铺事件色浅条，同一事件的相邻日连成一段（行首/行尾圆角收口）；
+/// 日期格：今天实心主题色圆；事件日的数字着事件色（色条另由 `EventBar` 画在行背景里）；
 /// 学期外的日子（报到周、寒暑假）数字淡显
 private struct DayCell: View {
     let day: Date
     let event: AcademicCalendarEvent?
-    let joinsPrevious: Bool
-    let joinsNext: Bool
     let isToday: Bool
     let inSemester: Bool
     let markSize: CGFloat
@@ -331,9 +370,9 @@ private struct DayCell: View {
     var body: some View {
         let number = BeijingTime.calendar.component(.day, from: day)
         Text(verbatim: "\(number)")
-            .font(.body.weight(isToday || number == 1 ? .semibold : .regular))
+            .font(.body.weight(isToday || number == 1 ? .semibold : (event != nil ? .medium : .regular)))
             .monospacedDigit()
-            .foregroundStyle(isToday ? Color.white : (inSemester ? Color.primary : Color.secondary))
+            .foregroundStyle(numberColor)
             .frame(width: markSize, height: markSize)
             .background {
                 if isToday {
@@ -341,29 +380,17 @@ private struct DayCell: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .background {
-                if let event {
-                    bar(event.tint)
-                }
-            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText)
     }
 
-    private func bar(_ tint: Color) -> some View {
-        let radius = markSize / 2
-        return UnevenRoundedRectangle(
-            topLeadingRadius: joinsPrevious ? 0 : radius,
-            bottomLeadingRadius: joinsPrevious ? 0 : radius,
-            bottomTrailingRadius: joinsNext ? 0 : radius,
-            topTrailingRadius: joinsNext ? 0 : radius,
-            style: .continuous
-        )
-        // 深色底上同样的透明度太暗，提一档
-        .fill(tint.opacity(colorScheme == .dark ? 0.3 : 0.18))
-        .frame(height: markSize)
-        .padding(.leading, joinsPrevious ? 0 : 2)
-        .padding(.trailing, joinsNext ? 0 : 2)
+    /// 事件日的数字用事件色，往正文色靠三成保证在浅色条上读得清（系统橙、绿直接当字色太浅）
+    private var numberColor: Color {
+        if isToday { return .white }
+        if let event {
+            return event.tint.mix(with: colorScheme == .dark ? .white : .black, by: 0.3)
+        }
+        return inSemester ? .primary : .secondary
     }
 
     private var accessibilityText: Text {
@@ -372,6 +399,62 @@ private struct DayCell: View {
             return Text(verbatim: "\(date), \(event.label)")
         }
         return Text(verbatim: date)
+    }
+}
+
+/// 一段事件色条：两端的半圆正好套住首末日的数字（单日就是一个圆，与今天的圆点同大），
+/// 延续到上/下一行的那端铺到行边并渐隐
+private struct EventBar: View {
+    let run: AcademicCalendarLayout.EventRun
+    let markSize: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// 延续端渐隐的宽度（占一个日期格的比例）
+    private static let fadeCells: CGFloat = 0.4
+
+    var body: some View {
+        let shape = EventBarShape(run: run, markSize: markSize)
+        // 先垫一层页面底色再铺事件色：本周行有主题色浅底，半透明的事件色直接叠上去会发灰
+        // （橙色考试周叠在青绿底上成了土黄），垫底后各行色条同色
+        shape
+            .fill(Color(.systemBackground))
+            // 深色底上同样的透明度太暗，提一档
+            .overlay { shape.fill(run.event.tint.opacity(colorScheme == .dark ? 0.3 : 0.18)) }
+            .mask {
+                let fade = Self.fadeCells / 7
+                LinearGradient(
+                    stops: [
+                        .init(color: run.continuesBefore ? .clear : .black, location: 0),
+                        .init(color: .black, location: fade),
+                        .init(color: .black, location: 1 - fade),
+                        .init(color: run.continuesAfter ? .clear : .black, location: 1),
+                    ],
+                    startPoint: .leading, endPoint: .trailing
+                )
+            }
+    }
+}
+
+/// 色条轮廓，画在七个日期格合起来的矩形里
+private struct EventBarShape: Shape {
+    let run: AcademicCalendarLayout.EventRun
+    let markSize: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let cell = rect.width / 7
+        let radius = markSize / 2
+        let minX = run.continuesBefore ? rect.minX : rect.minX + cell * (CGFloat(run.start) + 0.5) - radius
+        let maxX = run.continuesAfter ? rect.maxX : rect.minX + cell * (CGFloat(run.end) + 0.5) + radius
+        let leading = run.continuesBefore ? 0 : radius
+        let trailing = run.continuesAfter ? 0 : radius
+        return Path(
+            roundedRect: CGRect(x: minX, y: rect.midY - radius, width: maxX - minX, height: markSize),
+            cornerRadii: RectangleCornerRadii(
+                topLeading: leading, bottomLeading: leading, bottomTrailing: trailing, topTrailing: trailing
+            ),
+            style: .circular
+        )
     }
 }
 

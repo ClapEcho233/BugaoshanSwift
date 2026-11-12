@@ -115,6 +115,52 @@ struct AcademicCalendarLayout {
         weeks.first { $0.contains(day) }
     }
 
+    // MARK: 事件色条
+
+    /// 一行里同一事件连着的几天：色条按它画成一段
+    struct EventRun: Identifiable, Equatable {
+        let event: AcademicCalendarEvent
+        /// 首末列（0 = 周日 … 6 = 周六）
+        let start: Int
+        let end: Int
+        /// 事件在本行之前就开始了 / 过了本行还没结束：色条那一端不收圆头，表示延续
+        let continuesBefore: Bool
+        let continuesAfter: Bool
+
+        var id: Int { start }
+    }
+
+    /// 某一行的事件色条分段（按 `event(on:)` 的着色结果切）。延续看事件自己的起止日，
+    /// 所以寒暑假在网格最后一行也算延续（网格外不着色，但假期并没有在周六结束）；
+    /// 行边另一侧被更高优先级的事件盖住时不算延续
+    func eventRuns(in week: Week) -> [EventRun] {
+        let days = week.days
+        var runs: [EventRun] = []
+        var index = 0
+        while index < days.count {
+            guard let event = event(on: days[index]) else {
+                index += 1
+                continue
+            }
+            var end = index
+            while end + 1 < days.count, self.event(on: days[end + 1]) == event {
+                end += 1
+            }
+            let before = self.event(on: days[0].adding(days: -1))
+            let after = self.event(on: days[days.count - 1].adding(days: 1))
+            runs.append(EventRun(
+                event: event, start: index, end: end,
+                continuesBefore: index == 0 && event.date.startOfDay < days[0]
+                    && (before == nil || before == event),
+                continuesAfter: end == days.count - 1
+                    && (event.endDate ?? event.date).startOfDay > days[days.count - 1]
+                    && (after == nil || after == event)
+            ))
+            index = end + 1
+        }
+        return runs
+    }
+
     // MARK: 学期选择
 
     /// 今天所在的学期：优先教学周内的学期，其次总览网格含今天的（开学前报到周、寒暑假首周）
