@@ -63,6 +63,35 @@ final class FitnessTests: XCTestCase {
         XCTAssertFalse(score.bmi.isFail)  // class 缺失默认 green
     }
 
+    // MARK: - 整年未测（当年还没测时服务端返回的记录：总分「-」、各项空成绩「0 分 · 缺项」）
+
+    func testUntestedYearIsRecognized() {
+        var data: [String: Any] = ["total_score": "-", "total_grade": "未测", "sex": "男"]
+        for key in ["bmi", "vc", "jump", "sit_and_reach", "pull_and_sit", "50m", "run"] {
+            data["\(key)_score"] = ""
+            data["\(key)_score2"] = 0
+            data["\(key)_grade"] = "缺项"
+            data["\(key)_class"] = "red"
+        }
+        let score = FitnessApiService.FitnessScore.fromJson(data)
+        XCTAssertTrue(score.isUntested)
+        XCTAssertFalse(score.bmi.hasRawScore)
+
+        // 只要测了一项就不算整年未测，照常逐项显示
+        data["jump_score"] = "196.0"
+        XCTAssertFalse(FitnessApiService.FitnessScore.fromJson(data).isUntested)
+    }
+
+    func testRealScoreIsNotUntested() throws {
+        let json = try SafeJSON.parseObject(Self.realScoreBody, api: "fitness-score")
+        let data = try XCTUnwrap(json["data"] as? [String: Any])
+        let score = FitnessApiService.FitnessScore.fromJson(data)
+        XCTAssertFalse(score.isUntested)
+        XCTAssertTrue(score.run.hasRawScore)
+        // 缺字段兜底成「-」的项视为没有成绩
+        XCTAssertFalse(FitnessApiService.FitnessScoreItem().hasRawScore)
+    }
+
     func testFormatScore() {
         XCTAssertEqual(FitnessApiService.FitnessScore.formatScore(54.399999999999999), "54.4")
         XCTAssertEqual(FitnessApiService.FitnessScore.formatScore(60), "60")

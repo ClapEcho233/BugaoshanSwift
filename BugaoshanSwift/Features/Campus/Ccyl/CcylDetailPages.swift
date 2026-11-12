@@ -444,6 +444,7 @@ struct CcylActivityDetailPage: View {
         let outcome = kind == .signIn
             ? await signManager.manualSignIn(activityId: activityId, lon: coords.lon, lat: coords.lat)
             : await signManager.manualSignOut(activityId: activityId, lon: coords.lon, lat: coords.lat)
+        Haptics.outcome(outcome.success)
 
         appendTrace(
             outcome.success ? .success : .error,
@@ -509,6 +510,7 @@ struct CcylActivityDetailPage: View {
             }
             scoreTypePicker = scoreTypes
         } catch {
+            Haptics.failure()
             toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
@@ -521,8 +523,10 @@ struct CcylActivityDetailPage: View {
         do {
             try await api.cancelSignUp(activityId: activityId)
             signedUp = false
+            Haptics.success()
             toastMessage = String(localized: "取消报名成功")
         } catch {
+            Haptics.failure()
             toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
@@ -533,8 +537,10 @@ struct CcylActivityDetailPage: View {
         do {
             try await api.signUpActivity(activityId: activityId, scoreType: type.code ?? "")
             signedUp = true
+            Haptics.success()
             toastMessage = String(localized: "报名成功")
         } catch {
+            Haptics.failure()
             toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
@@ -776,9 +782,11 @@ struct CcylActivityLibDetailPage: View {
         defer { actionLoading = false }
         do {
             try await api.subscribeActivity(activityLibraryId: activityLibraryId)
+            Haptics.success()
             toastMessage = String(localized: "预约成功")
             await load()
         } catch {
+            Haptics.failure()
             toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
@@ -789,9 +797,11 @@ struct CcylActivityLibDetailPage: View {
         defer { actionLoading = false }
         do {
             try await api.cancelSubscribe(activityLibraryId: activityLibraryId)
+            Haptics.success()
             toastMessage = String(localized: "取消预约成功")
             await load()
         } catch {
+            Haptics.failure()
             toastMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }

@@ -217,8 +217,10 @@ struct ScheduleSettingsPage: View {
         config.semesterName = config.semesterName.trimmingCharacters(in: .whitespacesAndNewlines)
         await provider.saveConfig(config)
         if let error = provider.loadError {
+            Haptics.failure()
             saveError = error
         } else {
+            Haptics.success()
             dismiss()
         }
     }

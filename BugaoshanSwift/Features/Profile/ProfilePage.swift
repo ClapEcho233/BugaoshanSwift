@@ -4,6 +4,7 @@ import SwiftUI
 /// 大标题由页面内容承担（根级导航栏无标题且不占版面，见 MainTabView），随内容滚动；
 /// 标题、分组头与网格共用系统默认内容边距，功能项只保留图标与名称，不加卡片底。
 struct CampusPage: View {
+    @EnvironmentObject private var config: AppConfig
 
     private var sections: [(title: String, items: [DockItem])] {
         DockRegistry.campusSections.map { section in
@@ -34,6 +35,8 @@ struct CampusPage: View {
                                     CampusItemCell(item: item)
                                 }
                                 .buttonStyle(.plain)
+                                // 长按直接加入 / 移出 Dock（原先要去 我的 → Dock 设置）
+                                .contextMenu { dockMenu(for: item) }
                             }
                         }
                     }
@@ -41,6 +44,31 @@ struct CampusPage: View {
             }
             .padding(.horizontal)
             .padding(.bottom)
+        }
+    }
+
+    /// 磁贴长按菜单：在 Dock 里的给「移除」，不在的给「添加」（满 5 项时置灰并说明）
+    @ViewBuilder
+    private func dockMenu(for item: DockItem) -> some View {
+        if config.visibleDockIds.contains(item.id) {
+            Button(role: .destructive) {
+                config.visibleDockIds.removeAll { $0 == item.id }
+            } label: {
+                Label("从 Dock 移除", systemImage: "minus.circle")
+            }
+        } else if config.visibleDockIds.count >= DockRegistry.maxCount {
+            // 满了：仍列出这一项但置灰，第二行说明原因
+            Button {} label: {
+                Label("添加到 Dock", systemImage: "plus.circle")
+                Text("Dock 已满，先移除一项")
+            }
+            .disabled(true)
+        } else {
+            Button {
+                config.visibleDockIds.insert(item.id, at: DockRegistry.insertionIndex(in: config.visibleDockIds))
+            } label: {
+                Label("添加到 Dock", systemImage: "plus.circle")
+            }
         }
     }
 
@@ -115,16 +143,23 @@ struct CampusItemCell: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(.rect)
+        // 长按浮起时的轮廓
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 16))
     }
 }
 
-/// 我的页（对应 profile_page.dart）：账号信息 + 个人标签 + 菜单 + 退出登录
+/// 我的页（对应 profile_page.dart）：账号信息 + 个人标签 + 守护 / 外观 / 通用设置 + 关于 + 退出登录。
+/// 设置项直接列在本页，没有「设置」中间页
 struct ProfilePage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
 
+    @EnvironmentObject private var config: AppConfig
+
     @State private var showLogin = false
     @State private var confirmLogout = false
+    @State private var confirmWipe = false
+    @State private var isWiping = false
 
     private var isLoggedIn: Bool { authBus.scuState == .ready }
 
@@ -154,6 +189,10 @@ struct ProfilePage: View {
                             } else {
                                 await environment.fetchUserInfo()
                             }
+                            // 点数字发起的刷新给结果反馈（并入了在途的请求时还没有结果，不给）
+                            let store = environment.profileLabels
+                            guard !store.isLoading else { return }
+                            Haptics.outcome(!store.hasError)
                         }
                     }
                 } else if authBus.isRestoringSession {
@@ -213,12 +252,38 @@ struct ProfilePage: View {
             }
             .headerProminence(.increased)
 
-            Section("应用") {
+            // 设置项直接摊在本页（2026-11-11，原先是 我的 → 设置 再进各项，守护要点三层）
+            Section {
+                GuardianEntryRow(guardian: environment.guardian)
+            }
+
+            Section("外观") {
                 NavigationLink {
-                    SoftwareSettingsPage()
+                    SetThemeColorPage()
                 } label: {
-                    Label("设置", systemImage: "gearshape")
+                    Label("主题色", systemImage: "paintpalette")
                 }
+                NavigationLink {
+                    CourseStyleSettingsPage()
+                } label: {
+                    Label("课程样式", systemImage: "square.grid.3x3")
+                }
+                FontScaleRow()
+            }
+
+            Section("通用") {
+                LanguageRow()
+                NavigationLink {
+                    SetDockPage()
+                } label: {
+                    Label("Dock 设置", systemImage: "square.grid.2x2")
+                }
+                Toggle(isOn: $config.enablePageTransitionAnimation) {
+                    Label("课表翻周动画", systemImage: "timer")
+                }
+            }
+
+            Section {
                 NavigationLink {
                     AboutPage()
                 } label: {
@@ -242,6 +307,35 @@ struct ProfilePage: View {
                     }
                 }
             }
+
+            // 清除数据排在最末（比退出登录更重，离常用项最远）
+            Section {
+                Button(role: .destructive) {
+                    confirmWipe = true
+                } label: {
+                    if isWiping {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text("正在清除…")
+                        }
+                    } else {
+                        Text("清除所有数据")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .disabled(isWiping)
+                // 挂在按钮上，气泡从按钮弹出
+                .confirmationDialog("清除所有数据？", isPresented: $confirmWipe, titleVisibility: .visible) {
+                    Button("清除所有数据", role: .destructive) {
+                        Task { await wipeAllData() }
+                    }
+                    Button("取消", role: .cancel) {}
+                } message: {
+                    Text("课表、凭据与设置将被永久删除，且无法恢复。")
+                }
+            } footer: {
+                Text("退出登录并删除本机全部课表、账号与个性化设置。")
+            }
         }
         // 下拉刷新资料与标签（未登录时 fetchUserInfo 直接返回）
         .pageRefreshable {
@@ -253,6 +347,31 @@ struct ProfilePage: View {
                     .environmentObject(environment)
             }
         }
+    }
+
+    /// 危险区（software_setting_page.dart 清除所有数据）：
+    /// 登出全部子系统 → 清登录凭据 → 清课表数据库 → 清全部配置。
+    /// 清配置后首启向导重置，RootView 会自动切回向导流程
+    private func wipeAllData() async {
+        isWiping = true
+        await environment.logout()
+        await environment.scuAuth.clearCredentials()
+        try? await environment.database.clearAllCourseData()
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: StorageKeys.scuUserRealname)
+        defaults.removeObject(forKey: StorageKeys.scuUserNumber)
+        defaults.removeObject(forKey: StorageKeys.scuLoginTimestamp)
+        // 二课自动签配置与记录（对应 Flutter 清空全部 SharedPreferences）
+        defaults.removeObject(forKey: StorageKeys.ccylAutoSignEnabled)
+        defaults.removeObject(forKey: StorageKeys.ccylAutoSignRecords)
+        // 志愿四川：保存的证件号与密码 + 网页登录态（独立账号，退出统一认证时不清）
+        await ZyscCredentialStore().delete()
+        await ZyscWeb.removeWebsiteData()
+        // 小组件刷新与 isWiping 复位须在 clearAllUserData 之前：
+        // 清配置会把 RootView 切回向导，本页面随即销毁
+        WidgetUpdateService.reloadTimelines()
+        isWiping = false
+        config.clearAllUserData()
     }
 }
 
@@ -281,6 +400,7 @@ private struct ProfileLabelsRow: View {
                                         .foregroundStyle(Color.accentColor)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.6)
+                                        .numericChange(label.value)
                                         .refreshPlaceholder(store.isRefreshing(label.name))
                                     Text(verbatim: label.displayName)
                                         .font(.caption)
@@ -334,114 +454,84 @@ private struct ProfileLabelsRow: View {
     }
 }
 
-/// 软件设置页（software_setting_page.dart 全量入口）：
-/// 通用（语言/动画）→ 样式（主题色/课程样式/字体）→ Dock → 危险区
-struct SoftwareSettingsPage: View {
-    @EnvironmentObject private var config: AppConfig
-    @EnvironmentObject private var environment: AppEnvironment
-
-    @State private var confirmWipe = false
-    @State private var isWiping = false
+/// 「我的」页的守护入口：行尾写连接状态，不用点进去就知道守护在不在工作。
+/// 单独成视图观察 `guardian`——`AppEnvironment` 不转发它的变化（见 `ui-guardian.md`）
+private struct GuardianEntryRow: View {
+    @ObservedObject var guardian: GuardianManager
 
     var body: some View {
-        List {
-            Section("通用") {
-                NavigationLink {
-                    SetLanguagePage()
-                } label: {
-                    Label("语言", systemImage: "globe")
-                }
-                NavigationLink {
-                    SetDurationPage()
-                } label: {
-                    Label("动画", systemImage: "timer")
-                }
-            }
-            Section("样式") {
-                NavigationLink {
-                    SetThemeColorPage()
-                } label: {
-                    Label("主题色", systemImage: "paintpalette")
-                }
-                NavigationLink {
-                    CourseStyleSettingsPage()
-                } label: {
-                    Label("课程样式", systemImage: "square.grid.3x3")
-                }
-                NavigationLink {
-                    SetFontPage()
-                } label: {
-                    Label("字体大小", systemImage: "textformat.size")
-                }
-            }
-            Section("Dock") {
-                NavigationLink {
-                    SetDockPage()
-                } label: {
-                    Label("Dock 设置", systemImage: "square.grid.2x2")
-                }
-            }
-            Section("服务") {
-                NavigationLink {
-                    GuardianSettingsPage()
-                } label: {
-                    Label("守护", systemImage: "shield.lefthalf.filled")
-                }
-            }
-            Section {
-                Button(role: .destructive) {
-                    confirmWipe = true
-                } label: {
-                    if isWiping {
-                        HStack {
-                            ProgressView().controlSize(.small)
-                            Text("正在清除…")
-                        }
-                    } else {
-                        Label("清除所有数据", systemImage: "trash")
-                    }
-                }
-                .disabled(isWiping)
-                // 挂在按钮上，气泡从按钮弹出
-                .confirmationDialog("清除所有数据？", isPresented: $confirmWipe, titleVisibility: .visible) {
-                    Button("清除所有数据", role: .destructive) {
-                        Task { await wipeAllData() }
-                    }
-                    Button("取消", role: .cancel) {}
-                } message: {
-                    Text("课表、凭据与设置将被永久删除，且无法恢复。")
-                }
-            } footer: {
-                Text("退出登录并删除本机全部课表、账号与个性化设置。")
+        NavigationLink {
+            GuardianSettingsPage()
+        } label: {
+            // 状态写在值位（箭头左边）。不用 .badge：iOS 27 把它排到箭头右边
+            LabeledContent {
+                status
+            } label: {
+                Label("守护", systemImage: "shield.lefthalf.filled")
             }
         }
-        .navigationTitle("设置")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// 危险区（software_setting_page.dart 清除所有数据）：
-    /// 登出全部子系统 → 清登录凭据 → 清课表数据库 → 清全部配置。
-    /// 清配置后首启向导重置，RootView 会自动切回向导流程
-    private func wipeAllData() async {
-        isWiping = true
-        await environment.logout()
-        await environment.scuAuth.clearCredentials()
-        try? await environment.database.clearAllCourseData()
-        let defaults = UserDefaults.standard
-        defaults.removeObject(forKey: StorageKeys.scuUserRealname)
-        defaults.removeObject(forKey: StorageKeys.scuUserNumber)
-        defaults.removeObject(forKey: StorageKeys.scuLoginTimestamp)
-        // 二课自动签配置与记录（对应 Flutter 清空全部 SharedPreferences）
-        defaults.removeObject(forKey: StorageKeys.ccylAutoSignEnabled)
-        defaults.removeObject(forKey: StorageKeys.ccylAutoSignRecords)
-        // 志愿四川：保存的证件号与密码 + 网页登录态（独立账号，退出统一认证时不清）
-        await ZyscCredentialStore().delete()
-        await ZyscWeb.removeWebsiteData()
-        // 小组件刷新与 isWiping 复位须在 clearAllUserData 之前：
-        // 清配置会把 RootView 切回向导，本页面随即销毁
-        WidgetUpdateService.reloadTimelines()
-        isWiping = false
-        config.clearAllUserData()
+    private var status: Text {
+        guard guardian.loggedIn else { return Text("未连接") }
+        if guardian.lastError != nil { return Text("无法连接") }
+        return guardian.status == nil ? Text("正在连接") : Text("已连接")
+    }
+}
+
+/// 字体大小：三选一，行内菜单直接选（原先单独一页，页里只有这一个选择）
+private struct FontScaleRow: View {
+    @EnvironmentObject private var config: AppConfig
+
+    var body: some View {
+        Picker(selection: $config.fontScale) {
+            Text("小").tag("small")
+            Text("跟随系统").tag("")
+            Text("大").tag("large")
+        } label: {
+            Label("字体大小", systemImage: "textformat.size")
+        }
+        .pickerStyle(.menu)
+    }
+}
+
+/// 语言：行内菜单直接选（覆盖 UI 文案经 Localizable.xcstrings 本地化，键为中文原文）
+private struct LanguageRow: View {
+    /// 选中值（"" = 跟随系统）。出现时从 App 偏好域实时读取，保证系统侧改过语言后回显真实状态；
+    /// 只在用户点选时（`selection` 的 set）写存储并提示重启——用 onChange 监听会把 onAppear 的
+    /// 初始化赋值也当成用户选择，一出现就写覆盖并弹窗
+    @State private var language = ""
+    @State private var pendingRestart = false
+
+    var body: some View {
+        Picker(selection: selection) {
+            Text("跟随系统").tag("")
+            Text("中文").tag("zh-Hans")
+            Text("English").tag("en")
+        } label: {
+            Label("语言", systemImage: "globe")
+        }
+        .pickerStyle(.menu)
+        .onAppear {
+            AppLanguageOverride.migrateLegacyIfNeeded()
+            language = AppLanguageOverride.current()
+        }
+        .alert("需要重启", isPresented: $pendingRestart) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("语言设置将在重新打开 App 后生效。")
+        }
+    }
+
+    private var selection: Binding<String> {
+        Binding {
+            language
+        } set: { newValue in
+            guard newValue != language else { return }
+            language = newValue
+            AppLanguageOverride.set(newValue)
+            pendingRestart = true
+        }
     }
 }
 

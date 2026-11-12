@@ -357,9 +357,11 @@ struct CourseEditPage: View {
             ok = await provider.addCourse(course)
         }
         if ok {
+            Haptics.success()
             appConfig.revealWeekend(for: [course])
             dismiss()
         } else {
+            Haptics.failure()
             saveError = provider.loadError ?? String(localized: "保存失败")
         }
     }

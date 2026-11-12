@@ -65,6 +65,7 @@ struct GradesPage: View {
                 Text("方案成绩").tag(1)
             }
             .pickerStyle(.segmented)
+            .selectionFeedback(trigger: tab)
             .labelsHidden()
         }
         .navigationTitle("成绩")
@@ -147,10 +148,12 @@ struct GradesPage: View {
     @ViewBuilder
     private var passingSections: some View {
         ForEach(filteredPassingGroups) { group in
-            Section(group.label) {
+            Section {
                 ForEach(group.items) { item in
                     scoreRow(item)
                 }
+            } header: {
+                termHeader(group)
             }
         }
         if !filteredPassingGroups.isEmpty {
@@ -188,6 +191,28 @@ struct GradesPage: View {
                 }
             }
             SnapshotTimeSection(fetchedAt: fetchedAt, isOutdated: isOutdated)
+        }
+    }
+
+    /// 学期标题：学期名下面一行小结「9 门 · 21 学分 · 加权均分 88.6」（原先只有学期名，
+    /// 默认分段看不到任何汇总）。搜索时各分区只剩命中的课，不写小结
+    private func termHeader(_ group: PassingScoreGroup) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: group.label)
+            if searchText.isEmpty, let full = passingGroups.first(where: { $0.id == group.id }) {
+                let summary = full.summary
+                let credits = summary.credits.formatted(.number.precision(.fractionLength(0...1)))
+                Group {
+                    if let average = summary.weightedAverage {
+                        Text("\(summary.count) 门 · \(credits) 学分 · 加权均分 \(String(format: "%.1f", average))")
+                    } else {
+                        Text("\(summary.count) 门 · \(credits) 学分")
+                    }
+                }
+                .font(.footnote)
+                .monospacedDigit()
+                .textCase(nil)
+            }
         }
     }
 

@@ -391,6 +391,26 @@ final class ScoreParsingTests: XCTestCase {
         XCTAssertEqual(groups[2].label, "2024-2025学年秋")
     }
 
+    /// 学期小结（及格成绩分区标题）：门数、学分合计、按学分加权的平均分
+    func testPassingScoreTermSummary() {
+        var pe = scoreItem("体育", credit: "1", score: -1, point: -1, attr: "必修", passed: true)
+        pe.cj = "通过"   // 没有百分制分数：计学分，不进均分
+        var fallback = scoreItem("回退", credit: "2", score: -1, point: -1, attr: "选修", passed: true)
+        fallback.cj = "80"   // courseScore 缺失时用原始成绩里的数字
+        let group = PassingScoreGroup(label: "2025-2026学年秋", items: [
+            scoreItem("高数", credit: "4", score: 90, point: 4, attr: "必修", passed: true),
+            fallback,
+            pe,
+        ])
+        let summary = group.summary
+        XCTAssertEqual(summary.count, 3)
+        XCTAssertEqual(summary.credits, 7)
+        XCTAssertEqual(try XCTUnwrap(summary.weightedAverage), (4 * 90 + 2 * 80) / 6.0, accuracy: 1e-9)
+
+        // 一门带分数的课都没有：不给均分
+        XCTAssertNil(PassingScoreGroup(label: "x", items: [pe]).summary.weightedAverage)
+    }
+
     private func scoreItem(_ name: String, credit: String, score: Double, point: Double,
                            attr: String, passed: Bool,
                            year: String = "2025-2026", term: String = "秋") -> SchemeScoreItem {

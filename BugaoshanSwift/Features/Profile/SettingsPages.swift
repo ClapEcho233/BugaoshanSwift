@@ -275,6 +275,7 @@ struct SetDockPage: View {
         }
         // 常驻编辑态：拖动手柄始终可见，不用再点「编辑」
         .environment(\.editMode, .constant(.active))
+        .selectionFeedback(trigger: config.visibleDockIds)
         .navigationTitle("Dock 设置")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -331,98 +332,7 @@ struct DockItemIcon: View {
     }
 }
 
-// MARK: - 动画时长（set_duration_page.dart）
-
-/// 页面切换动画开关 + 时长滑块（0–1000ms，50ms 一档）+ 循环预览
-struct SetDurationPage: View {
-    @EnvironmentObject private var config: AppConfig
-
-    /// 预览方块是否处于放大态（按当前时长往复切换）
-    @State private var previewExpanded = false
-
-    var body: some View {
-        List {
-            Section {
-                Toggle("页面切换动画", isOn: $config.enablePageTransitionAnimation)
-            } footer: {
-                Text("关闭后课表翻周等页面切换不再播放动画。")
-            }
-            Section("动画时长") {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("时长")
-                        Spacer()
-                        Text(verbatim: "\(Int(config.pageTransitionDurationMs)) ms")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    Slider(value: $config.pageTransitionDurationMs, in: 0...1000, step: 50) {
-                        Text("动画时长")
-                    }
-                    .disabled(!config.enablePageTransitionAnimation)
-                }
-                .padding(.vertical, 2)
-            }
-            Section {
-                previewCard
-                    .frame(maxWidth: .infinity)
-                    .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
-            } footer: {
-                Text("时长影响课表翻周等页面切换动画的快慢。")
-            }
-            Section {
-                Button("设为默认（250 ms）") {
-                    config.pageTransitionDurationMs = 250
-                }
-            }
-        }
-        .navigationTitle("动画")
-        .navigationBarTitleDisplayMode(.inline)
-        // 循环预览：task(id:) 随页面销毁自动取消；时长/开关变化时重启
-        .task(id: "\(Int(config.pageTransitionDurationMs))-\(config.enablePageTransitionAnimation)") {
-            while !Task.isCancelled {
-                let duration = max(config.pageTransitionDurationMs, 1) / 1000
-                withAnimation(config.enablePageTransitionAnimation ? .easeInOut(duration: duration) : nil) {
-                    previewExpanded.toggle()
-                }
-                try? await Task.sleep(for: .seconds(duration + 0.8))
-            }
-        }
-    }
-
-    /// 预览卡：方块按当前时长在两种尺寸/圆角间往复（对应 Flutter 版 AnimatedContainer 预览）
-    private var previewCard: some View {
-        RoundedRectangle(cornerRadius: previewExpanded ? 28 : 10)
-            .fill(previewExpanded ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.35)))
-            .frame(width: previewExpanded ? 120 : 80, height: previewExpanded ? 120 : 80)
-            .overlay {
-                Image(systemName: "mountain.2.fill")
-                    .rotationEffect(.degrees(180))
-                    .foregroundStyle(previewExpanded ? Color.white : Color.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 150)
-    }
-}
-
-// MARK: - 字体与语言（set_font_page.dart / set_language_page.dart）
-
-struct SetFontPage: View {
-    @EnvironmentObject private var config: AppConfig
-
-    var body: some View {
-        List {
-            Picker("字体大小", selection: $config.fontScale) {
-                Text("小").tag("small")
-                Text("跟随系统").tag("")
-                Text("大").tag("large")
-            }
-            .pickerStyle(.inline)
-        }
-        .navigationTitle("字体大小")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
+// MARK: - 语言（字体大小、语言的选择在「我的」页行内，见 ProfilePage）
 
 /// App 级语言覆盖：读写 App 自身偏好域的 AppleLanguages（与系统「设置 → App → 语言」
 /// 同一存储，双向一致）
@@ -473,53 +383,6 @@ enum AppLanguageOverride {
             set(pickerTag(for: legacy), in: defaults)
         }
         defaults.removeObject(forKey: legacyKey)
-    }
-}
-
-/// 语言切换（覆盖 UI 文案经 Localizable.xcstrings 本地化，键为中文原文）
-struct SetLanguagePage: View {
-    /// Picker 选中值（"" = 跟随系统）。进入页面时从 App 偏好域实时读取，保证系统侧改过
-    /// 语言后 App 内回显真实状态；只在用户点选时（`selection` 的 set）写存储并提示重启——
-    /// 用 onChange 监听会把 onAppear 的初始化赋值也当成用户选择，一进页面就写覆盖并弹窗
-    @State private var language = ""
-    @State private var pendingRestart = false
-
-    var body: some View {
-        List {
-            Picker("语言", selection: selection) {
-                Text("跟随系统").tag("")
-                Text("中文").tag("zh-Hans")
-                Text("English").tag("en")
-            }
-            .pickerStyle(.inline)
-            Section {
-                Text("切换语言后需要重新启动 App 才能完全生效。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .navigationTitle("语言")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            AppLanguageOverride.migrateLegacyIfNeeded()
-            language = AppLanguageOverride.current()
-        }
-        .alert("需要重启", isPresented: $pendingRestart) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text("语言设置将在重新打开 App 后生效。")
-        }
-    }
-
-    private var selection: Binding<String> {
-        Binding {
-            language
-        } set: { newValue in
-            guard newValue != language else { return }
-            language = newValue
-            AppLanguageOverride.set(newValue)
-            pendingRestart = true
-        }
     }
 }
 

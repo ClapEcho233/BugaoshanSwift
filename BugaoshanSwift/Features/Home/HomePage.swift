@@ -25,7 +25,7 @@ struct HomePage: View {
             await model.reloadSchedule(from: environment.database)
             async let exams: Void = refreshExams(force: true)
             async let userInfo: Void = environment.fetchUserInfo()
-            async let electricity: Void = model.refreshElectricity(environment: environment, force: true)
+            async let electricity = model.refreshElectricity(environment: environment, force: true)
             _ = await (exams, userInfo, electricity)
         }
         // TabView 切回本 tab 时 task 会重跑：课表可能刚在课表页改过，每次都重读（本地 DB，开销很小）
@@ -189,17 +189,21 @@ final class HomeModel: ObservableObject {
     /// 已绑定房间且已登录时，最新读数超过刷新间隔（或下拉刷新、点击余额卡）则实时查询所给类型
     /// （默认照明 + 空调）；同类型已在查询时不重复发起（同电费页）。采样按电费页同一策略落库。
     /// 失败静默保留旧读数（余额页脚注明「电费读数更新于 N 小时前」）
+    ///
+    /// 返回这次查询的结果：true 全部查到，false 有没查到的（含未登录），nil 没有发起查询
+    /// （没绑房间、读数还新、同类型已在查）——点余额卡时据此给触感反馈
+    @discardableResult
     func refreshElectricity(
         environment: AppEnvironment, force: Bool, types: [Int] = HomeModel.electricityTypes
-    ) async {
+    ) async -> Bool? {
         await reloadElectricity(from: environment.database)
-        guard let room = RoomBinding.stored() else { return }
+        guard let room = RoomBinding.stored() else { return nil }
         let oldest = types.map { electricity[$0]?.date ?? .distantPast }.min() ?? .distantPast
-        guard force || Date().timeIntervalSince(oldest) > Self.electricityRefreshInterval else { return }
-        guard await environment.scuAuth.isReady else { return }
+        guard force || Date().timeIntervalSince(oldest) > Self.electricityRefreshInterval else { return nil }
+        guard await environment.scuAuth.isReady else { return false }
 
         let types = types.filter { !refreshingElectricity.contains($0) }
-        guard !types.isEmpty else { return }
+        guard !types.isEmpty else { return nil }
         refreshingElectricity.formUnion(types)
         defer { refreshingElectricity.subtract(types) }
         let api = PayAppApiService(auth: environment.payappAuth)
@@ -208,7 +212,7 @@ final class HomeModel: ObservableObject {
             results[type] = try? await api.queryRoomInfo(cusNo: room.cusNo, type: type, cusName: room.cusName)
         }
         // 查询期间换绑/解绑了房间时丢弃结果
-        guard RoomBinding.stored()?.roomKey == room.roomKey else { return }
+        guard RoomBinding.stored()?.roomKey == room.roomKey else { return nil }
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         for (type, info) in results {
             await ElectricitySampler.record(
@@ -218,5 +222,6 @@ final class HomeModel: ObservableObject {
                 id: nil, roomKey: room.roomKey, balanceType: type,
                 timestamp: nowMs, balance: info.balance, price: info.price)
         }
+        return results.count == types.count
     }
 }

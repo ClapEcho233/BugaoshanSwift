@@ -134,7 +134,6 @@ final class AppConfigPersonalizationTests: XCTestCase {
         XCTAssertEqual(config.backgroundImageOpacity, 0.3)
         XCTAssertFalse(config.themeColorFromBackground)
         XCTAssertEqual(config.backgroundDominantColorARGB, 0)
-        XCTAssertEqual(config.pageTransitionDurationMs, 250)
 
         // 写入变更
         config.courseColorOpacity = 0.42
@@ -149,7 +148,6 @@ final class AppConfigPersonalizationTests: XCTestCase {
         config.backgroundImageOpacity = 0.66
         config.themeColorFromBackground = true
         config.backgroundDominantColorARGB = 0xFF123456
-        config.pageTransitionDurationMs = 500
 
         // 重建 → 应全部恢复（含行高迁移语义：显式值原样保留）
         let reloaded = AppConfig(defaults: defaults)
@@ -165,7 +163,6 @@ final class AppConfigPersonalizationTests: XCTestCase {
         XCTAssertEqual(reloaded.backgroundImageOpacity, 0.66)
         XCTAssertTrue(reloaded.themeColorFromBackground)
         XCTAssertEqual(reloaded.backgroundDominantColorARGB, 0xFF123456)
-        XCTAssertEqual(reloaded.pageTransitionDurationMs, 500)
 
         // themeColor 优先级：背景图模式 > 显式主题色
         config.themeColorARGB = 0xFF2196F3
@@ -222,6 +219,5 @@ final class AppConfigPersonalizationTests: XCTestCase {
         XCTAssertFalse(config.developerModeEnabled)
         XCTAssertNil(config.backgroundImagePath)
         XCTAssertEqual(config.backgroundDominantColorARGB, 0)
-        XCTAssertEqual(config.pageTransitionDurationMs, 250)
     }
 }

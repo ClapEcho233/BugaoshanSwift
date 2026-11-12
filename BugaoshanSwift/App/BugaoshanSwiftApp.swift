@@ -4,6 +4,8 @@ import Combine
 /// 入口：AppEnvironment 构造 + 启动错误降级页（对应 main.dart 的 try/catch 壳）
 @main
 struct BugaoshanSwiftApp: App {
+    /// 只为接收长按 App 图标的快捷操作（见 QuickActions）
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var environment = AppEnvironment()
     @StateObject private var theme = ThemeManager.shared
 

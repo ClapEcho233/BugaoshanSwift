@@ -73,6 +73,7 @@ struct QeActivitiesPage: View {
                 Text("已参与").tag(QeActivityListStatus.participated)
             }
             .pickerStyle(.segmented)
+            .selectionFeedback(trigger: status)
             .labelsHidden()
         }
         .toolbar {
@@ -516,6 +517,7 @@ struct QeActivityDetailPage: View {
         defer { isSubmitting = false }
         do {
             let result = try await api.saveApplyActivity(actionId: id, userRole: userRole)
+            Haptics.outcome(result.isSuccess)
             actionResult = result.isSuccess ? (result.errmsg.isEmpty ? String(localized: "报名成功") : result.errmsg) : result.errmsg
             if result.isSuccess {
                 // 守护服务器的签到提醒不必等下一轮定时查询
@@ -524,6 +526,7 @@ struct QeActivityDetailPage: View {
             }
             await load()
         } catch {
+            Haptics.failure()
             actionResult = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
     }
@@ -534,9 +537,11 @@ struct QeActivityDetailPage: View {
         defer { isSubmitting = false }
         do {
             let result = try await api.cancelApply(actionId: id)
+            Haptics.outcome(result.isSuccess)
             actionResult = result.isSuccess ? (result.errmsg.isEmpty ? String(localized: "已取消报名") : result.errmsg) : result.errmsg
             await load()
         } catch {
+            Haptics.failure()
             actionResult = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
     }

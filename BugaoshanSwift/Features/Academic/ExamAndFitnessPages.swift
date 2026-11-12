@@ -173,8 +173,12 @@ struct FitnessTestPage: View {
         // 单一稳定列表 + 状态覆盖层：切换年份重新查询时不替换视图，导航栏不被重建
         List {
             if let score, !needsLogin {
-                totalScoreSection(score)
-                itemsSection(score)
+                if score.isUntested {
+                    untestedSections
+                } else {
+                    totalScoreSection(score)
+                    itemsSection(score)
+                }
                 SnapshotTimeSection(fetchedAt: fetchedAt, isOutdated: isOutdated)
             }
         }
@@ -280,6 +284,41 @@ struct FitnessTestPage: View {
         }
     }
 
+    /// 上一年（不早于入学年）；整年未测时给一个直达按钮
+    private var previousYear: String? {
+        guard let shown = Int(year), shown - 1 >= enrollmentYear else { return nil }
+        return String(shown - 1)
+    }
+
+    /// 整年未测（服务端对当年会返回一条总分「-」、各项都没有成绩的记录）：不逐项罗列
+    /// 「0 分 · 缺项」，收成一句说明。仍是列表里的行——可以下拉重查，末尾照常注明更新时刻
+    @ViewBuilder
+    private var untestedSections: some View {
+        Section {
+            VStack(spacing: 8) {
+                Image(systemName: "figure.run")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                Text("\(year) 年还没有体测成绩")
+                    .font(.headline)
+                Text("测试完成、成绩录入后会显示在这里。")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
+            .accessibilityElement(children: .combine)
+        }
+        if let previousYear {
+            Section {
+                Button("查看 \(previousYear) 年成绩") {
+                    selectYear(previousYear)
+                }
+            }
+        }
+    }
+
     private func totalScoreSection(_ score: FitnessApiService.FitnessScore) -> some View {
         let color = gradeColor(score.totalGrade)
         return Section {
@@ -324,7 +363,8 @@ struct FitnessTestPage: View {
         label: LocalizedStringKey, item: FitnessApiService.FitnessScoreItem, unit: String?
     ) -> some View {
         let color = item.isFail ? Color.red : Color.green
-        let display = item.rawScore == "-" ? "-" : (unit.map { "\(item.rawScore) \($0)" } ?? item.rawScore)
+        // 这一项没测（服务端给空串或「-」）：只写「—」，不带单位（原先会剩一个悬空的「cm」）
+        let display = item.hasRawScore ? (unit.map { "\(item.rawScore) \($0)" } ?? item.rawScore) : "—"
         return HStack {
             Text(label)
                 .font(.subheadline)

@@ -18,6 +18,16 @@
 - 电费趋势图画所选范围内**全部采样**，不做日聚合（用户拍板；Flutter 版「每日取最后一条」已废弃——接入守护后每小时一条采样，日聚合会丢掉日内用电与充值时刻）。但折线顶点要先过 `BalanceTrendMath.plotPoints` 压掉余额未变的平台中段：学校按整度电分批扣费，用电少时几天才扣一次，逐点连线会画成「长平台 + 一小时内垂直断崖」（用户反馈过）；压缩后下跌从平台起点斜连到扣费点，充值保留平台终点、跳变仍在真实时刻，每次采样都有变化时原样保留。拖动读数也吸附这些顶点（选中圆点落在线上），采样记录列表与期间用量仍用全量采样。量级数千点，必须用矢量化 `LinePlot`/`AreaPlot`，不要回退成 `ForEach` 逐点 Mark（拖动读数会卡）；`AreaPlot` 只有 keyPath 投影、没法传常量下界，所以面积从 0 起、靠 `chartPlotStyle { $0.clipped() }` 裁掉纵轴下界以下部分，渐变用 `.alignsMarkStylesWithPlotArea()` 对齐绘图区；拖动读数用 `BalanceTrendMath.nearest` 二分查找。「期间用量/电费」= 相邻采样降幅累加（`BalanceTrendMath.consumption`，充值区间不计），不用首尾差值——后者遇到期间充值只能显示「—」；余额不变时显示 0，不足 2 条采样才显示「—」
 - 并排的余额/统计大数字可点击单独刷新（同「我的」页标签行；电费页两张余额卡兼作类型切换，点已选中的才刷新，见上条）：`.buttonStyle(.plain)` 让同一行多个按钮各自响应，刷新中数字 `.refreshPlaceholder(…)` 占位（下拉刷新时不占位），失败保留旧值并提示
 
+## 交互反馈：触感与数字过渡（`App/InteractionFeedback.swift`）
+
+2026-11-11 用户同意加（此前全 App 没有任何触感反馈，数字都是直接跳变）。口径只有下面这些，新页面照此接，**不要自己挑强度、不要再加第三类触感**：
+
+- **选中项变了 → `.selectionFeedback(trigger:)`**（一下轻触感）：分段控件（成绩、二课状态、综测、教室校区、报修、电费时间范围）、电费页两张余额卡切类型、Dock 增删与拖动、课表翻到相邻一周。课表只认相邻一页（`abs(new - old) == 1`）：选周次、回到本周、切课表、冷启动落到本周这类跳转不给
+- **一次提交有了结果 → `Haptics.success()` / `Haptics.failure()`**（或 `Haptics.outcome(_:)`）：二课报名/取消/预约/签到签退/绑定、综测报名/取消/签到提交、报修提交、办事大厅提交、无感认证添加/取消、校园网设备下线、电费绑定房间、课程与课表设置保存、统一认证登录、守护连接、Bark 保存、通知开关保存失败、校园跑开始/取消/保存配置。写在拿到结果的那一行旁边，可以从任意隔离域调用
+- **点数字单独刷新**（主页余额卡、「我的」标签行、电费页点已选中的卡）也按结果给成功/失败；但这次点按并入了已在途的请求时还没有结果，不给（看 store 是否仍在加载；`HomeModel.refreshElectricity` 返回 `Bool?`，nil = 没发起）
+- **不加**：下拉刷新（系统刷新控件自带）、纯跳转的点按、开关与菜单（系统自带）
+- **数字变化用 `.numericChange(value)`** 逐位滚动：主页余额卡金额、主页课程卡倒计时（`countsDown: true`）、「我的」标签行、电费页余额大数字；二课成绩单原本就有。只给「同一个位置上数值会变」的数字加，静态列表里的数字不加。系统开了「减弱动态效果」时不滚动（修饰符里已处理）
+
 ## 列表页骨架（`App/ListPageSupport.swift`）
 
 - **顶部控件栏用 `.pinnedTopBar { … }`**（原生 safeAreaBar，内容滚入呈系统毛玻璃——用户明确要这个效果），**下拉刷新用 `.listRefreshable` 代替 `.refreshable`**。原因：iOS 27 下 List 默认登记为导航栏内容滚动视图，刷新控件由导航栏托管，转圈压在控件上、下拉把控件一起推下、刷新后列表永久上移。被否决的替代：控件放 List 首行（会随下拉被拉下来）、VStack 把控件放列表外（没有毛玻璃）、`ToolbarItem(.subtitle)`（标题被挤小）
@@ -50,6 +60,9 @@
 - `List(selection:)` 绑 `ObservableObject` 属性的投影（`$store.selectedIds`）时，勾选只改列表自己的显示、不回写 store（二课成绩单底栏计数一直是 0）：改用显式 `Binding(get:set:)`
 - 切换选择模式的动画坑（二课成绩单 2026-10-23 逐帧实测）：① 系统编辑态（`editMode` + `List(selection:)`）让行首勾选圈滑入、行变窄，多行标题当场重新折行、跳一下——要稳就别改行宽，在行尾固定宽度的一栏里叠放两种内容只换透明度；② 选择时插入/移除 `safeAreaBar` 会改底部安全区，tab bar 下的滚动边缘模糊在动画结束后才跳到新位置，整条模糊带一闪、底部几行跟着跳，临时操作栏改用 `.overlay(alignment: .bottom)`（不要 `.move(edge: .bottom)` 转场：玻璃按钮滑过 tab bar 的玻璃会糊成一团，用缩放 + 淡入）；③ 给操作栏让滚动余量不能用 `contentMargins`/inset：滚动视图不给 inset 变化做动画，滚到底时退出选择内容会瞬间回弹，改为列表末尾一个只在选择时存在的透明占位行（行的增删列表会带动画）；④ 导航栏按钮标签是纯 `Text` 时换字（选择/完成）走 UIKit 的标题替换，胶囊里的字整个淡出再淡入，改为两段 Text 叠放只换透明度。点按时字变淡几帧是系统玻璃按钮的按下高亮，不是 bug
 - **iOS 27.0 模拟器上所有「两侧留边的浮动 sheet」出现时会从左往右漂**（2026-10-23 用户反馈二课「导出到邮箱」弹窗「从偏左一点的地方开始往上的时候向右到达居中位置」，录屏 60fps 逐帧量 sheet 左右边缘）：起始帧宽度已是最终宽度、x≈1pt（应为 8pt 左右的两侧留边），约 0.2 秒内随上升滑回居中。App 里所有 medium/height 检测点的 sheet 都这样（课程详情、校历导出等），**纯 UIKit**（`UIViewController` + `sheetPresentationController.detents = [.medium()]`，不经 SwiftUI）也一样，所以是系统转场，不是页面代码。实测无效：sheet 挂到 TabView 外层、`.presentationPlacement(.center)`（iOS 27 新 API）、`.height()` 检测点、`.formSheet`、`prefersPageSizing = false`、`widthFollowsPreferredContentSizeWhenEdgeAttached`；`preferredTransition = .zoom` 会无视检测点变成全高 sheet。铺满宽度的 large sheet 是笔直上升的、不漂。真机 27.1 上是否同样未验证。用户在意这段漂移的地方改用 large sheet 并补足内容（二课导出到邮箱），当时另一个方案是带输入框的 alert（居中弹出、不漂），用户选了全宽弹窗
+- **推入的页面要「进页就滚到某一行」，只在 onAppear 里 `scrollTo` 一次不行**（2026-11-11 校历页实测，三种写法都停在顶端）：推入时滚动视图的容器高度和顶部内缩（导航栏、`safeAreaBar`）分几步才到位（实测 容器 848→698、顶部内缩 0→26→142），每变一次系统都把内容贴回顶端。内容 onAppear 里 `ScrollViewReader.scrollTo`、`ScrollPosition(id:anchor:)` 给初值、等内容高度有值再 `scrollTo` 都会被后面的变化冲掉。做法：`onScrollGeometryChange` 监听 `[内容高度, 容器高度, 顶部内缩]`，每次变化后重新 `scrollTo`，用 `onScrollPhaseChange` 记下用户开始手动滚动后就不再拉回（见 `AcademicCalendarPage`）。这几步都发生在首帧上屏之前，录屏拆帧确认推入转场的第一帧就在目标位置、没有跳动
+- 列表行要在箭头左边写一段状态（「我的 → 守护 … 未连接 ›」）：`NavigationLink` 的 label 用 `LabeledContent { 状态 } label: { Label(…) }`。`.badge(Text)` 在 iOS 27 上被排到箭头**右边**（实测）
+- `contextMenu` 里要说明某项为什么不可用：`Button {} label: { Label("添加到 Dock", …); Text("Dock 已满，先移除一项") }.disabled(true)`，第二个 Text 显示成副标题。把原因写进标题会折成两行（菜单定宽）
 - 与系统灰底控件（如 compact DatePicker）并排的 `.bordered` 按钮不要 `.tint(.primary)`：tint 会把底色染成 primary 低透明度填充、深一档；要黑字就用 `.foregroundStyle(.primary)`
 - `ShapeStyle` 没有 `.accent` 成员，用 `Color.accentColor`；tab bar 收起用 `.tabBarMinimizeBehavior`
 - 修饰符挂在空视图上不占位：`if let x { Text(x) }` 再 `.frame(width: 34)`，x 为 nil 时整列消失，网格里那一行整体左移。定宽列先垫 `Color.clear.frame(width: w, height: 0)` 再叠内容（校历 `GridColumns.column`）

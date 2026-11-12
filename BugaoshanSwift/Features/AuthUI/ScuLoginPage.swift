@@ -104,8 +104,14 @@ struct ScuLoginPage: View {
     private func submit() async {
         guard model.canSubmit, !model.isLoading else { return }
         await model.login(environment: environment)
-        if case .success = model.result {
+        switch model.result {
+        case .success:
+            Haptics.success()
             dismiss()
+        case .failure:
+            Haptics.failure()
+        case .idle:
+            break
         }
     }
 

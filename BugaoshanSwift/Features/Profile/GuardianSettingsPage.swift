@@ -439,9 +439,14 @@ private struct GuardianHubContent: View {
         pending = .connect
         connectError = nil
         Task {
-            defer { pending = nil }
+            defer {
+                pending = nil
+                // 各种失败都落在 connectError 上
+                if connectError != nil { Haptics.failure() }
+            }
             do {
                 try await guardian.connect(serverURL: serverField, studentId: studentId, password: password)
+                Haptics.success()
                 passwordField = ""
                 passwordRejected = false
                 serverField = guardian.serverURLString

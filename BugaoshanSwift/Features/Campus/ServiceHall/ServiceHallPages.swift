@@ -560,6 +560,7 @@ struct ServiceFormPage: View {
                 }
                 throw error
             }
+            Haptics.success()
             toastMessage = String(localized: "请假申请已提交")
             controller.resetToPrefill()
             resetCounter += 1
@@ -567,6 +568,7 @@ struct ServiceFormPage: View {
             toastMessage = String(localized: "请先登录")
         } catch {
             AuthLogger.shared.e("SERVICE", "Submit error: \(error.localizedDescription)")
+            Haptics.failure()
             toastMessage = String(localized: "提交失败，请稍后重试")
         }
     }

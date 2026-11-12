@@ -413,8 +413,10 @@ private struct BarkSettingsPage: View {
             defer { saving = false }
             do {
                 try await model.saveBark(.init(serverURL: normalizedServer, deviceKey: trimmedKey))
+                Haptics.success()
                 sent = true
             } catch {
+                Haptics.failure()
                 self.error = error.localizedDescription
             }
         }
@@ -477,7 +479,7 @@ private struct GuardianPushTestContent: View {
             if !connected {
                 Section {
                     NoticeRow(systemImage: "exclamationmark.triangle.fill", tint: .orange) {
-                        Text("未连接守护服务器，请先在「设置 → 守护」中连接并配置 Bark。")
+                        Text("未连接守护服务器，请先在「我的 → 守护」中连接并配置 Bark。")
                     }
                 }
             } else {
@@ -658,6 +660,7 @@ final class GuardianNotifyModel: ObservableObject {
                 apply(saved)
             } catch {
                 guard generation == saveGeneration else { return }
+                Haptics.failure()
                 settings = overview?.settings
                 saveError = error.localizedDescription
             }

@@ -23,6 +23,8 @@ struct AcademicCalendarPage: View {
     /// 今天所在的学期；没有（寒暑假中段）时不显示「今天」按钮
     @State private var todaySemesterIndex: Int?
     @State private var showExportSheet = false
+    /// 用户已经自己滚动过：此后尺寸再变也不把页面拉回本周（换学期时复位）
+    @State private var hasScrolledByHand = false
 
     /// 定位到本周时本周所在行的位置：靠上，留出上一周的一角作上下文
     private static let todayAnchor = UnitPoint(x: 0.5, y: 0.15)
@@ -64,13 +66,24 @@ struct AcademicCalendarPage: View {
             ScrollView {
                 if let semester = currentSemester, let layout {
                     SemesterGrid(semester: semester, layout: layout, today: today)
-                        .onAppear {
-                            scrollToToday(proxy, layout: layout, today: today)
-                        }
                 }
             }
-            // 换学期整个滚动视图重建：从顶部开始，onAppear 再定位一次（含今天则到本周）。
-            // 只换内容的话旧偏移会留下来，且 onAppear 时新内容尚未布局、scrollTo 不生效
+            // 进页定位（含今天则到本周）。推入时滚动视图的尺寸和顶部内缩（导航栏、星期表头）分几步
+            // 才到位，每变一次系统都把内容贴回顶端，所以每次变化后都重新定位，直到用户自己滚动为止；
+            // 这几步都在首帧上屏之前，推入转场里看不到跳动。原先只在内容 onAppear 里调一次 scrollTo，
+            // 随后被贴回顶端，页面一直停在学期开头、要点「今天」才到本周（2026-11-11 实测；
+            // `ScrollPosition(id:)` 给初值、只等内容高度有值再定位这两种写法同样停在开头）
+            .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+                [geometry.contentSize.height, geometry.containerSize.height, geometry.contentInsets.top]
+            } action: { _, _ in
+                guard !hasScrolledByHand, let layout else { return }
+                scrollToToday(proxy, layout: layout, today: Date())
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { hasScrolledByHand = true }
+            }
+            // 换学期整个滚动视图重建：从顶部开始，内容排好后再定位一次。
+            // 只换内容的话旧偏移会留下来
             .id(currentSemester?.name)
             .overlay { stateOverlay }
             .safeAreaBar(edge: .top) {
@@ -105,6 +118,9 @@ struct AcademicCalendarPage: View {
         .navigationSubtitle(currentSemester?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .modifier(SemesterSwitcherMenu(semesters: semesters, selection: $selectedSemesterIndex))
+        .onChange(of: selectedSemesterIndex) {
+            hasScrolledByHand = false
+        }
         .sheet(isPresented: $showExportSheet) {
             if let semester = currentSemester {
                 CalendarExportSheet(

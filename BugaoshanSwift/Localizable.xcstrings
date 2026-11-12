@@ -266,6 +266,16 @@
         }
       }
     },
+    "%@ 年还没有体测成绩" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No fitness scores for %@ yet"
+          }
+        }
+      }
+    },
     "%@ 开始报名" : {
       "localizations" : {
         "en" : {
@@ -602,6 +612,38 @@
         }
       }
     },
+    "%lld 门 · %@ 学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld courses · %2$@ credits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 门 · %2$@ 学分"
+          }
+        }
+      }
+    },
+    "%lld 门 · %@ 学分 · 加权均分 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld courses · %2$@ credits · weighted avg %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 门 · %2$@ 学分 · 加权均分 %3$@"
+          }
+        }
+      }
+    },
     "%lld 门课程" : {
       "localizations" : {
         "en" : {
@@ -770,22 +812,22 @@
         }
       }
     },
-    "Dock" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dock"
-          }
-        }
-      }
-    },
     "Dock 将恢复为主页、课表、校园、我的。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Dock will be reset to Home, Course, Campus and Profile."
+          }
+        }
+      }
+    },
+    "Dock 已满，先移除一项" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock is full. Remove an item first."
           }
         }
       }
@@ -2719,22 +2761,6 @@
         }
       }
     },
-    "关闭后课表翻周等页面切换不再播放动画。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When off, page transitions such as swiping weeks no longer animate."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭后课表翻周等页面切换不再播放动画。"
-          }
-        }
-      }
-    },
     "关闭开发者模式" : {
       "localizations" : {
         "en" : {
@@ -2837,16 +2863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch Year"
-          }
-        }
-      }
-    },
-    "切换语言后需要重新启动 App 才能完全生效。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restart the app to fully apply the new language."
           }
         }
       }
@@ -3248,32 +3264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading campuses…"
-          }
-        }
-      }
-    },
-    "动画" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Animation"
-          }
-        }
-      }
-    },
-    "动画时长" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duration"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "动画时长"
           }
         }
       }
@@ -4392,6 +4382,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy Schedule Data"
+          }
+        }
+      }
+    },
+    "外观" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
           }
         }
       }
@@ -5855,6 +5855,16 @@
         }
       }
     },
+    "已连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        }
+      }
+    },
     "已连接守护服务器" : {
       "localizations" : {
         "en" : {
@@ -5911,16 +5921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Municipal"
-          }
-        }
-      }
-    },
-    "应用" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apply"
           }
         }
       }
@@ -8093,6 +8093,16 @@
         }
       }
     },
+    "无法连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreachable"
+          }
+        }
+      }
+    },
     "无法连接守护服务器" : {
       "localizations" : {
         "en" : {
@@ -8176,22 +8186,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Duration can't be shorter than the field's %@ minutes"
-          }
-        }
-      }
-    },
-    "时长影响课表翻周等页面切换动画的快慢。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controls how fast page transitions such as swiping weeks animate."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "时长影响课表翻周等页面切换动画的快慢。"
           }
         }
       }
@@ -8931,16 +8925,6 @@
         }
       }
     },
-    "服务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Services"
-          }
-        }
-      }
-    },
     "服务器" : {
       "localizations" : {
         "en" : {
@@ -9465,6 +9449,16 @@
         }
       }
     },
+    "未连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected"
+          }
+        }
+      }
+    },
     "未连接守护服务器" : {
       "localizations" : {
         "en" : {
@@ -9475,12 +9469,12 @@
         }
       }
     },
-    "未连接守护服务器，请先在「设置 → 守护」中连接并配置 Bark。" : {
+    "未连接守护服务器，请先在「我的 → 守护」中连接并配置 Bark。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not connected to a guard server. Connect in Settings → Guard and set up Bark first."
+            "value" : "Not connected to a guard server. Connect in Profile → Guard and set up Bark first."
           }
         }
       }
@@ -9705,6 +9699,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pine Green"
+          }
+        }
+      }
+    },
+    "查看 %@ 年成绩" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View %@ scores"
           }
         }
       }
@@ -10012,22 +10016,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verification failed"
-          }
-        }
-      }
-    },
-    "样式" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Style"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "样式"
           }
         }
       }
@@ -10358,6 +10346,16 @@
         }
       }
     },
+    "正在连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting"
+          }
+        }
+      }
+    },
     "正在连接守护服务器" : {
       "localizations" : {
         "en" : {
@@ -10648,6 +10646,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "活动详情"
+          }
+        }
+      }
+    },
+    "测试完成、成绩录入后会显示在这里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores will appear here once your test is done and recorded."
           }
         }
       }
@@ -13621,38 +13629,12 @@
         }
       }
     },
-    "设为默认（250 ms）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset to Default (250 ms)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设为默认（250 ms）"
-          }
-        }
-      }
-    },
     "设备" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Device"
-          }
-        }
-      }
-    },
-    "设置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Settings"
           }
         }
       }
@@ -14334,6 +14316,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "课表管理"
+          }
+        }
+      }
+    },
+    "课表翻周动画" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animate week switching"
           }
         }
       }
@@ -15714,16 +15706,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面"
-          }
-        }
-      }
-    },
-    "页面切换动画" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Page Transition Animation"
           }
         }
       }

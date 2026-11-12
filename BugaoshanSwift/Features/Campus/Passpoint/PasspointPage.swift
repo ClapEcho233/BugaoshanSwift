@@ -181,9 +181,11 @@ struct PasspointPage: View {
         defer { cancellingMac = nil }
         do {
             try await api.cancelDevice(userMac: device.userMac)
+            Haptics.success()
             operationMessage = String(localized: "操作成功")
             await load(force: true)
         } catch {
+            Haptics.failure()
             operationMessage = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }
     }
@@ -391,9 +393,11 @@ private struct PasspointAddSheet: View {
                 macExpireTime: days,
                 defaultServiceName: exitValue
             )
+            Haptics.success()
             dismiss()
             onSuccess()
         } catch {
+            Haptics.failure()
             // 优先展示服务端具体文案（如「MAC 已绑定」）
             errorText = (error as? LocalizedError)?.errorDescription ?? String(localized: "操作失败")
         }

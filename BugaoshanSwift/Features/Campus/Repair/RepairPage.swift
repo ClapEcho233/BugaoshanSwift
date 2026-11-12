@@ -37,6 +37,7 @@ struct RepairPage: View {
                 Text("我的工单").tag(1)
             }
             .pickerStyle(.segmented)
+            .selectionFeedback(trigger: tab)
             .labelsHidden()
         }
         .toolbar {
@@ -231,11 +232,13 @@ final class RepairSubmitModel: ObservableObject {
                 payload["resourcesVOS"] = uploadedPaths.map { ["fileUrl": $0] }
             }
             try await api.submitTicket(payload: payload)
+            Haptics.success()
             successMessage = String(localized: "提交成功")
             faultDescription = ""
             uploadedPaths = []
             pickedItems = []
         } catch {
+            Haptics.failure()
             errorMessage = error.localizedDescription
         }
     }

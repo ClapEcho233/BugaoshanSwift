@@ -11,6 +11,8 @@ struct NetworkDevicePage: View {
     @State private var errorMessage: String?
     @State private var offliningDeviceId: String?
     @State private var confirmOffline: WfwApiService.NetworkDevice?
+    /// 本机各网络接口的 IPv4 地址：在线设备的 IP 与其中之一相同就是这台手机
+    @State private var localAddresses: Set<String> = []
 
     private var api: WfwApiService {
         WfwApiService(auth: environment.wfwAuth)
@@ -58,9 +60,19 @@ struct NetworkDevicePage: View {
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 40)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(device.ip)
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
+                        HStack(spacing: 6) {
+                            Text(device.ip)
+                                .font(.subheadline.weight(.semibold))
+                                .monospacedDigit()
+                            if localAddresses.contains(device.ip) {
+                                Text("本机")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.accentColor.opacity(0.14), in: .capsule)
+                            }
+                        }
                         if !device.mac.isEmpty {
                             Text("MAC \(device.mac)")
                                 .font(.caption)
@@ -128,6 +140,8 @@ struct NetworkDevicePage: View {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
+        // 每次查询重取：换了网络（Wi-Fi ↔ 蜂窝）本机地址会变
+        localAddresses = LocalNetworkAddress.ipv4Addresses()
         do {
             devices = try await api.fetchNetworkDevices()
             errorMessage = nil
@@ -148,8 +162,10 @@ struct NetworkDevicePage: View {
         defer { offliningDeviceId = nil }
         do {
             try await api.offlineDevice(deviceId: device.deviceId, ip: device.ip)
+            Haptics.success()
             await load()
         } catch {
+            Haptics.failure()
             errorMessage = error.localizedDescription
         }
     }

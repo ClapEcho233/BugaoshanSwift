@@ -103,12 +103,12 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 `docs/agents/ui-wi
 | 认证（`Core/Auth`）、网络层、日志脱敏、时间与教学周、学期边界、数据库 | `architecture.md` |
 | 界面文案、错误文案、`Localizable.xcstrings` | `localization.md` |
 | 逆向接口的解析与字段语义（综测、二课、教务…） | `reverse-apis.md` |
-| 导航结构、tab bar、Dock、导航栏按钮与标题菜单（`MainTabView`、`DockRegistry`） | `ui-navigation.md` |
-| 任何列表页/表单页/图表/sheet 的通用写法：顶栏、下拉刷新、状态覆盖层、页面本地快照、SwiftUI / iOS 27 的坑 | `ui-patterns.md` |
+| 导航结构、tab bar、Dock、导航栏按钮与标题菜单、「我的」页与设置、校园磁贴长按、App 图标快捷操作（`MainTabView`、`DockRegistry`、`ProfilePage`、`QuickActions`） | `ui-navigation.md` |
+| 任何列表页/表单页/图表/sheet 的通用写法：触感与数字过渡、顶栏、下拉刷新、状态覆盖层、页面本地快照、SwiftUI / iOS 27 的坑 | `ui-patterns.md` |
 | 主页（`Features/Home`） | `ui-home.md` |
 | 课表与课表配色（`Features/Course`） | `ui-course.md` |
 | 学业：成绩、考表、计划完成度、体测（`Features/Academic`） | `ui-academic.md` |
-| 校园：校历、教室查询、第二课堂、志愿四川（`Features/Campus` 下对应目录） | `ui-campus.md` |
+| 校园：校历、教室查询、校园网设备、第二课堂、志愿四川（`Features/Campus` 下对应目录） | `ui-campus.md` |
 | 守护设置、通知（Bark）、校园跑（`Features/Profile` 守护相关、`Features/Campus/Chingao`、`Core/Server`） | `ui-guardian.md` |
 | 小组件（`CourseWidget/`、`WidgetUpdateService`） | `ui-widgets.md` |
 | 服务端（`server/`）、镜像发布与部署、创高协议与排查记录 | `server.md` |

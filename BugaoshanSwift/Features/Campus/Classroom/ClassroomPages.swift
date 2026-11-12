@@ -98,6 +98,7 @@ struct ClassroomPage: View {
             }
         }
         .pickerStyle(.segmented)
+        .selectionFeedback(trigger: pickerCampus?.campusNumber)
     }
 
     @ViewBuilder
@@ -117,11 +118,8 @@ struct ClassroomPage: View {
                                 sortOrder: $sortOrder
                             )
                         } label: {
-                            Label {
-                                Text(verbatim: building.teachingBuildingName)
-                            } icon: {
-                                Image(systemName: "building.2")
-                            }
+                            // 只写楼名：原先每行前面都是同一个楼房图标，没有信息量
+                            Text(verbatim: building.teachingBuildingName)
                         }
                     }
                 }

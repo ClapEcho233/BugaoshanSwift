@@ -133,13 +133,16 @@ struct CcylPage: View {
         defer { isBinding = false }
         let oauth = await CcylOAuthService.getOAuthCode(scuAuth: environment.scuAuth)
         guard let code = oauth.code else {
+            Haptics.failure()
             bindError = oauth.diagnostic ?? String(localized: "获取授权码失败")
             return
         }
         do {
             try await api.loginWithOAuthCode(code)
+            Haptics.success()
             withAnimation { ccylBound = true }
         } catch {
+            Haptics.failure()
             bindError = (error as? LocalizedError)?.errorDescription ?? String(localized: "绑定失败")
         }
     }
@@ -372,6 +375,7 @@ struct CcylActivitiesTab: View {
                 }
             }
             .pickerStyle(.segmented)
+            .selectionFeedback(trigger: status)
             .labelsHidden()
         }
     }

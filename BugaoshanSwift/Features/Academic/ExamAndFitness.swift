@@ -165,6 +165,12 @@ struct FitnessApiService {
             self.grade = grade
             self.isFail = isFail
         }
+
+        /// 有没有测试成绩：没测的项服务端给空串或「-」
+        var hasRawScore: Bool {
+            let trimmed = rawScore.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !trimmed.isEmpty && trimmed != "-"
+        }
     }
 
     /// 体测总成绩（字段与 Dart 版 FitnessScore.fromJson 一一对应）
@@ -184,6 +190,13 @@ struct FitnessApiService {
         var pullAndSit: FitnessScoreItem
         var fiftyM: FitnessScoreItem
         var run: FitnessScoreItem
+
+        /// 整年未测：总分不是数字（或为 0），且各单项都没有测试成绩。服务端对当年可能返回这样一条记录
+        /// （总分「-」、各项「0 分 · 缺项」），它不是「没有数据」，只在展示时收成一句说明
+        var isUntested: Bool {
+            (Double(totalScore) ?? 0) == 0
+                && [bmi, vitalCapacity, jump, sitAndReach, pullAndSit, fiftyM, run].allSatisfy { !$0.hasRawScore }
+        }
 
         static func fromJson(_ data: [String: Any]) -> FitnessScore {
             func field(_ key: String) -> String {

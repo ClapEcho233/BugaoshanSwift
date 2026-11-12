@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 import SwiftUI
 
 /// 应用配置（对应 lib/providers/app_config_provider.dart 的核心子集）。
@@ -41,13 +42,10 @@ final class AppConfig: ObservableObject {
         didSet { defaults.set(courseRowHeight, forKey: "course_row_height") }
     }
 
+    /// 课表按钮翻周是否带动画（「我的」页的开关）。时长固定：原先可调 0–1000ms 的滑块
+    /// 是 Flutter 版遗留，2026-11-11 去掉
     @Published var enablePageTransitionAnimation: Bool {
         didSet { defaults.set(enablePageTransitionAnimation, forKey: "enable_page_transition_animation") }
-    }
-
-    /// 页面切换动画时长（毫秒，0–1000，50 一档）
-    @Published var pageTransitionDurationMs: Double {
-        didSet { defaults.set(pageTransitionDurationMs, forKey: "page_transition_duration_ms") }
     }
 
     // MARK: 课表样式（set_course_style_page.dart 全量）
@@ -152,10 +150,10 @@ final class AppConfig: ObservableObject {
         return themeColorARGB
     }
 
-    /// 课表翻页动画（nil = 关闭动画）
+    /// 课表翻页动画（nil = 不带动画：开关关着，或系统开了「减弱动态效果」）
     var pageAnimation: Animation? {
-        guard enablePageTransitionAnimation else { return nil }
-        return .easeOut(duration: max(pageTransitionDurationMs, 1) / 1000)
+        guard enablePageTransitionAnimation, !UIAccessibility.isReduceMotionEnabled else { return nil }
+        return .easeOut(duration: 0.25)
     }
 
     var dynamicTypeSize: DynamicTypeSize? {
@@ -179,7 +177,6 @@ final class AppConfig: ObservableObject {
             courseRowHeight = 0
         }
         enablePageTransitionAnimation = defaults.object(forKey: "enable_page_transition_animation") as? Bool ?? true
-        pageTransitionDurationMs = defaults.object(forKey: "page_transition_duration_ms") as? Double ?? 250
         courseColorOpacity = defaults.object(forKey: "course_color_opacity") as? Double ?? 0.85
         courseCardFontSize = defaults.object(forKey: "course_card_font_size") as? Double ?? 12
         showCourseGrid = defaults.object(forKey: "course_show_grid") as? Bool ?? true
@@ -248,7 +245,6 @@ final class AppConfig: ObservableObject {
         showWeekend = false
         courseRowHeight = 0
         enablePageTransitionAnimation = true
-        pageTransitionDurationMs = 250
         themeColorARGB = 0
         fontScale = ""
         includePrerelease = false

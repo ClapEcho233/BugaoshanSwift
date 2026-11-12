@@ -480,8 +480,10 @@ struct QeSignPage: View {
         if needsScan { info.content = qrContent }
         do {
             let result = try await api.saveStuActivitySign(info: info)
+            Haptics.outcome(result.isSuccess)
             resultMessage = result.errmsg.isEmpty ? (result.isSuccess ? String(localized: "提交成功") : String(localized: "提交失败")) : result.errmsg
         } catch {
+            Haptics.failure()
             resultMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
     }

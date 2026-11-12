@@ -282,13 +282,11 @@ private struct HomeFocusCourse: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
+    /// 倒计时每分钟变一次，数字滚动过渡
     private var countdown: some View {
-        if isOngoing {
-            HomeDuration.remaining(minutes(until: entry.interval.end))
-        } else {
-            HomeDuration.until(minutes(until: entry.interval.start))
-        }
+        let left = minutes(until: isOngoing ? entry.interval.end : entry.interval.start)
+        return (isOngoing ? HomeDuration.remaining(left) : HomeDuration.until(left))
+            .numericChange(left, countsDown: true)
     }
 
     /// 「一教B座B505 · 贺帅佳」
@@ -625,12 +623,20 @@ struct HomeBalanceSection: View {
         case .campusCard, .network:
             let name = item.kind == .campusCard ? "校园卡余额" : "网费余额"
             HomeBalanceTile(item: item, isRefreshing: labels.isRefreshing(name), isLink: false) {
-                Task { await environment.refreshProfileLabel(name) }
+                Task {
+                    await environment.refreshProfileLabel(name)
+                    // 并入了在途的请求时还没有结果，不给反馈
+                    guard !labels.isLoading else { return }
+                    Haptics.outcome(!labels.hasError)
+                }
             }
         case .electric, .ac:
             let type = item.kind == .electric ? BalanceType.electric : BalanceType.ac
             HomeBalanceTile(item: item, isRefreshing: model.refreshingElectricity.contains(type), isLink: true) {
-                Task { await model.refreshElectricity(environment: environment, force: true, types: [type]) }
+                Task {
+                    let refreshed = await model.refreshElectricity(environment: environment, force: true, types: [type])
+                    if let refreshed { Haptics.outcome(refreshed) }
+                }
             }
         }
     }
@@ -688,6 +694,7 @@ private struct HomeBalanceTile: View {
                         Text(verbatim: String(format: "%.2f", item.amount))
                             .font(.system(.title2, design: .rounded, weight: .bold))
                             .monospacedDigit()
+                            .numericChange(item.amount)
                     }
                     .foregroundStyle(item.level == .normal ? Color.primary : Color.red)
                     .lineLimit(1)

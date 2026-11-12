@@ -197,8 +197,10 @@ struct ChingaoConfigEditor: View {
             defer { saving = false }
             do {
                 try await model.save(draft)
+                Haptics.success()
                 dismiss()
             } catch {
+                Haptics.failure()
                 self.error = error.localizedDescription
             }
         }
@@ -367,8 +369,10 @@ struct ChingaoScheduleEditor: View {
             defer { saving = false }
             do {
                 try await model.save(draft)
+                Haptics.success()
                 dismiss()
             } catch {
+                Haptics.failure()
                 self.error = error.localizedDescription
             }
         }

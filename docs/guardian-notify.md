@@ -93,4 +93,4 @@ APNs 端点 `POST /v1/devices/apns` 与 `GUARDIAN_APNS_*` 配置已删除，`dev
 - 服务端：`cd server && go test ./...`（`notify`、`courseguard`、`qe`、`qeguard`、`api/notify_test.go`、`chingaoguard/notify_test.go`），全部离线桩，不发真实请求
 - App：`GuardianNotifyTests`（课程展开与主页一致、Bark 地址解析、编解码、上传去重）
 - 界面：Debug 启动参数 `-NotifyMock unset|ready`（`NotifyMockService`，内存数据，不连守护服务器；推送测试只模拟成功）：
-  `xcrun simctl launch booted io.github.ClapEcho233.BugaoshanSwift -NotifyMock ready` → 我的 → 设置 → 守护 → 通知。验完不带参数重新启动
+  `xcrun simctl launch booted io.github.ClapEcho233.BugaoshanSwift -NotifyMock ready` → 我的 → 守护 → 通知。验完不带参数重新启动

@@ -79,6 +79,10 @@ struct CoursePage: View {
         .onChange(of: provider.config?.id) {
             resetToToday()
         }
+        // 翻到相邻一周（滑动停稳或点箭头）时一下轻触感；选周次、回到本周、切课表这类跨多周的跳转不给
+        .sensoryFeedback(trigger: pageIndex) { old, new in
+            abs(new - old) == 1 ? .selection : nil
+        }
         .onChange(of: showVacationPage) { _, available in
             // 放假页消失（如删掉了下学期课表）时，停在放假页的页码已越界，落回末周
             guard !available, let scheduleConfig = provider.config,

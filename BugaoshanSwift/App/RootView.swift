@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// 三级启动门：EULA 门 → 首启向导 → 主界面。
 /// 会话过期全局提示（5s 冷却）挂在这里（对应 SessionExpiredListener）。
@@ -101,7 +102,7 @@ struct GuardianForegroundSync: ViewModifier {
 }
 
 /// 小组件联动：点按小组件的深链（bugaoshan://open/<Dock id>[?type=]）跳到对应页面；
-/// 主题色变化（含启动时）同步给小组件作强调色
+/// 长按 App 图标的快捷操作走同一条路由；主题色变化（含启动时）同步给小组件作强调色
 struct WidgetBridge: ViewModifier {
     let environment: AppEnvironment
     @ObservedObject var config: AppConfig
@@ -112,6 +113,12 @@ struct WidgetBridge: ViewModifier {
                 if let route = WidgetUpdateService.route(fromDeepLink: url) {
                     environment.pendingRoute = route
                 }
+            }
+            // 订阅时会先收到当前值：冷启动时记下的快捷操作在界面建好后取走
+            .onReceive(QuickActionCenter.shared.$pendingDockId) { dockId in
+                guard let dockId else { return }
+                QuickActionCenter.shared.pendingDockId = nil
+                environment.pendingRoute = AppRoute(dockId: dockId)
             }
             .onChange(of: config.effectiveThemeColorARGB, initial: true) { _, argb in
                 WidgetUpdateService.publishThemeColor(argb)

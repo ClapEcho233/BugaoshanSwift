@@ -294,6 +294,7 @@ private struct ChingaoPageContent: View {
             do {
                 try await work()
             } catch {
+                Haptics.failure()
                 actionError = error.localizedDescription
             }
         }
@@ -303,13 +304,19 @@ private struct ChingaoPageContent: View {
         perform(.start) {
             let run = try await model.startRun()
             if run.state == .failed || run.state == .interrupted {
+                Haptics.failure()
                 failedRun = run
+            } else {
+                Haptics.success()
             }
         }
     }
 
     private func cancel(_ run: ChingaoRun) {
-        perform(.cancel) { _ = try await model.cancel(run) }
+        perform(.cancel) {
+            _ = try await model.cancel(run)
+            Haptics.success()
+        }
     }
 }
 

@@ -69,4 +69,22 @@ final class DockTests: XCTestCase {
         XCTAssertEqual(AppConfig(defaults: defaults).visibleDockIds, ["course", "grades", "profile"])
         XCTAssertEqual(defaults.stringArray(forKey: "visible_dock_ids"), ["course", "grades", "profile"])
     }
+
+    // MARK: - 长按 App 图标的快捷操作
+
+    func testQuickActionsPointAtExistingDockItems() {
+        XCTAssertFalse(QuickActions.dockIds.isEmpty)
+        XCTAssertLessThanOrEqual(QuickActions.dockIds.count, 4, "系统最多显示 4 个快捷操作")
+        for id in QuickActions.dockIds {
+            XCTAssertNotNil(DockRegistry.item(id: id), "\(id) 不在 Dock 注册表里")
+        }
+    }
+
+    func testQuickActionTypeRoundTrip() {
+        let prefix = (Bundle.main.bundleIdentifier ?? "bugaoshan") + ".open."
+        XCTAssertEqual(QuickActions.dockId(forType: prefix + "grades"), "grades")
+        // 没登记的页面、别的 App 的类型都不认
+        XCTAssertNil(QuickActions.dockId(forType: prefix + "zysc"))
+        XCTAssertNil(QuickActions.dockId(forType: "com.example.open.grades"))
+    }
 }

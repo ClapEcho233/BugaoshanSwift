@@ -439,6 +439,7 @@ struct QeReportDetailPage: View {
                 ForEach(Self.tabs) { Text(LocalizedStringKey($0.title)).tag($0) }
             }
             .pickerStyle(.segmented)
+            .selectionFeedback(trigger: selectedTab)
             .labelsHidden()
         }
         .navigationTitle(report.yearTime)

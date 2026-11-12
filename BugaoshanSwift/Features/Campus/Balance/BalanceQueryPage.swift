@@ -249,6 +249,7 @@ struct BalanceQueryPage: View {
                 }
                 // 两卡等高（一侧出错多两行时另一侧随之拉高）
                 .fixedSize(horizontal: false, vertical: true)
+                .selectionFeedback(trigger: selectedType)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             } header: {
@@ -279,7 +280,12 @@ struct BalanceQueryPage: View {
                 // 只切换不查询；还没有读数（查询失败）时顺带重试
                 guard infos[type] == nil else { return }
             }
-            Task { await refresh(type: type) }
+            Task {
+                await refresh(type: type)
+                // 点卡片发起的查询给结果反馈（并入了别的在途查询时不给）
+                guard !loadingTypes.contains(type) else { return }
+                Haptics.outcome(infos[type] != nil && errors[type] == nil && !needsLogin)
+            }
         }
     }
 
@@ -292,6 +298,7 @@ struct BalanceQueryPage: View {
                 Text("自定义").tag(BalanceTrendRange.custom)
             }
             .pickerStyle(.segmented)
+            .selectionFeedback(trigger: trendRange)
             .listRowSeparator(.hidden)
 
             if trendRange == .custom {
@@ -601,6 +608,7 @@ private struct BalanceFigure: View {
             Text(verbatim: String(format: "%.2f", balance))
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .monospacedDigit()
+                .numericChange(balance)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
@@ -947,9 +955,11 @@ private struct BindRoomDialog: View {
                 unitCode: state.unitCode, roomNo: state.roomNo
             )
             guard ok else {
+                Haptics.failure()
                 errorMessage = String(localized: "房间验证失败：请核对位置与房间号")
                 return
             }
+            Haptics.success()
             var bound = state
             bound.cusNo = accountNumber
             bound.cusName = accountRealname

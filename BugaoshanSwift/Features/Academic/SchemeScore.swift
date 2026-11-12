@@ -128,6 +128,35 @@ struct PassingScoreGroup: Identifiable, Equatable, Codable, Sendable {
 
     var id: String { label }
 
+    /// 学期小结（及格成绩的分区标题用）
+    struct TermSummary: Equatable {
+        var count: Int
+        var credits: Double
+        /// 按学分加权的平均分；这学期没有带百分制分数的课时为 nil
+        var weightedAverage: Double?
+    }
+
+    /// 门数、学分合计、加权平均分。只用分数和学分这两个确定的量：没有百分制分数的课
+    /// （成绩是「通过」「合格」这类）计学分、不进均分；不算学期 GPA（及格成绩接口不保证带绩点，
+    /// 而且各方案的绩点口径以「方案成绩」为准）
+    var summary: TermSummary {
+        var credits = 0.0
+        var weighted = 0.0
+        var scoredCredits = 0.0
+        for item in items {
+            let credit = max(Double(item.credit) ?? 0, 0)
+            credits += credit
+            let score = item.courseScore >= 0 ? item.courseScore : (Double(item.cj) ?? -1)
+            if score >= 0, credit > 0 {
+                weighted += credit * score
+                scoredCredits += credit
+            }
+        }
+        return TermSummary(
+            count: items.count, credits: credits,
+            weightedAverage: scoredCredits > 0 ? weighted / scoredCredits : nil)
+    }
+
     /// allPassingScores callback 响应：顶层 lnList，每组 {cjlx: 学期标签, cjList: [...]}
     static func parse(_ json: [String: Any]) -> [PassingScoreGroup] {
         let entries = SafeJSON.objectList(json["lnList"] as? [Any] ?? [])
