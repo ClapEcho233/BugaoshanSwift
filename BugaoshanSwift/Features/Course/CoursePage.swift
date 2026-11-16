@@ -109,7 +109,7 @@ struct CoursePage: View {
                         Task { await provider.deleteCourse(id: courseId) }
                     }
                 )
-                .presentationDetents([.medium, .large])
+                // 检测点在详情页里（推入教室占用时要升到全高）
             case .edit(let original):
                 NavigationStack {
                     CourseEditPage(provider: provider, original: original)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 课程详情弹层（对应 course_detail_sheet.dart）：原生导航栏（关闭 / 更多：创建副本、删除 / 编辑）+ 信息列表。
 /// 课程名常很长，不放导航栏（会被截断），作为列表页眉完整换行显示，课序号单列一行。
-/// 信息行：周次（共几次、还剩几次）、星期与节次时间、下次上课、教师、地点；
+/// 信息行：周次（共几次、还剩几次）、星期与节次时间、下次上课、教师、地点（点按看教室课前课后的占用）；
 /// 同一天节次重叠的其他课程（不同周段、非本周课程在网格里叠在一处，点不到下面那张）列在末尾，点按就地切换
 struct CourseDetailSheet: View {
     let config: ScheduleConfig
@@ -17,6 +17,11 @@ struct CourseDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var course: Course
     @State private var confirmDelete = false
+    /// sheet 自己的导航栈：「查看教室占用」推在这里，返回回到这门课
+    @State private var path: [CourseOccurrence] = []
+    @State private var detent: PresentationDetent = .medium
+    /// 推入教室占用前的高度：返回时恢复（推入时升到全高）
+    @State private var detentBeforePush: PresentationDetent?
 
     init(
         course: Course,
@@ -37,7 +42,7 @@ struct CourseDetailSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     let attendance = course.attendance(in: config)
@@ -52,7 +57,17 @@ struct CourseDetailSheet: View {
                         infoRow(icon: "person", tint: .blue, title: course.displayTeacherList)
                     }
                     if !course.location.isEmpty {
-                        infoRow(icon: "mappin.and.ellipse", tint: .red, title: course.location)
+                        // 地点行整行可点：推入下次上课那天这间教室的占用，看课前课后空不空。
+                        // 不另起一行：半高 sheet 正好露到地点这一行，再加一行就被挡在下面了。
+                        // 本学期已上完、场馆类地点（楼名与教室名相同）不给入口
+                        if let next = attendance.next, ClassroomCourseLookup.isLookupCandidate(course.location) {
+                            NavigationLink(value: next) {
+                                infoRow(icon: "mappin.and.ellipse", tint: .red, title: course.location,
+                                        detail: String(localized: "查看课前课后教室是否空闲"))
+                            }
+                        } else {
+                            infoRow(icon: "mappin.and.ellipse", tint: .red, title: course.location)
+                        }
                     }
                 } header: {
                     header
@@ -72,6 +87,9 @@ struct CourseDetailSheet: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: CourseOccurrence.self) { occurrence in
+                CourseClassroomPage(course: course, occurrence: occurrence, scheduleTimeSlots: config.timeSlots)
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
@@ -104,6 +122,18 @@ struct CourseDetailSheet: View {
                         Label("编辑", systemImage: "square.and.pencil")
                     }
                 }
+            }
+        }
+        // 推入教室占用时升到全高：12 节状态在半高里要再上拉才看得全（同教室详情直接全高弹出）；
+        // 返回时回到推入前的高度
+        .presentationDetents([.medium, .large], selection: $detent)
+        .onChange(of: path.isEmpty) { _, isEmpty in
+            if !isEmpty {
+                detentBeforePush = detent
+                detent = .large
+            } else if let previous = detentBeforePush {
+                detentBeforePush = nil
+                detent = previous
             }
         }
     }

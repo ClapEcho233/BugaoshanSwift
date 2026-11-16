@@ -306,6 +306,16 @@
         }
       }
     },
+    "%@ 起空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free from %@"
+          }
+        }
+      }
+    },
     "%@–%@ 学年" : {
       "localizations" : {
         "en" : {
@@ -2009,6 +2019,16 @@
         }
       }
     },
+    "之前都空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free all day before"
+          }
+        }
+      }
+    },
     "之后" : {
       "localizations" : {
         "en" : {
@@ -2035,6 +2055,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Free rest of day"
+          }
+        }
+      }
+    },
+    "之后都被占用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy rest of day"
           }
         }
       }
@@ -3095,12 +3125,32 @@
         }
       }
     },
+    "到 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %@"
+          }
+        }
+      }
+    },
     "到期时间" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expire Time"
+          }
+        }
+      }
+    },
+    "到第 %lld 节" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Through period %lld"
           }
         }
       }
@@ -7721,6 +7771,16 @@
         }
       }
     },
+    "教室查询里没有「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn't listed in Classroom Query."
+          }
+        }
+      }
+    },
     "教师" : {
       "localizations" : {
         "en" : {
@@ -9671,6 +9731,16 @@
         }
       }
     },
+    "本课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This class"
+          }
+        }
+      }
+    },
     "本项目衍生自开源项目「不高山上」（The-Brotherhood-of-SCU/Bugaoshan，AGPL-3.0）。" : {
       "localizations" : {
         "en" : {
@@ -9725,6 +9795,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看请假、报备等申请记录"
+          }
+        }
+      }
+    },
+    "查看课前课后教室是否空闲" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is the room free before and after class?"
           }
         }
       }
@@ -10442,6 +10522,16 @@
         }
       }
     },
+    "没找到这间教室" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room Not Found"
+          }
+        }
+      }
+    },
     "没有可写的日历" : {
       "localizations" : {
         "en" : {
@@ -10468,6 +10558,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No upcoming classes"
+          }
+        }
+      }
+    },
+    "没有更早的节次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No earlier periods"
+          }
+        }
+      }
+    },
+    "没有更晚的节次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No later periods"
           }
         }
       }
@@ -14109,6 +14219,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a field"
+          }
+        }
+      }
+    },
+    "课前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before Class"
+          }
+        }
+      }
+    },
+    "课后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After Class"
           }
         }
       }

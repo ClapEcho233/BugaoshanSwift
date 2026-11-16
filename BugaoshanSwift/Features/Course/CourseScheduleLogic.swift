@@ -28,7 +28,7 @@ extension ScheduleConfig {
 }
 
 /// 课程的一次上课（第几周 + 北京时间的上下课时刻）
-struct CourseOccurrence: Equatable {
+struct CourseOccurrence: Hashable {
     let week: Int
     let interval: DateInterval
 }

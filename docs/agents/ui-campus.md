@@ -27,6 +27,8 @@
 - 换楼/换日期且未命中缓存时，`ClassroomStore` 清掉上一个查询的结果、显示加载（`resultKey`），否则新楼名下会先显示上一栋楼的教室；同一查询的刷新失败仍保留旧数据
 
 - 选楼页每行只写楼名（2026-11-11 去掉行首的楼房图标：每行都是同一个，没有信息量）
+- **课程地点 ↔ 教室查询的教室**（课程详情「查看课前课后教室是否空闲」用，见 `ui-course.md`；逻辑在 `ClassroomCourseLookup`，单测 `ClassroomCourseLookupTests`）：教务导入的地点就是 jxlList 的楼名 + jasInfo 的 `classroomName` 直接拼接——2026-11-16 模拟器真实数据核对：「一教A座」+「A411」、「综合楼C座」+「C404」、「实验室」+「二基楼A503」（「实验室」楼的教室名自带「二基楼」）。所以楼取地点最长的前缀、剩下的就是教室名；校区先按课程的 `campus`（「江安」）找，空或那里找不到再搜全部校区（江安在前，`ClassroomListLogic.orderedCampuses`）。比较前去空白、全角转半角、字母大写。手动录入的简写（「一教A411」）对不上，页面写「没找到这间教室」，没有做模糊匹配
+- 节次行 `ClassroomPeriodRow` 由教室详情与课程的教室占用页共用（后者多一个「本课」标记）
 
 ## 校园网设备（`Features/Campus/NetworkDevicePage.swift`）
 

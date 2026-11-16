@@ -44,6 +44,12 @@ enum ClassroomListLogic {
     /// 每天 12 节（与 jasInfo 占用表、占用条一致）
     static let periodCount = 12
 
+    /// 校区顺序：江安排第一（用户要求），其余按教务索引顺序
+    static func orderedCampuses(_ campuses: [ClassroomCampus]) -> [ClassroomCampus] {
+        let isJiangAn = { (campus: ClassroomCampus) in campus.campusName.contains("江安") }
+        return campuses.filter(isJiangAn) + campuses.filter { !isJiangAn($0) }
+    }
+
     /// 「能空多久」的参考节次：今天上课时段内取当前节次（课间取下一节，同 `currentPeriod`），
     /// 第一节之前按第 1 节算，最后一节结束后为 nil
     static func referencePeriod(timeSlots: [TimeSlot], minuteOfDay: Int) -> Int? {

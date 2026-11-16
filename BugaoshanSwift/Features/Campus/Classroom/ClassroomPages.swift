@@ -80,8 +80,7 @@ struct ClassroomPage: View {
 
     /// 江安排第一（用户要求），其余按教务索引顺序
     private var orderedCampuses: [ClassroomCampus] {
-        let isJiangAn = { (campus: ClassroomCampus) in campus.campusName.contains("江安") }
-        return store.campuses.filter(isJiangAn) + store.campuses.filter { !isJiangAn($0) }
+        ClassroomListLogic.orderedCampuses(store.campuses)
     }
 
     private var pickerCampus: ClassroomCampus? {
@@ -772,7 +771,12 @@ struct ClassroomDetailPage: View {
             }
             Section("节次状态") {
                 ForEach(1...12, id: \.self) { period in
-                    periodRow(period, currentPeriod: currentPeriod)
+                    ClassroomPeriodRow(
+                        period: period,
+                        status: statusMap[period] ?? .free,
+                        timeSlots: campusSlots,
+                        isCurrent: period == currentPeriod
+                    )
                 }
             }
             Section("属性") {
@@ -826,20 +830,36 @@ struct ClassroomDetailPage: View {
         .padding(.vertical, 6)
     }
 
-    /// 节次行：节次 + 上下课时间两行在左，状态在右；当前节次加「现在」
-    private func periodRow(_ period: Int, currentPeriod: Int?) -> some View {
-        let status = statusMap[period] ?? .free
-        let timeText: String? = campusSlots.flatMap {
-            $0.count >= period
-                ? "\($0[period - 1].format(true)) – \($0[period - 1].format(false))"
-                : nil
-        }
-        return HStack(spacing: 12) {
+}
+
+// MARK: - 节次行（教室详情、课程的教室占用页共用）
+
+/// 节次 + 上下课时间两行在左，状态在右；当前节次加「现在」，课程自己的那几节加「本课」
+struct ClassroomPeriodRow: View {
+    let period: Int
+    let status: ClassroomPeriodStatus
+    /// 校区时间表；认不出校区时为 nil，只写节次
+    let timeSlots: [TimeSlot]?
+    var isCurrent = false
+    var isThisClass = false
+
+    private var timeText: String? {
+        guard let timeSlots, timeSlots.count >= period else { return nil }
+        return "\(timeSlots[period - 1].format(true)) – \(timeSlots[period - 1].format(false))"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text("第 \(period) 节")
                         .font(.body.monospacedDigit())
-                    if period == currentPeriod {
+                    if isThisClass {
+                        Text("本课")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    if isCurrent {
                         Text("现在")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.accentColor)
