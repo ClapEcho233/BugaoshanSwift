@@ -576,7 +576,7 @@ final class GuardianManager: ObservableObject {
         } catch {}
     }
 
-    /// 报名综测活动后请服务器尽快查询，签到时段开始时就能提醒（失败静默）
+    /// 报名或取消报名综测活动后请服务器尽快查询：新报的签到时段开始时就能提醒，取消的不再提醒（失败静默）
     func refreshQeReminders() async {
         guard loggedIn else { return }
         _ = try? await notifyCall { try await $0.refreshQeReminders() }

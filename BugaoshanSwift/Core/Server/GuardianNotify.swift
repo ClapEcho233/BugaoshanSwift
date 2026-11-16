@@ -199,7 +199,7 @@ extension GuardianClient {
         return result.count
     }
 
-    /// 请服务器尽快查询一次综测（报名成功后签到时段立即可知）
+    /// 请服务器尽快查询一次综测（报名/取消报名成功后，签到提醒随之增删）
     func refreshQeReminders() async throws {
         _ = try await perform(path: "/v1/notify/qe/refresh", method: "POST")
     }

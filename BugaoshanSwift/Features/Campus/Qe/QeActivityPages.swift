@@ -4,6 +4,8 @@ import SwiftUI
 
 struct QeActivitiesPage: View {
     let api: QeApiService
+    /// 某个活动的报名状态变了（首页据此重算五育统计）
+    var onParticipationChange: (@MainActor () -> Void)?
 
     @State private var items: [QeActivityItem] = []
     @State private var fiveEdu: QeFiveEduType?
@@ -22,8 +24,13 @@ struct QeActivitiesPage: View {
     /// 筛选连续切换时丢弃过期响应
     @State private var requestID = 0
 
-    init(api: QeApiService, initialStatus: QeActivityListStatus = .available) {
+    init(
+        api: QeApiService,
+        initialStatus: QeActivityListStatus = .available,
+        onParticipationChange: (@MainActor () -> Void)? = nil
+    ) {
         self.api = api
+        self.onParticipationChange = onParticipationChange
         _status = State(initialValue: initialStatus)
     }
 
@@ -34,7 +41,9 @@ struct QeActivitiesPage: View {
             Section {
                 ForEach(items) { item in
                     NavigationLink {
-                        QeActivityDetailPage(api: api, activityId: item.id)
+                        QeActivityDetailPage(api: api, activityId: item.id) { signedUp in
+                            setSignedUp(signedUp, id: item.id)
+                        }
                     } label: {
                         QeActivityRow(item: item, showsDeadline: status == .available)
                     }
@@ -135,6 +144,15 @@ struct QeActivitiesPage: View {
         if let year = yearOptions.first(where: { $0.value == yearTime }) { parts.append(year.text) }
         parts.append(String(localized: "共 \(totalItems) 项"))
         return parts.joined(separator: " · ")
+    }
+
+    /// 详情页报来的报名状态写回对应行。只改状态、不增删行（「已参与」里取消了的也留到下次刷新）：
+    /// 详情页压在这一行上时把行移走，推出它的 NavigationLink 随之消失，详情页会被弹回
+    private func setSignedUp(_ signedUp: Bool, id: String) {
+        guard let index = items.firstIndex(where: { $0.id == id }),
+              items[index].isSignedUp != signedUp else { return }
+        items[index].signStatus = signedUp ? "1" : "0"
+        onParticipationChange?()
     }
 
     private func reload() async {
@@ -268,27 +286,37 @@ struct QeActivityRow: View {
 struct QeFiveEduYearPage: View {
     let api: QeApiService
     let academicYear: String
+    /// 某个活动的报名状态变了（首页据此重算五育统计）
+    var onParticipationChange: (@MainActor () -> Void)?
 
+    /// 列表行：加载时已报名的活动。之后在详情页取消报名只改该行状态，等本页再次出现才移走：
+    /// 详情页压在这一行上时把行移走，推出它的 NavigationLink 随之消失，详情页会被弹回
     @State private var items: [QeActivityItem]
     @State private var errorMessage: String?
 
-    init(api: QeApiService, academicYear: String, items: [QeActivityItem]) {
+    init(
+        api: QeApiService,
+        academicYear: String,
+        items: [QeActivityItem],
+        onParticipationChange: (@MainActor () -> Void)? = nil
+    ) {
         self.api = api
         self.academicYear = academicYear
-        _items = State(initialValue: items)
+        self.onParticipationChange = onParticipationChange
+        _items = State(initialValue: items.filter(\.isSignedUp))
     }
-
-    private var signedUp: [QeActivityItem] { items.filter(\.isSignedUp) }
 
     var body: some View {
         List {
             ForEach(QeFiveEduType.allCases) { type in
-                let rows = signedUp.filter { $0.fiveEduType == type }
+                let rows = items.filter { $0.fiveEduType == type }
                 if !rows.isEmpty {
                     Section {
                         ForEach(rows) { item in
                             NavigationLink {
-                                QeActivityDetailPage(api: api, activityId: item.id)
+                                QeActivityDetailPage(api: api, activityId: item.id) { signedUp in
+                                    setSignedUp(signedUp, id: item.id)
+                                }
                             } label: {
                                 QeActivityRow(item: item, showsSignUpBadge: false)
                             }
@@ -303,8 +331,8 @@ struct QeFiveEduYearPage: View {
         .overlay {
             ListStateOverlay(
                 isLoading: false,
-                errorMessage: signedUp.isEmpty ? errorMessage : nil,
-                isEmpty: signedUp.isEmpty,
+                errorMessage: items.isEmpty ? errorMessage : nil,
+                isEmpty: items.isEmpty,
                 emptyTitle: "本学年暂无已参与活动",
                 emptyIcon: "calendar"
             ) { Task { await reload() } }
@@ -312,11 +340,22 @@ struct QeFiveEduYearPage: View {
         .listRefreshable { await reload() }
         .navigationTitle(academicYear)
         .navigationBarTitleDisplayMode(.inline)
+        // 从详情页返回：取消了报名的不再属于「已参与」
+        .onAppear {
+            items.removeAll { !$0.isSignedUp }
+        }
+    }
+
+    private func setSignedUp(_ signedUp: Bool, id: String) {
+        guard let index = items.firstIndex(where: { $0.id == id }),
+              items[index].isSignedUp != signedUp else { return }
+        items[index].signStatus = signedUp ? "1" : "0"
+        onParticipationChange?()
     }
 
     private func sectionHeader(_ type: QeFiveEduType, _ rows: [QeActivityItem]) -> some View {
         let counted = rows.filter(\.countsTowardQe).count
-        let incomplete = rows.count - counted
+        let incomplete = rows.filter { $0.isSignedUp && !$0.countsTowardQe }.count
         return HStack {
             Text(LocalizedStringKey(type.label))
             Spacer()
@@ -331,7 +370,7 @@ struct QeFiveEduYearPage: View {
     private func reload() async {
         errorMessage = nil
         do {
-            items = try await api.getAllParticipatedActivities().filter { $0.academicYear == academicYear }
+            items = try await api.getAllParticipatedActivities().filter { $0.academicYear == academicYear && $0.isSignedUp }
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
@@ -344,6 +383,9 @@ struct QeActivityDetailPage: View {
     @EnvironmentObject private var environment: AppEnvironment
     let api: QeApiService
     let activityId: String
+    /// 报名状态有了新结果就告知上一页（进页加载、报名/取消成功、刷新后都报）：列表行就地更新，
+    /// 返回时不必再下拉刷新
+    var onSignUpChange: (@MainActor (_ signedUp: Bool) -> Void)? = nil
 
     @State private var detail: QeActivityDetail?
     @State private var isLoading = false
@@ -505,10 +547,21 @@ struct QeActivityDetailPage: View {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            detail = try await api.getActivityDetail(id: activityId)
+            let loaded = try await api.getActivityDetail(id: activityId)
+            detail = loaded
+            onSignUpChange?(loaded.isSignedUp)
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
+    }
+
+    /// 报名/取消成功后：先按结果改本页与上一页（随后的重新加载失败时也不会停在旧状态），
+    /// 再请守护服务器尽快重查，签到提醒随之增删，不必等下一轮定时查询
+    private func applySucceeded(signedUp: Bool) {
+        detail?.signStatus = signedUp ? "1" : "0"
+        onSignUpChange?(signedUp)
+        let guardian = environment.guardian
+        Task { await guardian.refreshQeReminders() }
     }
 
     private func submitApply(userRole: String) async {
@@ -520,9 +573,7 @@ struct QeActivityDetailPage: View {
             Haptics.outcome(result.isSuccess)
             actionResult = result.isSuccess ? (result.errmsg.isEmpty ? String(localized: "报名成功") : result.errmsg) : result.errmsg
             if result.isSuccess {
-                // 守护服务器的签到提醒不必等下一轮定时查询
-                let guardian = environment.guardian
-                Task { await guardian.refreshQeReminders() }
+                applySucceeded(signedUp: true)
             }
             await load()
         } catch {
@@ -539,6 +590,9 @@ struct QeActivityDetailPage: View {
             let result = try await api.cancelApply(actionId: id)
             Haptics.outcome(result.isSuccess)
             actionResult = result.isSuccess ? (result.errmsg.isEmpty ? String(localized: "已取消报名") : result.errmsg) : result.errmsg
+            if result.isSuccess {
+                applySucceeded(signedUp: false)
+            }
             await load()
         } catch {
             Haptics.failure()

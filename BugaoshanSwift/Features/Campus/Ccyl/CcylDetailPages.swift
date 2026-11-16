@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// 详情页报名/取消成功后告知列表页（`CcylStore.noteSignUpChange`）
+typealias CcylSignUpChangeHandler = @MainActor (_ activityId: String, _ signedUp: Bool) -> Void
+
 // MARK: - 活动详情 + 报名（activity_detail_page.dart）
 
 struct CcylActivityDetailPage: View {
@@ -7,6 +10,8 @@ struct CcylActivityDetailPage: View {
     let activityId: String
     /// 自动签调度器（调用方显式传入；手动签到/签退与状态展示用）
     @ObservedObject var signManager: CcylAutoSignManager
+    /// 报名/取消成功后调用：「已报名」tab 再出现时据此更新，返回后不必下拉刷新
+    var onSignUpChange: CcylSignUpChangeHandler? = nil
 
     @State private var detail: CcylService.ActivityDetail?
     @State private var signedUp = false
@@ -523,6 +528,7 @@ struct CcylActivityDetailPage: View {
         do {
             try await api.cancelSignUp(activityId: activityId)
             signedUp = false
+            onSignUpChange?(activityId, false)
             Haptics.success()
             toastMessage = String(localized: "取消报名成功")
         } catch {
@@ -537,6 +543,7 @@ struct CcylActivityDetailPage: View {
         do {
             try await api.signUpActivity(activityId: activityId, scoreType: type.code ?? "")
             signedUp = true
+            onSignUpChange?(activityId, true)
             Haptics.success()
             toastMessage = String(localized: "报名成功")
         } catch {
@@ -568,6 +575,8 @@ struct CcylActivityLibDetailPage: View {
     let api: CcylApiService
     let signManager: CcylAutoSignManager
     let activityLibraryId: String
+    /// 哪些场次已报名（标在活动行上）；其下活动详情里报名/取消也记到这里
+    @ObservedObject var store: CcylStore
 
     @State private var detail: CcylService.LibDetail?
     @State private var isLoading = false
@@ -607,6 +616,10 @@ struct CcylActivityLibDetailPage: View {
         .task {
             if detail == nil { await load() }
         }
+        // 与系列详情并行：活动行的「已报名」来自「已报名」列表
+        .task {
+            await store.loadMineIfNeeded(api)
+        }
         .alert("提示", isPresented: Binding(
             get: { toastMessage != nil }, set: { if !$0 { toastMessage = nil } }
         )) {
@@ -620,6 +633,7 @@ struct CcylActivityLibDetailPage: View {
     private func content(_ detail: CcylService.LibDetail) -> some View {
         let lib = detail.activityLib
         let now = Date()
+        let signedUpIds = store.signedUpActivityIds
         Section {
             header(lib, subscribed: detail.subscribed)
             stats(lib, sessions: detail.activities.count)
@@ -630,10 +644,16 @@ struct CcylActivityLibDetailPage: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(CcylSessionOrder.sorted(detail.activities, now: now)) { activity in
+                let activityId = activity.activityId ?? activity.id
                 NavigationLink {
-                    CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id, signManager: signManager)
+                    CcylActivityDetailPage(
+                        api: api,
+                        activityId: activityId,
+                        signManager: signManager,
+                        onSignUpChange: store.noteSignUpChange
+                    )
                 } label: {
-                    CcylSessionRow(activity: activity, now: now)
+                    CcylSessionRow(activity: activity, now: now, signedUp: signedUpIds.contains(activityId))
                 }
             }
         } header: {

@@ -77,7 +77,7 @@ Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → PO
 | PUT | `/v1/notify/settings` | 整体保存（只接受已知字段，缺的字段取默认值），返回同上。`qe_poll_minutes`/`qe_auto_apply` 是 2026-11-04 新增字段：App 只在服务器回包带这两个键时才编码（旧镜像会拒收未知字段）；旧版 App 保存时不带它们，会回到默认（15 分钟、不自动报名） |
 | POST | `/v1/notify/test` | `{bark?, kind?}`：`bark` 为待保存的配置（App 保存前先验证 Key）；`kind` 为开发者页推送测试的类别 |
 | PUT | `/v1/notify/courses` | `{schedule_name, entries:[{start_at,end_at,name,location,teacher}]}` 整体替换 |
-| POST | `/v1/notify/qe/refresh` | 尽快查询一次综测（App 报名成功后调用） |
+| POST | `/v1/notify/qe/refresh` | 尽快查询一次综测（App 报名或取消报名成功后调用） |
 
 旧镜像没有这些路由（纯文本 404），App 映射为 `GuardianError.unsupported`：「守护」页通知行显示「服务器需更新」，通知页提示更新镜像。
 APNs 端点 `POST /v1/devices/apns` 与 `GUARDIAN_APNS_*` 配置已删除，`devices` 表在迁移时 DROP。

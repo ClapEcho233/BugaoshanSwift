@@ -232,6 +232,8 @@ struct CcylSessionRow: View {
     var credited = false
     /// 已报名列表按阶段分组，「已结束」分区里不再逐行标已结束
     var hidesEndedBadge = false
+    /// 标「已报名」（系列详情的活动行；已报名 tab 里全是已报名，不传）
+    var signedUp = false
 
     var body: some View {
         let phase = CcylPhase.of(activity, now: now)
@@ -270,12 +272,15 @@ struct CcylSessionRow: View {
         .padding(.vertical, 2)
     }
 
-    /// 没结束：签到/签退要求（本机已完成的标绿）；已结束：只标确定的结果（本机签过、学时已发放），
-    /// 不猜「漏签」——用户可能在官方小程序里签过
+    /// 已报名（与活动详情标题下同色）排最前。没结束：签到/签退要求（本机已完成的标绿）；
+    /// 已结束：只标确定的结果（本机签过、学时已发放），不猜「漏签」——用户可能在官方小程序里签过
     @ViewBuilder
     private func statusBadges(ended: Bool) -> some View {
         let signedIn = signRecord?.signInDone == true
         let signedOut = signRecord?.signOutDone == true
+        if signedUp {
+            CcylBadge(Text("已报名"), tint: .green)
+        }
         if credited {
             CcylBadge(Text("学时已发放"), tint: .green)
         } else {

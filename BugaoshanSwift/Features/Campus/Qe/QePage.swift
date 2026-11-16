@@ -12,6 +12,9 @@ struct QePage: View {
     @State private var tallyYear = ""
     /// 已参与活动原始列表（学年页直接复用，不重复请求）
     @State private var participated: [QeActivityItem] = []
+    /// 下一级页面里报名/取消了活动：回到首页时静默重拉已参与列表、重算五育统计。
+    /// 不在下一级页面还开着时就改：学年统计没了，推出学年页的那一行跟着消失，会把它弹回
+    @State private var participationChanged = false
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var needsLogin = false
@@ -51,7 +54,9 @@ struct QePage: View {
                                 api: api,
                                 academicYear: tally.academicYear,
                                 items: participated.filter { $0.academicYear == tally.academicYear }
-                            )
+                            ) {
+                                participationChanged = true
+                            }
                         } label: {
                             fiveEduTable(tally)
                         }
@@ -63,7 +68,9 @@ struct QePage: View {
                 }
                 Section {
                     NavigationLink {
-                        QeActivitiesPage(api: api)
+                        QeActivitiesPage(api: api) {
+                            participationChanged = true
+                        }
                     } label: {
                         Label("活动报名", systemImage: "square.grid.2x2")
                     }
@@ -96,7 +103,11 @@ struct QePage: View {
         .navigationTitle("综测")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if index == nil { await load() }
+            if index == nil {
+                await load()
+            } else {
+                await refreshParticipatedIfChanged()
+            }
         }
         .onScuSignIn {
             if !isLoading, needsLogin || index == nil { await load() }
@@ -192,11 +203,7 @@ struct QePage: View {
                 latestReport = reports.page.items.max { $0.yearTime < $1.yearTime }
             }
             if let participated = await participatedTask {
-                self.participated = participated
-                tallies = QeFiveEduTally.byAcademicYear(participated)
-                if !tallies.contains(where: { $0.academicYear == tallyYear }) {
-                    tallyYear = tallies.first?.academicYear ?? ""
-                }
+                applyParticipated(participated)
             }
         } catch {
             if await environment.isSignedOut(after: error) {
@@ -206,5 +213,21 @@ struct QePage: View {
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             }
         }
+    }
+
+    private func applyParticipated(_ items: [QeActivityItem]) {
+        participated = items
+        participationChanged = false
+        tallies = QeFiveEduTally.byAcademicYear(items)
+        if !tallies.contains(where: { $0.academicYear == tallyYear }) {
+            tallyYear = tallies.first?.academicYear ?? ""
+        }
+    }
+
+    /// 从活动页回来、期间报名状态变过：静默重拉（不出加载态；失败保留旧统计，下次回来再试）
+    private func refreshParticipatedIfChanged() async {
+        guard participationChanged, !isLoading else { return }
+        guard let items = try? await api.getAllParticipatedActivities() else { return }
+        applyParticipated(items)
     }
 }

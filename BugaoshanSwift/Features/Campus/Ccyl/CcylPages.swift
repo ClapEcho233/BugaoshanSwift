@@ -95,7 +95,7 @@ struct CcylPage: View {
                 CcylMyActivitiesTab(api: api, store: store, signManager: environment.ccylAutoSign)
             }
             Tab("已预约", systemImage: "bookmark", value: CcylTab.ordered) {
-                CcylOrderedActivitiesTab(api: api, signManager: environment.ccylAutoSign)
+                CcylOrderedActivitiesTab(api: api, signManager: environment.ccylAutoSign, store: store)
             }
             Tab("成绩单", systemImage: "doc.text", value: CcylTab.credits) {
                 CcylCreditListPage(api: api, store: store)
@@ -198,17 +198,72 @@ final class CcylStore: ObservableObject {
         }
     }
 
+    /// 详情页里报名/取消成功的次数，与 `mine` 已同步到的次数：前者大时「已报名」tab 出现就重拉
+    private var signUpChanges = 0
+    private var mineSyncedChanges = 0
+    /// 详情页里报名/取消成功、`mine` 还没同步到的活动（activityId → 现在是否已报名）
+    @Published private(set) var pendingSignUps: [String: Bool] = [:]
+
+    /// 已报名的活动 id：「已报名」列表，叠加详情页里刚报名/取消、列表还没同步到的。
+    /// 系列详情的活动行据此标「已报名」（系列详情接口没有逐场的报名字段）
+    var signedUpActivityIds: Set<String> {
+        var ids = Set(mine.map { $0.activityId ?? $0.id })
+        for (id, signedUp) in pendingSignUps {
+            if signedUp { ids.insert(id) } else { ids.remove(id) }
+        }
+        return ids
+    }
+
+    /// 详情页报名/取消成功后调用。只记下、不当场改 `mine`：详情页从「已报名」列表推入时，
+    /// 把那一行移走会让推出它的 NavigationLink 消失，详情页随之被弹回
+    func noteSignUpChange(activityId: String, signedUp: Bool) {
+        signUpChanges += 1
+        pendingSignUps[activityId] = signedUp
+    }
+
+    /// 系列详情要知道哪些场次已报名：「已报名」tab 还没打开过时先拉一次
+    func loadMineIfNeeded(_ api: CcylApiService) async {
+        guard !mineLoaded else { return }
+        await loadMine(api)
+    }
+
+    /// 「已报名」tab 出现时调用：期间有报名/取消就先移走取消了的（不等网络），再静默重拉
+    func syncMineIfChanged(_ api: CcylApiService) async {
+        await syncMineIfChanged { try await api.getMyActivities(pageNum: $0) }
+    }
+
     /// 刷新失败保留旧数据，只在没有数据时显示错误
     func loadMine(_ api: CcylApiService) async {
+        await loadMine { try await api.getMyActivities(pageNum: $0) }
+    }
+
+    /// 同上，按页拉取的闭包可替换（单测不经网络）
+    func syncMineIfChanged(fetchPage: @escaping @Sendable (_ page: Int) async throws -> [CyclActivity]) async {
+        guard mineSyncedChanges < signUpChanges else { return }
+        let cancelled = Set(pendingSignUps.filter { !$0.value }.keys)
+        if !cancelled.isEmpty {
+            mine.removeAll { cancelled.contains($0.activityId ?? $0.id) }
+        }
+        await loadMine(fetchPage: fetchPage)
+    }
+
+    func loadMine(fetchPage: @escaping @Sendable (_ page: Int) async throws -> [CyclActivity]) async {
         guard !mineLoading else { return }
         mineLoading = true
         mineError = nil
+        // 拉取途中又有报名/取消时，这次的结果不算同步到最新
+        let changes = signUpChanges
         defer {
             mineLoading = false
             mineLoaded = true
         }
         do {
-            mine = try await CcylPaging.fetchAll { try await api.getMyActivities(pageNum: $0) }
+            mine = try await CcylPaging.fetchAll(fetchPage)
+            mineSyncedChanges = changes
+            // 拉取开始前的报名/取消都已反映在列表里
+            if changes == signUpChanges {
+                pendingSignUps.removeAll()
+            }
         } catch {
             mineError = (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
@@ -311,7 +366,12 @@ struct CcylActivitiesTab: View {
             Section {
                 ForEach(activities) { series in
                     NavigationLink {
-                        CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: series.activityLibraryId)
+                        CcylActivityLibDetailPage(
+                            api: api,
+                            signManager: signManager,
+                            activityLibraryId: series.activityLibraryId,
+                            store: store
+                        )
                     } label: {
                         CcylSeriesRow(series: series)
                     }
@@ -548,7 +608,12 @@ struct CcylMyActivitiesTab: View {
                 Section {
                     ForEach(group.activities) { activity in
                         NavigationLink {
-                            CcylActivityDetailPage(api: api, activityId: activity.activityId ?? activity.id, signManager: signManager)
+                            CcylActivityDetailPage(
+                                api: api,
+                                activityId: activity.activityId ?? activity.id,
+                                signManager: signManager,
+                                onSignUpChange: store.noteSignUpChange
+                            )
                         } label: {
                             CcylSessionRow(
                                 activity: activity,
@@ -586,7 +651,11 @@ struct CcylMyActivitiesTab: View {
             async let credits: Void = store.loadCredits(api)
             _ = await (mine, credits)
         }
+        // 每次出现都跑（切到本 tab、从详情页返回）：首次加载，或同步期间的报名/取消
         .task {
+            if store.mineLoaded {
+                await store.syncMineIfChanged(api)
+            }
             await signManager.startIfNeeded()
             if !store.mineLoaded { await store.loadMine(api) }
             if !store.creditsLoaded { await store.loadCredits(api) }
@@ -648,6 +717,8 @@ struct CcylOrderedActivitiesTab: View {
     let api: CcylApiService
     /// 传给活动系列详情页（手动签到用；本页不直接使用）
     let signManager: CcylAutoSignManager
+    /// 传给活动系列详情页：标出已报名的场次；在其下的活动里报名/取消后，「已报名」tab 据此重拉
+    let store: CcylStore
 
     @State private var activities: [CyclActivity] = []
     @State private var hasLoaded = false
@@ -659,7 +730,12 @@ struct CcylOrderedActivitiesTab: View {
         List {
             ForEach(activities) { series in
                 NavigationLink {
-                    CcylActivityLibDetailPage(api: api, signManager: signManager, activityLibraryId: series.activityLibraryId)
+                    CcylActivityLibDetailPage(
+                        api: api,
+                        signManager: signManager,
+                        activityLibraryId: series.activityLibraryId,
+                        store: store
+                    )
                 } label: {
                     CcylSeriesRow(series: series)
                 }
