@@ -491,7 +491,7 @@ struct QeSignPage: View {
 
 // MARK: - 定位/相机辅助
 
-/// 一次性定位（CLLocationManager 包装；超时 10s）
+/// 一次性定位（CLLocationManager 包装；超时 10s，从真正开始定位时算）。综测、知到位置签到共用
 @MainActor
 final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
 
@@ -499,6 +499,8 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
     private var continuation: CheckedContinuation<CLLocation, Error>?
+    /// 每次开始定位 +1：上一次请求留下的超时任务不误伤这一次
+    private var attempt = 0
 
     override init() {
         super.init()
@@ -508,26 +510,33 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
 
     func requestOnce() async throws -> CLLocation {
         try await withCheckedThrowingContinuation { continuation in
+            // 上一次还没结束（理论上调用方已防重入）：先了结它，不留悬空的 continuation
+            self.continuation?.resume(throwing: CancellationError())
             self.continuation = continuation
-            let status = self.manager.authorizationStatus
-            switch status {
+            switch self.manager.authorizationStatus {
             case .notDetermined:
+                // 只请求授权，等授权回调再定位：未决定时调 requestLocation 会立刻以 kCLErrorDenied 失败，
+                // 用户随后点了允许也晚了（2026-11-16 模拟器实测，首次位置签到必失败）
                 self.manager.requestWhenInUseAuthorization()
             case .denied, .restricted:
-                continuation.resume(throwing: SCUError.service(String(localized: "定位权限被拒绝，请到系统设置中开启")))
                 self.continuation = nil
-                return
+                continuation.resume(throwing: SCUError.service(String(localized: "定位权限被拒绝，请到系统设置中开启")))
             default:
-                break
+                self.startLocating()
             }
-            self.manager.requestLocation()
-            // 超时兜底
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(10))
-                if let cont = self.continuation {
-                    self.continuation = nil
-                    cont.resume(throwing: SCUError.service(String(localized: "定位超时，请重试")))
-                }
+        }
+    }
+
+    private func startLocating() {
+        attempt += 1
+        let current = attempt
+        manager.requestLocation()
+        // 超时兜底
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(10))
+            if self.attempt == current, let cont = self.continuation {
+                self.continuation = nil
+                cont.resume(throwing: SCUError.service(String(localized: "定位超时，请重试")))
             }
         }
     }
@@ -538,7 +547,7 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in
             switch status {
             case .authorizedWhenInUse, .authorizedAlways:
-                if self.continuation != nil { self.manager.requestLocation() }
+                if self.continuation != nil { self.startLocating() }
             case .denied, .restricted:
                 if let cont = self.continuation {
                     self.continuation = nil
@@ -561,10 +570,18 @@ final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        let code = (error as? CLError)?.code
+        let description = error.localizedDescription
         Task { @MainActor in
             if let cont = self.continuation {
                 self.continuation = nil
-                cont.resume(throwing: SCUError.service(String(localized: "定位失败: \(error.localizedDescription)")))
+                let message = switch code {
+                case .denied: String(localized: "定位权限被拒绝，请到系统设置中开启")
+                // kCLErrorLocationUnknown：暂时没有定位结果（室内信号差、模拟器未设位置）
+                case .locationUnknown: String(localized: "暂时获取不到位置，请稍后重试")
+                default: String(localized: "定位失败: \(description)")
+                }
+                cont.resume(throwing: SCUError.service(message))
             }
         }
     }

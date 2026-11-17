@@ -116,6 +116,8 @@ struct CampusPage: View {
             QePage()
         case "zysc":
             ZyscPage()
+        case "zhidao":
+            ZhidaoPage()
         default:
             PlaceholderFeaturePage(dockId: id)
         }
@@ -367,6 +369,8 @@ struct ProfilePage: View {
         // 志愿四川：保存的证件号与密码 + 网页登录态（独立账号，退出统一认证时不清）
         await ZyscCredentialStore().delete()
         await ZyscWeb.removeWebsiteData()
+        // 知到独立账号仅在清除全部数据时退出，保留设备标识。
+        await environment.zhidao.logout()
         // 小组件刷新与 isWiping 复位须在 clearAllUserData 之前：
         // 清配置会把 RootView 切回向导，本页面随即销毁
         WidgetUpdateService.reloadTimelines()

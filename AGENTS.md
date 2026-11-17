@@ -108,7 +108,7 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 `docs/agents/ui-wi
 | 主页（`Features/Home`） | `ui-home.md` |
 | 课表与课表配色（`Features/Course`） | `ui-course.md` |
 | 学业：成绩、考表、计划完成度、体测（`Features/Academic`） | `ui-academic.md` |
-| 校园：校历、教室查询、校园网设备、第二课堂、志愿四川（`Features/Campus` 下对应目录） | `ui-campus.md` |
+| 校园：校历、教室查询、校园网设备、第二课堂、志愿四川、知到（`Features/Campus` 下对应目录） | `ui-campus.md` |
 | 守护设置、通知（Bark）、校园跑（`Features/Profile` 守护相关、`Features/Campus/Chingao`、`Core/Server`） | `ui-guardian.md` |
 | 小组件（`CourseWidget/`、`WidgetUpdateService`） | `ui-widgets.md` |
 | 服务端（`server/`）、镜像发布与部署、创高协议与排查记录 | `server.md` |

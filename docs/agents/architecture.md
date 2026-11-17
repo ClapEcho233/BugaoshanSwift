@@ -36,9 +36,18 @@ L1  各 API 服务（ZhjwApiService、WfwApiService 等）
 
 ## 验证码识别（`Core/OCR/`）
 
+知到的滑动验证码不走 OCR；独立账号与官方 H5 票据接入见本文末节及 `docs/notes/zhidao-integration.md`。
+
 - 两个识别器：`DdddOcrRecognizer`（ddddocr 的 CRNN 模型移植到 CoreML，优先）与 `ScuOcrLite`（质心模板 + `model.scuocr`，前者返回 nil 时回退）。`AppEnvironment` 的 `ocr` 闭包按这个顺序调；服务端用 ddddocr sidecar
 - 预处理不能用 CoreGraphics 缩放：macOS / iOS 的缩放核不同，模型对插值敏感（已实测），所以是纯浮点的 Lanczos3
 - **模型权重以 FP16 存储、加载时还原成 FP32 计算**（2026-11-09，`scripts/ocr_fp16_weights.py`，54 MB → 27 MB；1.2 版 IPA 60 MB 里 54 MB 是这个模型）。做法是把每个大权重常量换成 `constexpr_cast`；在 528 个输入（8 张真实验证码及其平移/缩放/亮度/噪声扰动、纯噪声）上与 FP32 原模型解码结果全部一致，模拟器上 `DdddOcrRecognizerTests` 8/8
   - **被否决**：coremltools 的「FP16 计算精度」转换——同一批输入有 3 个结果不同（卷积按半精度计算，误差逐层累积），而且 LSTM 在这代模型规格（iOS 16 opset）里只支持 FP32，它的 16.8 MB 权重不会被压缩，只能到 35 MB
   - **还没做、要用户决定**：模型里 33.6 MB（FP32）是 8210 类的输出层，验证码只用 36 个字符加 blank。裁成 37 类后模型约 10 MB，但原本因为出现其他字符而返回 nil（回退 ScuOcrLite）的少数情形会变成给出一个猜测
 - 换模型后 Xcode 增量构建一般会重新编译模型；验证时确认装进模拟器的 App 里 `DdddOcr.mlmodelc/weights/weight.bin` 是新的（看大小和时间），再信测试结果（看错 DerivedData 目录会以为没生效，见 `build.md`）
+
+## 知到独立账号（`Core/Integrations/Zhidao/`）
+
+- 2026-11-16 用户只要求 App 后端的登录、课程查看、签到。`AppEnvironment.zhidao` 在已有依赖构造之后创建，不挂 `ScuAuth/AuthBus/AuthCoordinator`，不改原认证初始化顺序，不自动启动或预热。DEBUG 下启动参数 `-ZhidaoMock` 时这一行换成接本地桩的客户端（`ZhidaoMock.client()`），其余不变。前端页面见 `docs/agents/ui-campus.md`「知到」，协议边界见 `docs/notes/zhidao-integration.md`。
+- Keychain：`zhidao_session_v1` 是最小原生会话，`zhidao_device_id_v1` 是生成一次后保留的 FDN-UUID。不要复用研究包的实际设备 ID，不保存密码；退出学校账号不清知到。「清除所有数据」调用知到本地 logout，保留设备标识，避免频繁换设备。
+- `ZhidaoClient` actor 合并相同输入的登录、用代次丢弃退出/换账号后的迟到结果、串行排列 Keychain 写入、禁止同一签到并发提交。签到前重读详情，仅用户主动操作可提交，不自动重放，不拿服务器教师手势或签到中心当作用户输入。
+- 暂无自动 JWT refresh：HTTP 401 只清知到会话并要求交互登录；403 不清会话，未知业务码不猜成过期。独立 ephemeral URLSession 不共享统一认证 cookie，不跟随重定向。

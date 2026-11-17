@@ -174,6 +174,32 @@
         }
       }
     },
+    "%@ · 剩余 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · 剩余 %2$@"
+          }
+        }
+      }
+    },
+    "%@ · 已截止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Closed"
+          }
+        }
+      }
+    },
     "%@ 公里" : {
       "localizations" : {
         "en" : {
@@ -212,6 +238,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ 分 · %2$@"
+          }
+        }
+      }
+    },
+    "%@ 发起" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started %@"
           }
         }
       }
@@ -292,6 +328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Starts %@"
+          }
+        }
+      }
+    },
+    "%@ 截止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closes %@"
           }
         }
       }
@@ -608,6 +654,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld steps/min"
+          }
+        }
+      }
+    },
+    "%lld 米内" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Within %lld m"
           }
         }
       }
@@ -2080,6 +2136,26 @@
         }
       }
     },
+    "二维码已过期，请重新扫描" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The QR code has expired. Please scan again."
+          }
+        }
+      }
+    },
+    "二维码签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR Code Check-In"
+          }
+        }
+      }
+    },
     "五" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2263,6 +2339,16 @@
         }
       }
     },
+    "从相册选择" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose from Photos"
+          }
+        }
+      }
+    },
     "仰卧起坐" : {
       "localizations" : {
         "en" : {
@@ -2305,6 +2391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Location"
+          }
+        }
+      }
+    },
+    "位置签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location Check-In"
           }
         }
       }
@@ -2857,6 +2953,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Admission Ticket No."
+          }
+        }
+      }
+    },
+    "出勤率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendance"
           }
         }
       }
@@ -3582,6 +3688,16 @@
         }
       }
     },
+    "发起时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started"
+          }
+        }
+      }
+    },
     "发送失败" : {
       "localizations" : {
         "en" : {
@@ -3920,6 +4036,16 @@
         }
       }
     },
+    "只退出本机的知到登录，统一身份认证不受影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This only signs out of Zhidao on this device. Your SCU unified sign-in is not affected."
+          }
+        }
+      }
+    },
     "只需签到" : {
       "localizations" : {
         "en" : {
@@ -4231,12 +4357,32 @@
         }
       }
     },
+    "在学课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Courses"
+          }
+        }
+      }
+    },
     "在活动系列详情里预约后，本系列发布新活动时第二课堂会通知你" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subscribe on a series page and Second Classroom will notify you when it publishes a new activity."
+          }
+        }
+      }
+    },
+    "在系统设置里允许不高山下使用相机后再扫码，也可以从相册选二维码截图。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Bugaoshan to use the camera in Settings, or choose a screenshot of the QR code from Photos."
           }
         }
       }
@@ -4831,6 +4977,16 @@
         }
       }
     },
+    "安全验证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Check"
+          }
+        }
+      }
+    },
     "完成" : {
       "localizations" : {
         "en" : {
@@ -4910,6 +5066,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to get location: %@"
+          }
+        }
+      }
+    },
+    "定位并签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locate and Check In"
           }
         }
       }
@@ -5138,6 +5304,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Password reset successfully. Please log in with your new password."
+          }
+        }
+      }
+    },
+    "对准老师投屏上的签到二维码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point at the check-in QR code your teacher is showing"
           }
         }
       }
@@ -5587,6 +5763,16 @@
         }
       }
     },
+    "已删除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted"
+          }
+        }
+      }
+    },
     "已参与" : {
       "localizations" : {
         "en" : {
@@ -5603,6 +5789,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelled"
+          }
+        }
+      }
+    },
+    "已取消安全验证，登录需要先完成验证" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security check cancelled. Complete it to sign in."
           }
         }
       }
@@ -5911,6 +6107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected"
+          }
+        }
+      }
+    },
+    "已连接 %lld 个点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dots connected"
           }
         }
       }
@@ -6237,6 +6443,16 @@
         }
       }
     },
+    "当前没有进行中的签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No check-ins in progress"
+          }
+        }
+      }
+    },
     "当前登录学号与服务器配置的学号不一致" : {
       "localizations" : {
         "en" : {
@@ -6303,6 +6519,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pending Review"
+          }
+        }
+      }
+    },
+    "待签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
           }
         }
       }
@@ -6703,6 +6929,16 @@
         }
       }
     },
+    "我的考勤" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Attendance"
+          }
+        }
+      }
+    },
     "我的设备" : {
       "localizations" : {
         "en" : {
@@ -6725,6 +6961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deadline %@"
+          }
+        }
+      }
+    },
+    "截止时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closes"
           }
         }
       }
@@ -6915,12 +7161,62 @@
         }
       }
     },
+    "手势签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesture Check-In"
+          }
+        }
+      }
+    },
+    "手机号 / 邮箱" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone / Email"
+          }
+        }
+      }
+    },
+    "手机号默认按中国大陆（+86）登录。密码只用于本次登录，不保存在本机；登录后本机只保留知到的登录凭证。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone numbers sign in as mainland China (+86). Your password is used only for this sign-in and is not saved; only the Zhidao session is kept on this device."
+          }
+        }
+      }
+    },
     "打开 Bark，复制首页的推送地址，整条粘贴到 Device Key 一栏即可，会自动识别服务器与 Key。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Bark, copy the push URL on its home screen and paste the whole thing into Device Key. The server and key are detected automatically."
+          }
+        }
+      }
+    },
+    "打开设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "扫描签到二维码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan Check-In QR Code"
           }
         }
       }
@@ -7412,6 +7708,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提交离校请假申请"
+          }
+        }
+      }
+    },
+    "提交签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit Check-In"
           }
         }
       }
@@ -8077,6 +8383,16 @@
         }
       }
     },
+    "无法实时扫码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Scanning Unavailable"
+          }
+        }
+      }
+    },
     "无法确认当前校园账号，请重新登录" : {
       "localizations" : {
         "en" : {
@@ -8526,6 +8842,16 @@
         }
       }
     },
+    "暂无在学课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Current Courses"
+          }
+        }
+      }
+    },
     "暂无工单" : {
       "localizations" : {
         "en" : {
@@ -8726,6 +9052,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Runs Yet"
+          }
+        }
+      }
+    },
+    "暂时获取不到位置，请稍后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't get your location right now. Please try again later."
           }
         }
       }
@@ -9379,6 +9715,16 @@
         }
       }
     },
+    "未登录知到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Signed In to Zhidao"
+          }
+        }
+      }
+    },
     "未知状态" : {
       "localizations" : {
         "en" : {
@@ -9455,6 +9801,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Room Bound"
+          }
+        }
+      }
+    },
+    "未绘制" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not drawn"
+          }
+        }
+      }
+    },
+    "未能刷新：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't refresh: %@"
           }
         }
       }
@@ -10386,6 +10752,16 @@
         }
       }
     },
+    "正在识别…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recognizing…"
+          }
+        }
+      }
+    },
     "正在读取通知设置" : {
       "localizations" : {
         "en" : {
@@ -10442,6 +10818,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connecting to Guard Server"
+          }
+        }
+      }
+    },
+    "此知到签到当前无法提交，请刷新签到详情" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Zhidao check-in cannot be submitted. Please refresh its details."
           }
         }
       }
@@ -10582,6 +10968,16 @@
         }
       }
     },
+    "没有相机权限" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Camera Access"
+          }
+        }
+      }
+    },
     "没有符合条件的活动" : {
       "localizations" : {
         "en" : {
@@ -10592,12 +10988,42 @@
         }
       }
     },
+    "没有识别到二维码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No QR Code Found"
+          }
+        }
+      }
+    },
     "没有预约的活动系列" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Subscribed Series"
+          }
+        }
+      }
+    },
+    "没能确认签到结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-In Result Unknown"
+          }
+        }
+      }
+    },
+    "没能读取这张图片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read this image"
           }
         }
       }
@@ -10958,6 +11384,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除筛选"
+          }
+        }
+      }
+    },
+    "滑块组件没能加载，请检查网络后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The slider couldn't load. Check your network and try again."
+          }
+        }
+      }
+    },
+    "点「定位并签到」时获取一次你当前的位置，换算成知到使用的百度坐标后提交，不会保存位置。需要在老师设定的签到范围内。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapping “Locate and Check In” gets your current location once, converts it to the Baidu coordinates Zhidao uses, and submits it. Your location isn't saved. You need to be within the range your teacher set."
+          }
+        }
+      }
+    },
+    "点「扫码签到」后对准老师投屏上的签到二维码，扫到即提交。动态二维码隔几秒就换，打开扫码页后尽快对准；也可以从相册选二维码截图，但截图里的码可能已经过期。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap “Scan to Sign In” and point at the check-in QR code your teacher is showing; it submits as soon as it's scanned. Dynamic codes change every few seconds, so aim quickly. You can also choose a screenshot from Photos, but its code may already have expired."
           }
         }
       }
@@ -11348,6 +11804,16 @@
         }
       }
     },
+    "画出老师公布的手势，至少连接 4 个点，再点「提交签到」。手势不对时知到会拒绝。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw the gesture your teacher announced, connecting at least 4 dots, then tap “Submit Check-In”. Zhidao rejects a wrong gesture."
+          }
+        }
+      }
+    },
     "留校登记" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11467,6 +11933,16 @@
         }
       }
     },
+    "登录知到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In to Zhidao"
+          }
+        }
+      }
+    },
     "登录统一身份认证后即可使用第二课堂" : {
       "localizations" : {
         "en" : {
@@ -11530,6 +12006,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Provincial"
+          }
+        }
+      }
+    },
+    "知到" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhidao"
+          }
+        }
+      }
+    },
+    "知到密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhidao Password"
+          }
+        }
+      }
+    },
+    "知到拒绝了本次请求" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhidao rejected this request"
+          }
+        }
+      }
+    },
+    "知到操作正在进行，请稍后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Zhidao operation is in progress. Please try again later."
+          }
+        }
+      }
+    },
+    "知到登录失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhidao sign-in failed"
+          }
+        }
+      }
+    },
+    "知到网络请求失败，请稍后重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Zhidao network request failed. Please try again later."
+          }
+        }
+      }
+    },
+    "知到请求参数不完整或无效" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Zhidao request parameters are incomplete or invalid"
+          }
+        }
+      }
+    },
+    "知到请求失败（HTTP %lld）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhidao request failed (HTTP %lld)"
+          }
+        }
+      }
+    },
+    "知到账号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhidao Account"
+          }
+        }
+      }
+    },
+    "知到账号与统一身份认证相互独立，退出统一认证不会退出知到。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Zhidao account is separate from SCU unified sign-in. Signing out of SCU doesn't sign you out of Zhidao."
+          }
+        }
+      }
+    },
+    "知到账号与统一身份认证相互独立，需要单独登录。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Zhidao account is separate from SCU unified sign-in and needs its own sign-in."
+          }
+        }
+      }
+    },
+    "知到账号已变更，请重新加载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Zhidao account has changed. Please reload."
+          }
+        }
+      }
+    },
+    "知到返回了无法识别的数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhidao returned unrecognized data"
+          }
+        }
+      }
+    },
+    "知到里正在学习的课程会显示在这里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courses you're taking on Zhidao appear here."
           }
         }
       }
@@ -12239,6 +12856,16 @@
         }
       }
     },
+    "签到于 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked in %@"
+          }
+        }
+      }
+    },
     "签到全流程（%lld 步）" : {
       "localizations" : {
         "en" : {
@@ -12269,12 +12896,32 @@
         }
       }
     },
+    "签到地点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location"
+          }
+        }
+      }
+    },
     "签到失败" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check-in failed"
+          }
+        }
+      }
+    },
+    "签到已截止" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-In Closed"
           }
         }
       }
@@ -12299,6 +12946,26 @@
         }
       }
     },
+    "签到手势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in gesture"
+          }
+        }
+      }
+    },
+    "签到时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked In"
+          }
+        }
+      }
+    },
     "签到签退" : {
       "localizations" : {
         "en" : {
@@ -12319,12 +12986,32 @@
         }
       }
     },
+    "签到范围" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range"
+          }
+        }
+      }
+    },
     "签到要求" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign-in Requirements"
+          }
+        }
+      }
+    },
+    "签到记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-In History"
           }
         }
       }
@@ -12625,6 +13312,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Result Unknown"
+          }
+        }
+      }
+    },
+    "绘制签到手势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw Check-In Gesture"
           }
         }
       }
@@ -13045,6 +13742,16 @@
         }
       }
     },
+    "网络出了问题，暂时看不到这次签到是否成功。请稍后下拉刷新查看状态，确认没签上再重新提交。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A network problem means we can't tell whether this check-in went through. Pull down to refresh later, and submit again only if it didn't."
+          }
+        }
+      }
+    },
     "网络请求失败: %@" : {
       "localizations" : {
         "en" : {
@@ -13099,6 +13806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aesthetic Score"
+          }
+        }
+      }
+    },
+    "老师在知到发起签到后，下拉刷新即可看到。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When your teacher starts a check-in on Zhidao, pull down to refresh to see it."
           }
         }
       }
@@ -13959,12 +14676,32 @@
         }
       }
     },
+    "请先完成知到滑动验证码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please complete the Zhidao slider CAPTCHA"
+          }
+        }
+      }
+    },
     "请先登录" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Please log in first"
+          }
+        }
+      }
+    },
+    "请先登录知到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in to Zhidao first"
           }
         }
       }
@@ -14239,6 +14976,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "After Class"
+          }
+        }
+      }
+    },
+    "课堂签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Class Check-In"
           }
         }
       }
@@ -15115,6 +15862,16 @@
         }
       }
     },
+    "还没有签到记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No check-ins yet"
+          }
+        }
+      }
+    },
     "还没有课表" : {
       "localizations" : {
         "en" : {
@@ -15145,12 +15902,62 @@
         }
       }
     },
+    "这不是知到签到二维码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't a Zhidao check-in QR code"
+          }
+        }
+      }
+    },
+    "这个二维码不属于本次签到，请扫老师当前投屏的签到码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This QR code is for a different check-in. Scan the code your teacher is showing now."
+          }
+        }
+      }
+    },
     "这台服务器部署时配置的不是当前登录的学号，请核对 setup.sh 中填写的学号" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This server was deployed for a different student ID than the one you are signed in with. Check the student ID set in setup.sh."
+          }
+        }
+      }
+    },
+    "这台设备不支持相机实时扫码，可以从相册选二维码截图。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device doesn't support live camera scanning. You can choose a screenshot of the QR code from Photos."
+          }
+        }
+      }
+    },
+    "这张图片里没有找到二维码，换一张清晰的截图试试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No QR code found in this image. Try a clearer screenshot."
+          }
+        }
+      }
+    },
+    "这种签到暂不支持，请在知到 App 中完成。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This kind of check-in isn't supported yet. Complete it in the Zhidao app."
           }
         }
       }
@@ -15183,6 +15990,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "进行中的签到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-Ins in Progress"
           }
         }
       }
@@ -15293,6 +16110,16 @@
         }
       }
     },
+    "退出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out"
+          }
+        }
+      }
+    },
     "退出登录" : {
       "localizations" : {
         "en" : {
@@ -15321,6 +16148,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出登录并删除本机全部课表、账号与个性化设置。"
+          }
+        }
+      }
+    },
+    "退出知到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out of Zhidao"
+          }
+        }
+      }
+    },
+    "退出知到？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out of Zhidao?"
           }
         }
       }
@@ -15581,6 +16428,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recolor"
+          }
+        }
+      }
+    },
+    "重画" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redraw"
           }
         }
       }
