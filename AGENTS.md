@@ -102,7 +102,7 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 `docs/agents/ui-wi
 | 构建与测试的细节、模拟器/预览/深链验证、导出 IPA、工程设置 | `build.md` |
 | 认证（`Core/Auth`）、网络层、日志脱敏、时间与教学周、学期边界、数据库 | `architecture.md` |
 | 界面文案、错误文案、`Localizable.xcstrings` | `localization.md` |
-| 逆向接口的解析与字段语义（综测、二课、教务…） | `reverse-apis.md` |
+| 逆向接口的解析与字段语义（综测、二课、教务…）、学习通逆向 | `reverse-apis.md` |
 | 导航结构、tab bar、Dock、导航栏按钮与标题菜单、「我的」页与设置、校园磁贴长按、App 图标快捷操作（`MainTabView`、`DockRegistry`、`ProfilePage`、`QuickActions`） | `ui-navigation.md` |
 | 任何列表页/表单页/图表/sheet 的通用写法：触感与数字过渡、顶栏、下拉刷新、状态覆盖层、页面本地快照、SwiftUI / iOS 27 的坑 | `ui-patterns.md` |
 | 主页（`Features/Home`） | `ui-home.md` |

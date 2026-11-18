@@ -1,6 +1,6 @@
 # 逆向接口与业务口径
 
-`AGENTS.md` 的分册：逆向接口的核对方法、综测/二课等字段的真实语义、已知环境限制。改解析、接口字段展示前先读。
+`AGENTS.md` 的分册：逆向接口的核对方法、综测/二课等字段的真实语义、已知环境限制，以及学习通逆向的结论。改解析、接口字段展示前先读。
 
 ## 逆向接口与业务口径
 
@@ -11,6 +11,12 @@
 - 二课（dekt.scu.edu.cn/ccyl-api）字段实测（2026-10-22，H5 前端 `ccylmp/static/js/pages-main-activity-*.js` 对照）：活动系列（list-activity-library）星级/级别叫 `star`/`level`，具体活动（list-mine、get-detail、系列下的 activities）叫 `activityStar`/`activityLevel`，星级代码 `A0N` = N 星（H5 取 `star.substr(2)`），级别 A1 院级/A2 校级/A3 省级/A4 国家级/A5 市级；活动 `status` A03 报名中、A04 进行中（组织方点了开始）、A05 已结束，`statusName` 为中文，组织方常不点开始/结束，所以除 A05 外按报名/活动时段判断（`CcylPhase`）。系列的 `doing` 是「有未结束的活动」，H5 文案 进行中 / 已预约 / 可预约——旧版把 `doing=false` 译成「已结束」是错的。字典（SCORE_TYPE 能力类型、ACTIVITY_LEVEL）项是 `{name, value}`，`code` 恒为 null。list-mine/list-credit/list-ordered 不给总数、各页 10 条且顺序无规律，要逐页拉全（`CcylPaging.fetchAll`）；成绩单 `activityId` 与 list-mine 同一 ID 空间，`creditStatus` C0 = 发放
 - 正则移植坑：HTML 属性值要按引号类型分组匹配——单引号属性（`value='…'`）内可合法含双引号（JSON），`[^'"]*` 会截断，须用 `([^']*)`；zhjw `xkxx` 数组元素是多门课的 map，需遍历全部 key/value
 - **已知环境限制（非代码 bug）**：service.scu.edu.cn、dekt.scu.edu.cn 的创宇盾 WAF 按出口 IP 拦截（HTTP 483，与 UA/客户端无关），代理/VPN 下办事大厅、无感认证、第二课堂绑定不可用，校园网/移动数据正常；App 对 483 已给「断代理换网」提示
+
+## 学习通（超星）逆向（2026-10-27，完整静态，未实现功能）
+
+- 样本：用户提供的砸壳版 `build/学习通.ipa`（com.ssreader.ChaoXingStudy 7.0.1，cryptid=0，12180 类）。**综合报告 `docs/notes/xxt-ios-reverse.md` + 八份子报告 `docs/notes/xxt-ios-reverse/`（01 端点、02 安全 SDK、03 登录、04 课程视频、05 社区基线、06 作业考试签到、07 H5 桥、08 网络栈）**，全程未向 chaoxing 发请求。工作区 `/tmp/xxt/`（IDA 库+全部伪代码导出），重机即失；打包件 `build/xxt-ios-reverse-artifacts-2026-10-27.tar.gz`（16MB，不含可再生的 .i64：主库分析 15 分钟，`idat -A -B` 重建）
+- 核心结论：登录 `/v11/loginregister`（`logininfo`=AES-128-ECB(JSON，key `z4ok6lu^oWp4_AES`）+`entype=i`）两步握手（第二步 POST RSA 设备指纹换 `.chaoxing.com` cookie）；视频进度 enc=MD5 八段方括号（盐 `d_yHJ!$pdA~5`）、reportUrl 由章节 H5 经 jsBridge("video") 下发；签到 iOS 原生是第四代 `/usersign/addsign`（无盐短横线 enc）；全部密钥/盐见综合报告 §2 总表。**集成定位**：独立账号体系（不挂 ScuAuth），首发只读（课程任务点+作业截止+守护提醒），视频进度上报与考试域暂不做（H5 任务点接口未抓包+风控敏感）——集成动手前先读综合报告 §4
+- 实测坑：本机 IDA 9.1 headless 的 `-S"script.py args"` 参数**不进 `idc.argv`**（静默 AttributeError），脚本传参用环境变量；ObjC 相对方法列表 otool -oV 不解析 selref，方法名要靠 IDA；学习通 strings 偏移→vmaddr 换算 = `0x100000000 + 文件偏移`（__TEXT fileoff=0）
 
 ## 知到 8.0.1 集成（2026-11-16，登录、课程、三种签到）
 
