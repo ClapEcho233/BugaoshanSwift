@@ -92,6 +92,16 @@ actor ZhidaoClient {
         try await withSession { [api] in try await api.courses(session: $0) }
     }
 
+    /// 原生「学习」页的课程（知识图谱课、AI 课等）；不含在学课程（共享课）
+    func studyList() async throws -> [ZhidaoStudyCourse] {
+        try await withSession { [api] in try await api.studyList(session: $0) }
+    }
+
+    /// 学生所在的课程群聊；老师在群里发起的签到按 groupId 查
+    func chatGroups() async throws -> [ZhidaoChatGroup] {
+        try await withSession { [api] in try await api.chatGroups(session: $0) }
+    }
+
     func groupID(for course: ZhidaoCourse) async throws -> String {
         try await withSession { [api] in try await api.groupID(recruitID: course.recruitID, session: $0) }
     }

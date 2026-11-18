@@ -38,6 +38,9 @@ struct ZhidaoHTTPTransport: HTTPTransport {
 struct ZhidaoAPI: Sendable {
     static let loginURL = URL(string: "https://appcomm-user-api.zhihuishu.com/app-commserv-user/gateway/f/newLogin/byAccountV5")!
     static let coursesURL = URL(string: "https://appstudent-api.zhihuishu.com/appstudent/gateway/t/v1/student/tutorialV2/getStudyingCourseListV6")!
+    /// WTLearnMainDataManager +interestCourseListWithPage:pageSize:（`0x100884a10`）→ WTLearnMainPath
+    /// +queryStudingListURLPath：student2cUrlForApp + /app_2c/studyv2/queryStudingListV3
+    static let studyListURL = URL(string: "https://appstudent2c.zhihuishu.com/app_2c/studyv2/queryStudingListV3")!
     static let captchaURL = URL(string: "https://base2.zhihuishu.com/ableCaptcha/case/ableCaptchaAppv2.html?width=360&enableClose=0&popType=2")!
     /// 扫码解析：WTQrCodeManager +getVideoQrCode: → WTConfiguration.student2cUrlForApp（WTCHostKey 未设时的正式环境）
     /// + "/app_2c/scanQRCode/" + findVideoQrcodeMapDtoByQRCode，与签到接口同走 WTTNetworking postWithUrl:
@@ -73,10 +76,65 @@ struct ZhidaoAPI: Sendable {
         return try Self.parseCourses(await send(request))
     }
 
+    /// 表单同在学课程：jsonStr + osVersion + secretStr（签名原文 jsonStr + "1"），jsonStr 是 {uuid, page, pageSize}。
+    /// 2026-11-16 用户真实账号核对过请求与回包（rt 直接是数组）
+    func studyList(session: ZhidaoSession) async throws -> [ZhidaoStudyCourse] {
+        let json = try Self.prettyJSON(["uuid": session.uuid, "page": "1", "pageSize": "100"])
+        let request = Self.formRequest(url: Self.studyListURL, fields: [
+            "jsonStr": json, "osVersion": "1", "secretStr": try ZhidaoCrypto.encrypt(json + "1"),
+        ], session: session)
+        return try Self.parseStudyList(await send(request))
+    }
+
+    static func parseStudyList(_ data: Data) throws -> [ZhidaoStudyCourse] {
+        let root = try envelope(data)
+        if root["rt"] == nil || root["rt"] is NSNull { return [] }
+        guard let items = root["rt"] as? [[String: Any]] else { throw ZhidaoError.invalidResponse }
+        return try items.compactMap { item in
+            if SafeJSON.bool(item["isdelete"]) { return nil }
+            return ZhidaoStudyCourse(id: try ZhidaoPayload.required(item["id"]),
+                                     name: ZhidaoPayload.string(item["name"]) ?? "",
+                                     type: ZhidaoPayload.integer(item["type"]),
+                                     imageURL: ZhidaoPayload.string(item["img"]).flatMap(URL.init(string:)),
+                                     teacherName: ZhidaoPayload.string(item["teacherName"]),
+                                     className: ZhidaoPayload.string(item["className"]))
+        }
+    }
+
     func groupID(recruitID: String, session: ZhidaoSession) async throws -> String {
         try Self.checkInput(recruitID)
         let data = try await classroom("group/findStudentGroupId", fields: ["recruitId": recruitID], session: session)
         return try ZhidaoPayload.required(Self.classroomResult(data)["groupId"])
+    }
+
+    /// WTTChatGroupManager +chatGroupListForUuid:role:complete:（`0x100221d38`）：学生端 role 传 0，
+    /// 表单只有 uuid（role 为 5 时才加 "1,4"）；回包看根 status，取 rt.groups，不看 resultStatus
+    func chatGroups(session: ZhidaoSession) async throws -> [ZhidaoChatGroup] {
+        try Self.parseChatGroups(await classroom("group/chatGroupList", fields: [:], session: session))
+    }
+
+    static func parseChatGroups(_ data: Data) throws -> [ZhidaoChatGroup] {
+        let root = try envelope(data)
+        if root["rt"] == nil || root["rt"] is NSNull { return [] }
+        guard let result = root["rt"] as? [String: Any] else { throw ZhidaoError.invalidResponse }
+        if result["groups"] == nil || result["groups"] is NSNull { return [] }
+        guard let items = result["groups"] as? [[String: Any]] else { throw ZhidaoError.invalidResponse }
+        return try items.compactMap { item in
+            // 已解散的群不再展示（原生 isDismssed，拼写照原样）
+            if SafeJSON.bool(item["isDismssed"]) { return nil }
+            let image = (ZhidaoPayload.string(item["groupPortraitUri"]) ?? ZhidaoPayload.string(item["groupAvatar"]))
+                .flatMap(URL.init(string:))
+            return ZhidaoChatGroup(id: try ZhidaoPayload.required(item["groupId"]),
+                                   name: ZhidaoPayload.string(item["groupName"]) ?? "",
+                                   creatorName: ZhidaoPayload.string(item["groupCreatorName"]),
+                                   termName: ZhidaoPayload.string(item["termName"]),
+                                   courseID: ZhidaoPayload.string(item["courseId"]),
+                                   recruitID: ZhidaoPayload.string(item["recruitId"]),
+                                   classID: ZhidaoPayload.string(item["classId"]),
+                                   isClassGroup: SafeJSON.bool(item["isClassGroup"]),
+                                   isCourseGroup: SafeJSON.bool(item["isCourseGroup"]),
+                                   imageURL: image)
+        }
     }
 
     func pendingSignIns(groupID: String, session: ZhidaoSession) async throws -> [ZhidaoSignIn] {

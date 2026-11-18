@@ -1,15 +1,28 @@
 import SwiftUI
 
-// MARK: - 知到课程：进行中的签到 + 本人考勤记录
+// MARK: - 知到课堂签到：进行中的签到 + 本人考勤记录
 //
-// 课程 → recruitId 查课堂群组 groupId → 群组内进行中的签到（列表只保证 checkId/checkType，
-// 状态与截止时间要逐个读详情）+ 本人考勤记录。签到页提交后回调本页就地改那一行；
-// 考勤记录等本页再次出现时静默重拉（见 ui-patterns.md「详情页里的操作改了列表上显示的状态」）
+// 从课程群聊进来直接有 groupId；从在学课程进来先用 recruitId 查课堂群组。然后取群组内进行中的签到
+//（列表只保证 checkId/checkType，状态与截止时间要逐个读详情）+ 本人考勤记录。签到页提交后回调本页
+// 就地改那一行；考勤记录等本页再次出现时静默重拉（见 ui-patterns.md「详情页里的操作改了列表上显示的状态」）
+
+/// 课堂签到页的来源
+enum ZhidaoClassSource: Equatable {
+    /// 在学课程（共享课）：按 recruitId 查课堂群组
+    case course(ZhidaoCourse)
+    /// 课程群聊（校内课的签到在这里）：直接有 groupId
+    case group(ZhidaoChatGroup)
+
+    var knownGroupID: String? {
+        if case .group(let group) = self { return group.id }
+        return nil
+    }
+}
 
 struct ZhidaoCoursePage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @ObservedObject var account: ZhidaoAccount
-    let course: ZhidaoCourse
+    let source: ZhidaoClassSource
 
     @State private var groupID: String?
     @State private var signIns: [ZhidaoSignIn] = []
@@ -20,8 +33,8 @@ struct ZhidaoCoursePage: View {
     /// 签到页提交过：考勤记录会多一条，回到本页时重拉
     @State private var historyIsStale = false
 
-    init(course: ZhidaoCourse, account: ZhidaoAccount) {
-        self.course = course
+    init(source: ZhidaoClassSource, account: ZhidaoAccount) {
+        self.source = source
         self.account = account
     }
 
@@ -54,33 +67,40 @@ struct ZhidaoCoursePage: View {
     private var header: some View {
         Section {
             HStack(spacing: 14) {
-                ZhidaoCourseCover(url: course.imageURL)
-                    .frame(width: 84, height: 58)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: course.name)
-                        .font(.headline)
-                    if let teacher = course.teacherName {
-                        Text(verbatim: teacher)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let school = course.schoolName {
-                        Text(verbatim: school)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let range = ZhidaoTimeDisplay.courseRange(start: course.startDate, end: course.endDate) {
-                        Text(verbatim: range)
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(.tertiary)
-                    }
+                switch source {
+                case .course(let course):
+                    ZhidaoCourseCover(url: course.imageURL)
+                        .frame(width: 84, height: 58)
+                    headerText(title: course.name, lines: [course.teacherName, course.schoolName],
+                               caption: ZhidaoTimeDisplay.courseRange(start: course.startDate, end: course.endDate))
+                case .group(let group):
+                    ZhidaoCourseCover(url: group.imageURL)
+                        .frame(width: 58, height: 58)
+                    headerText(title: group.name, lines: [group.creatorName, group.termName], caption: nil)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.vertical, 4)
             .integralHeight()
         }
+    }
+
+    private func headerText(title: String, lines: [String?], caption: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: title)
+                .font(.headline)
+            ForEach(Array(lines.compactMap { $0 }.enumerated()), id: \.offset) { index, line in
+                Text(verbatim: line)
+                    .font(index == 0 ? .subheadline : .footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if let caption {
+                Text(verbatim: caption)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var signInSection: some View {
@@ -170,10 +190,12 @@ struct ZhidaoCoursePage: View {
         let client = environment.zhidao
         do {
             let groupID: String
-            if let known = self.groupID {
+            if let known = self.groupID ?? source.knownGroupID {
                 groupID = known
-            } else {
+            } else if case .course(let course) = source {
                 groupID = try await client.groupID(for: course)
+            } else {
+                return
             }
             async let pending = Self.pendingWithDetails(groupID: groupID, client: client)
             async let history = client.signInHistory(groupID: groupID)

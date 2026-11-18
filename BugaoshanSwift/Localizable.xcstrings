@@ -4377,6 +4377,16 @@
         }
       }
     },
+    "在知到加入的课程、课程群聊会显示在这里。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courses and course groups you've joined on Zhidao appear here."
+          }
+        }
+      }
+    },
     "在系统设置里允许不高山下使用相机后再扫码，也可以从相册选二维码截图。" : {
       "localizations" : {
         "en" : {
@@ -6955,6 +6965,16 @@
         }
       }
     },
+    "我的课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Courses"
+          }
+        }
+      }
+    },
     "截止 %@" : {
       "localizations" : {
         "en" : {
@@ -8842,16 +8862,6 @@
         }
       }
     },
-    "暂无在学课程" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Current Courses"
-          }
-        }
-      }
-    },
     "暂无工单" : {
       "localizations" : {
         "en" : {
@@ -9026,6 +9036,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No records"
+          }
+        }
+      }
+    },
+    "暂无课程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Courses"
           }
         }
       }
@@ -9281,6 +9301,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Max 6 years"
+          }
+        }
+      }
+    },
+    "有一部分没能加载：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some items couldn't load: %@"
           }
         }
       }
@@ -9629,6 +9659,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Records not yet granted are exported too but don’t count toward hours."
+          }
+        }
+      }
+    },
+    "未命名群聊" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled Group"
           }
         }
       }
@@ -12141,12 +12181,22 @@
         }
       }
     },
-    "知到里正在学习的课程会显示在这里。" : {
+    "知识图谱课" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Courses you're taking on Zhidao appear here."
+            "value" : "Knowledge-Graph Course"
+          }
+        }
+      }
+    },
+    "知识图谱课上课时的互动和签到在知到 App 的课堂页里进行，暂时还不能在这里完成。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In-class activities and check-ins for knowledge-graph courses happen in the Zhidao app's classroom page and can't be done here yet."
           }
         }
       }
@@ -13820,6 +13870,16 @@
         }
       }
     },
+    "老师在课程群聊里发起的签到在这里查看和完成。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-ins your teacher starts in a course group can be viewed and completed here."
+          }
+        }
+      }
+    },
     "考场" : {
       "localizations" : {
         "en" : {
@@ -15078,6 +15138,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "课程样式"
+          }
+        }
+      }
+    },
+    "课程群聊" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course Groups"
           }
         }
       }

@@ -97,6 +97,34 @@ struct ZhidaoCourse: Identifiable, Equatable, Sendable {
     var id: String { "\(courseID):\(recruitID):\(classID ?? "")" }
 }
 
+/// 原生「学习」页的课程列表（app_2c/studyv2/queryStudingListV3 的 rt[]）。2026-11-16 用户真实账号核对：
+/// 知识图谱课（type 7，带 mapUid/scMapUid/mastery，如大学物理、马原）与 AI 课（带 courseId/classId/className/
+/// teacherName）都在这里；在学课程（共享课）与群聊里都没有。上课时的互动与签到在知到的 H5 课堂页里，未接
+struct ZhidaoStudyCourse: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    /// 7 = 知识图谱课（真实账号核对）；其余值原样保留
+    let type: Int?
+    let imageURL: URL?
+    let teacherName: String?
+    let className: String?
+}
+
+/// 学生所在的课程群聊（commonChat/group/chatGroupList 的 rt.groups，原生 WTTCustomChatGroupModel）。
+/// 老师在课堂群里发起的签到按 groupId 查；知识图谱课（如大学物理）不一定有群（见 `ZhidaoStudyCourse`）
+struct ZhidaoChatGroup: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let creatorName: String?
+    let termName: String?
+    let courseID: String?
+    let recruitID: String?
+    let classID: String?
+    let isClassGroup: Bool
+    let isCourseGroup: Bool
+    let imageURL: URL?
+}
+
 struct ZhidaoSignIn: Identifiable, Equatable, Sendable {
     let id: String
     let type: Int

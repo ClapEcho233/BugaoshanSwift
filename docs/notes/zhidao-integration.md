@@ -14,6 +14,8 @@
 | `login(ZhidaoLoginInput)` | `ZhidaoSession`；手机号/邮箱 + 密码，验证码可选；成功后保存会话 |
 | `logout()` | 本地退出，取消正在进行的登录，不调用官方远程退出/设备解绑 |
 | `courses()` | `[ZhidaoCourse]`，当前在学课程的名称、封面、学校、教师、开课/结束时间及各类 ID |
+| `studyList()` | `[ZhidaoStudyCourse]`，原生「学习」页的课程（知识图谱课、AI 课；已删除的不返回） |
+| `chatGroups()` | `[ZhidaoChatGroup]`，学生所在的课程群聊（群里发起的签到按 groupId 查；已解散的不返回） |
 | `groupID(for: course)` | `String`，通过该课程的 `recruitID` 查询学生所在课堂群组 |
 | `pendingSignIns(groupID:)` | `[ZhidaoSignIn]`，群组内正在进行的签到 |
 | `signInDetail(checkID:)` | `ZhidaoSignIn`，当前用户的状态、时间、范围等；列表可能没有状态，必须读详情 |
@@ -87,6 +89,7 @@ let receipt = try await client.submitSignIn(
 | `WTUrlPath.getGatewayStudentTutorialV2:` `0x100d95fe0`，`baseGatewayToken` `0x100d95d08` | `https://appstudent-api.zhihuishu.com/appstudent/gateway/t/v1/student/tutorialV2/…` |
 | `WTLearnMainDataManager.learningCourseRequest…` `0x100883108`，日期处理 `0x1008834c0`/`0x10088364c` | rt 是直接课程数组；起止时间为北京钟面字符串 |
 | `WTChurnCourseManger.churnCourseForGroupIdByRecruitId…` `0x100542b9c` | ctapp 域 `commonChat/group/findStudentGroupId`，uuid/recruitId，rt.groupId |
+| `WTTChatGroupManager +chatGroupListForUuid:role:complete:` `0x100221d38` | ctapp 域 `commonChat/group/chatGroupList`（`getCourseChatGroupWithAction:`），学生端 role 传 0 → 表单只有 uuid（role=5 才加 `role=1,4`）；看根 status 取 `rt.groups` → `WTTCustomChatGroupModel`（groupId、groupName、groupCreatorName、termName、isClassGroup、isCourseGroup、courseId、recruitId、classId、isDismssed…，YYModel 无自定义映射）|
 | `WTTChatIMSignInNetworkAction` `0x101677fd4`、`0x101678680`、`0x101678dcc`、`0x101679130` | 本人历史、提交、详情、待签到列表的字段和 rt.resultStatus 分支 |
 | `WTTRCConversationVC.signingBtnPressed:` `0x1004dca34` | signinList 元素是带 checkId/checkType 的对象，不是单个数字 ID |
 | `WTTLocationSignInVC` `0x10168a0ec`、`0x10168ba1c` | 定位 type=1、坐标 %f、默认 expireTime=0；状态=3 才能提交；时间戳/时长为毫秒 |
@@ -123,3 +126,18 @@ let receipt = try await client.submitSignIn(
 实现：后端 `ZhidaoClient.resolveQRCode(_:)`（只读；`event-`/`zhs.hk` 不发请求直接 `.qrCodeUnsupported`；`codeType` 不是 QR_SIGN → `.qrCodeUnsupported`；`rt`/`signInfo` 为空 → `.qrCodeExpired`）+ `ZhidaoSignInEvidence.qrCode(ZhidaoQRSignTicket)`（提交前重读详情，类型须为 3、票据 checkID 须等于本签到，否则 `.signInUnavailable` / `.qrCodeMismatch`，不发提交 POST）。expireTime 原样回传，不在本机判过期。前端见 `docs/agents/ui-campus.md`「知到」。
 
 **未验证**：真实回包形态（字段按原生模型属性名构造）、`signId`/`expireTime` 的 JSON 类型（按字符串或数字都能读）。核对脚本（ObjC 方法表解析 + 选择子桩注释的反汇编）当次放在会话临时目录，没入库。
+
+## 真实账号核对：课程在哪（2026-11-16，用户授权只读）
+
+用户登录后首页为空（「我这学期应该有一个大物课程」）。经用户同意，用模拟器里其知到登录态发只读请求（临时 Debug 探针，只记状态、字段名与课程名，用完已删）：
+
+| 接口 | 结果 |
+| --- | --- |
+| `getStudyingCourseListV6`（isAll 0 / 1） | `status=200`，`rt` 为空——共享课为空 |
+| `commonChat/group/chatGroupList` | 1 个群：AI 课「虚拟仿真实验」的班级群（`isClassGroup=1`、`isCourseGroup=1`、`groupState=2`），回包键 courseId、groupCode、groupCreatorId、groupETime、groupId、groupJoinVerification、groupName、groupNum、groupPortraitUri、groupState、isClassGroup、isCourseGroup、muteStatus、role |
+| `app_2c/studyv2/queryStudingListV3`（WTLearnMainDataManager +interestCourseListWithPage:pageSize: `0x100884a10`） | **3 门**：大学物理、马原（`type=7`，键 course_path、exam_path、id、img、isShare、isShowSchedule、isStick、isdelete、mapUid、mastery、name、scMapUid、schedule、score_path、type、work_path）；AI 课（键 aiCourse、classId、className、courseId、fileNum、hasStudyCount、id、img、isStick、isdelete、name、teacherImg、teacherName、type） |
+| `kg-run-student.zhihuishu.com/student/gateway/common/user/app-course-list-smart`（POST JSON `{uuid}`，`kgCourseRunningMeetCoursesRequest` `0x100882914`） | `code=200`，`data` 为空 |
+| `cloudapi.polymas.com/student-app/student/course/queryStudentAgentCourse`（GET） | `data` 为空 |
+| `cloudapi.polymas.com/student-app/api/lesson/live/list`（GET，`runningCoursesRequest` `0x100882660`，`data[]` → `WTCourseHavingMeetClassInfoModel{cover, meetCourseId, synClassroom, courseName, teacherName, classIds, courseId, courseCover, path, courseType}`） | 非上课时间，`data` 为空 |
+
+结论：首页加「我的课程」列 `queryStudingListV3`。知识图谱课没有课堂群，上课时的互动与签到在 H5 课堂页（「正在上课」条目的 `path`）；原生 `WTSBaseWkWebViewController setupUserScript`（`0x100ce8a28`）给 H5 注入 baseUuid、baseUserId、baseRealName、basesShoolName、baseSchoolId 等用户信息。要支持这类签到，需在上课时用同样方式核对 `lesson/live/list` 的真实回包与 H5 课堂的签到接口。

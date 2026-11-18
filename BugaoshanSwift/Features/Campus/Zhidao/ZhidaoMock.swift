@@ -5,7 +5,8 @@ import Foundation
 /// 会话只在内存（不读写钥匙串），登录、课程、群组、签到回包全由本地生成，不向知到发任何请求。
 /// - signedOut：未登录；第一次登录回 -4 要验证码（验证码 sheet 加载的是真实的官方页面，拖滑块要真人），
 ///   之后再点「登录」直接成功，用来看登录后的界面
-/// - ready：已登录；两门课，第一门有手势、位置、二维码签到各一个在进行中（约 10 分钟后截止）。
+/// - ready：已登录；课程群聊两个（校内课「大学物理」当前没有签到；「心理健康」群同下）+ 在学课程两门，
+///   「心理健康」有手势、位置、二维码签到各一个在进行中（约 10 分钟后截止）。
 ///   手势画「Z」（1235789）才算对，其余回「手势错误」；位置签到总是成功；二维码签到在扫码页点
 ///   「模拟扫码（调试）」交回 `qrContent`，解析成本场签到（模拟器没有相机）
 /// - expired：已登录但课程接口回 401，看登录失效回到登录门
@@ -55,6 +56,10 @@ enum ZhidaoMock {
                 body = "{}"
             } else if path.hasSuffix("getStudyingCourseListV6") {
                 body = Self.courses
+            } else if path.hasSuffix("queryStudingListV3") {
+                body = #"{"status":"200","msg":"请求成功","rt":[{"id":"9001","name":"大学物理（理工）（模拟）","type":7,"mapUid":"9002","isdelete":0},{"id":"9003","name":"虚拟仿真实验（模拟）","className":"虚拟仿真实验班","teacherName":"王老师","isdelete":0}]}"#
+            } else if path.hasSuffix("chatGroupList") {
+                body = Self.groups
             } else if path.hasSuffix("findStudentGroupId") {
                 body = #"{"status":200,"rt":{"resultStatus":1,"groupId":"\#(fields["recruitId"] == "201" ? "g1" : "g2")"}}"#
             } else if path.hasSuffix("checkSigninList") {
@@ -104,7 +109,11 @@ enum ZhidaoMock {
             for (id, date) in signed.sorted(by: { $0.value > $1.value }) {
                 records.insert(#"{"checkId":"\#(id)","checkStatus":2,"checkType":\#(Self.type(of: id)),"checkTime":\#(Self.ms(date))}"#, at: 0)
             }
-            if groupID != "g1" { records = [] }
+            if groupID == "g9" {
+                records = [#"{"checkId":"p1","checkStatus":2,"checkType":3,"checkTime":\#(Self.ms(Date().addingTimeInterval(-2 * day)))}"#]
+            } else if groupID != "g1" {
+                records = []
+            }
             let checked = records.filter { $0.contains(#""checkStatus":2"#) }.count
             let unchecked = records.count - checked
             let rate = records.isEmpty ? "0%" : "\(checked * 100 / records.count)%"
@@ -123,6 +132,9 @@ enum ZhidaoMock {
             let jinfo = (try? ZhidaoCrypto.encrypt(#"{"jwt":"mock-jwt"}"#)) ?? ""
             return #"{"status":"200","rt":{"status":1,"userId":10001,"userUUID":"mock-uuid","jinfo":"\#(jinfo)"}}"#
         }
+
+        /// 校内课「大学物理」只在课程群聊里（不在在学课程），当前没有进行中的签到
+        private static let groups = #"{"status":200,"rt":{"groups":[{"groupId":"g9","groupName":"大学物理（下）（模拟）","groupCreatorName":"王老师","termName":"2026-2027 第一学期","isClassGroup":1,"isCourseGroup":0},{"groupId":"g1","groupName":"大学生心理健康教育（模拟）","groupCreatorName":"张老师","isCourseGroup":1,"recruitId":"201"},{"groupId":"g0","groupName":"已解散（模拟）","isDismssed":true}]}}"#
 
         private static let courses = #"{"status":"200","rt":[{"courseId":101,"recruitId":"201","classId":301,"courseName":"大学生心理健康教育（模拟）","teacherName":"张老师","schoolName":"四川大学","startTime":"2026-09-01 00:00:00","endTime":"2027-01-10 23:59:59"},{"courseId":102,"recruitId":"202","courseName":"中华诗词之美（模拟）","teacherName":"李老师","schoolName":"四川大学","startTime":"2026-09-08 00:00:00","endTime":"2026-12-31 23:59:59"}]}"#
 

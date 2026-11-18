@@ -50,27 +50,68 @@ struct ZhidaoPage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @StateObject private var account = ZhidaoAccount()
 
+    @State private var studyCourses: [ZhidaoStudyCourse] = []
+    @State private var groups: [ZhidaoChatGroup] = []
     @State private var courses: [ZhidaoCourse] = []
     @State private var hasLoaded = false
     @State private var isLoading = false
     @State private var errorMessage: String?
+    /// 三份列表只有部分拉到时，失败的原因写在列表末尾
+    @State private var partialError: String?
     @State private var confirmsLogout = false
+
+    private var isEmpty: Bool { studyCourses.isEmpty && groups.isEmpty && courses.isEmpty }
 
     var body: some View {
         List {
+            if !studyCourses.isEmpty {
+                Section {
+                    ForEach(studyCourses) { course in
+                        ZhidaoStudyCourseRow(course: course)
+                    }
+                } header: {
+                    Text("我的课程")
+                } footer: {
+                    Text("知识图谱课上课时的互动和签到在知到 App 的课堂页里进行，暂时还不能在这里完成。")
+                }
+            }
+            if !groups.isEmpty {
+                Section {
+                    ForEach(groups) { group in
+                        NavigationLink {
+                            ZhidaoCoursePage(source: .group(group), account: account)
+                        } label: {
+                            ZhidaoGroupRow(group: group)
+                        }
+                    }
+                } header: {
+                    Text("课程群聊")
+                } footer: {
+                    Text("老师在课程群聊里发起的签到在这里查看和完成。")
+                }
+            }
             if !courses.isEmpty {
                 Section {
                     ForEach(courses) { course in
                         NavigationLink {
-                            ZhidaoCoursePage(course: course, account: account)
+                            ZhidaoCoursePage(source: .course(course), account: account)
                         } label: {
                             ZhidaoCourseRow(course: course)
                         }
                     }
                 } header: {
                     Text("在学课程")
+                }
+            }
+            if !isEmpty {
+                Section {
                 } footer: {
-                    Text("知到账号与统一身份认证相互独立，退出统一认证不会退出知到。")
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let partialError {
+                            Text("有一部分没能加载：\(partialError)")
+                        }
+                        Text("知到账号与统一身份认证相互独立，退出统一认证不会退出知到。")
+                    }
                 }
             }
         }
@@ -118,11 +159,11 @@ struct ZhidaoPage: View {
         case .signedIn:
             ListStateOverlay(
                 isLoading: isLoading || (!hasLoaded && errorMessage == nil),
-                errorMessage: courses.isEmpty ? errorMessage : nil,
-                isEmpty: hasLoaded && courses.isEmpty && errorMessage == nil,
-                emptyTitle: "暂无在学课程",
+                errorMessage: isEmpty ? errorMessage : nil,
+                isEmpty: hasLoaded && isEmpty && errorMessage == nil,
+                emptyTitle: "暂无课程",
                 emptyIcon: "books.vertical",
-                emptyDescription: "知到里正在学习的课程会显示在这里。"
+                emptyDescription: "在知到加入的课程、课程群聊会显示在这里。"
             ) {
                 Task { await load() }
             }
@@ -134,27 +175,49 @@ struct ZhidaoPage: View {
         isLoading = true
         defer { isLoading = false }
         // 没有数据时重试：错误页先换回加载中
-        if courses.isEmpty { errorMessage = nil }
-        do {
-            courses = try await environment.zhidao.courses()
+        if isEmpty { errorMessage = nil }
+        let client = environment.zhidao
+        // 「学习」页课程（知识图谱课等）、课程群聊、在学课程（共享课）各拉一份，互不拖累
+        async let studyResult = Self.capture { try await client.studyList() }
+        async let groupsResult = Self.capture { try await client.chatGroups() }
+        async let coursesResult = Self.capture { try await client.courses() }
+        let (newStudy, newGroups, newCourses) = await (studyResult, groupsResult, coursesResult)
+        let failures = [newStudy.failure, newGroups.failure, newCourses.failure].compactMap { $0 }
+        if failures.contains(where: { $0 is CancellationError }) { return }
+        if failures.contains(where: { account.needsLogin(after: $0) }) {
+            studyCourses = []
+            groups = []
+            courses = []
+            hasLoaded = false
             errorMessage = nil
-            hasLoaded = true
-        } catch is CancellationError {
-        } catch {
-            if account.needsLogin(after: error) {
-                courses = []
-                hasLoaded = false
-                errorMessage = nil
-            } else {
-                // 有数据时刷新失败保留旧数据
-                errorMessage = error.localizedDescription
-            }
+            partialError = nil
+            return
         }
+        if failures.count == 3 {
+            // 都失败：有旧数据时保留，没有才显示错误页
+            errorMessage = failures[0].localizedDescription
+            return
+        }
+        if let value = newStudy.value { studyCourses = value }
+        if let value = newGroups.value { groups = value }
+        if let value = newCourses.value { courses = value }
+        partialError = failures.first?.localizedDescription
+        errorMessage = nil
+        hasLoaded = true
+    }
+
+    private static func capture<Value: Sendable>(
+        _ operation: @Sendable () async throws -> Value
+    ) async -> Result<Value, any Error> {
+        do { return .success(try await operation()) } catch { return .failure(error) }
     }
 
     private func logout() async {
         await account.logout(using: environment.zhidao)
+        studyCourses = []
+        groups = []
         courses = []
+        partialError = nil
         hasLoaded = false
         errorMessage = nil
     }
@@ -187,6 +250,73 @@ struct ZhidaoCourseRow: View {
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .integralHeight()
+    }
+}
+
+/// 「学习」页课程行：封面 + 课程名 + 班级·老师（知识图谱课没有这两项）。暂不可点
+struct ZhidaoStudyCourseRow: View {
+    let course: ZhidaoStudyCourse
+
+    private var subtitle: String {
+        [course.className, course.teacherName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZhidaoCourseCover(url: course.imageURL)
+                .frame(width: 64, height: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: course.name)
+                    .font(.body.weight(.medium))
+                    .lineLimit(2)
+                if !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if course.type == 7 {
+                    Text("知识图谱课")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .integralHeight()
+    }
+}
+
+/// 课程群聊行：群头像 + 群名 + 建群老师·学期
+struct ZhidaoGroupRow: View {
+    let group: ZhidaoChatGroup
+
+    private var subtitle: String {
+        [group.creatorName, group.termName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZhidaoCourseCover(url: group.imageURL)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                if group.name.isEmpty {
+                    Text("未命名群聊")
+                        .font(.body.weight(.medium))
+                } else {
+                    Text(verbatim: group.name)
+                        .font(.body.weight(.medium))
+                        .lineLimit(2)
+                }
+                if !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
         }
@@ -255,5 +385,13 @@ struct ZhidaoLoginRequiredView: View {
                 }
             }
         }
+    }
+}
+
+private extension Result {
+    var value: Success? { try? get() }
+    var failure: Failure? {
+        if case .failure(let error) = self { return error }
+        return nil
     }
 }
