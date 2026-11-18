@@ -207,15 +207,20 @@ struct ZhidaoCourseCover: View {
     }
 
     var body: some View {
-        AsyncImage(url: secureURL) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
-            } else {
-                placeholder
+        // 先占住调用方给的格子，图片叠在上面按格子裁切：直接对 AsyncImage 裁切时它的尺寸是图片
+        // 填充后的尺寸，竖图会撑高行、宽图会溢出格子（真实封面实测）
+        Color.clear
+            .overlay {
+                AsyncImage(url: secureURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        placeholder
+                    }
+                }
             }
-        }
-        .clipShape(.rect(cornerRadius: 8))
-        .accessibilityHidden(true)
+            .clipShape(.rect(cornerRadius: 8))
+            .accessibilityHidden(true)
     }
 
     private var placeholder: some View {
