@@ -33,6 +33,44 @@ final class CourseColorPaletteTests: XCTestCase {
         }
     }
 
+    /// 柔和 / 鲜明色板（「课程样式 → 配色」）：同样互相可区分、按色相排好；柔和的彩度低于默认，鲜明的高于默认
+    func testAlternativeSchemesAreDistinguishable() {
+        let minimumDistance: [CourseColorScheme: Double] = [.standard: 0.07, .soft: 0.058, .vivid: 0.09]
+        for scheme in CourseColorScheme.allCases {
+            let colors = scheme.colors
+            XCTAssertGreaterThanOrEqual(colors.count, 24, "\(scheme)")
+            XCTAssertEqual(Set(colors).count, colors.count, "\(scheme)")
+            for color in colors {
+                XCTAssertEqual(color >> 24, 0xFF, String(format: "%08X 应不透明", color))
+            }
+            for i in colors.indices {
+                for j in colors.indices where j > i {
+                    XCTAssertGreaterThanOrEqual(
+                        CourseColorPalette.distance(colors[i], colors[j]), minimumDistance[scheme]!,
+                        String(format: "\(scheme)：%08X 与 %08X 太接近", colors[i], colors[j])
+                    )
+                }
+            }
+        }
+        XCTAssertEqual(CourseColorScheme.standard.colors, CourseColorPalette.colors)
+    }
+
+    func testAssignerDrawsFromChosenScheme() {
+        for scheme in CourseColorScheme.allCases {
+            var rng = SeededGenerator(state: 7)
+            var assigner = CourseColorAssigner(scheme: scheme)
+            let count = scheme.colors.count
+            // 色板先用完，再到色板外补足，始终不重复
+            let colors = (0..<(count + 10)).map { assigner.color(for: "课程\($0)", using: &rng) }
+            XCTAssertEqual(Set(colors.prefix(count)), Set(scheme.colors), "\(scheme)")
+            XCTAssertEqual(Set(colors).count, colors.count, "\(scheme)")
+        }
+        let recolored = CourseColorAssigner.recolored(
+            [Course(id: "a", name: "高等数学", dayOfWeek: 1, startSection: 1, endSection: 2, colorValue: 0)],
+            scheme: .vivid)
+        XCTAssertTrue(CourseColorScheme.vivid.colors.contains(recolored[0].colorValue))
+    }
+
     func testDifferentCoursesNeverShareColor() {
         for seed in 0..<20 {
             var rng = SeededGenerator(state: UInt64(seed))

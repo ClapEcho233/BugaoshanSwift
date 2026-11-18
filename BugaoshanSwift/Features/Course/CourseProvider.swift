@@ -102,7 +102,7 @@ final class CourseProvider: ObservableObject {
         do {
             try await database.replaceScheduleCourses(
                 scheduleId: currentScheduleId,
-                courses: CourseColorAssigner.recolored(courses)
+                courses: CourseColorAssigner.recolored(courses, scheme: .current)
             )
             await reload()
         } catch {

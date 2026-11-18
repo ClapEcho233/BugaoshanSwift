@@ -508,30 +508,47 @@ struct CourseCardView: View {
 
 // MARK: - 课表背景图层（set_course_style_page.dart 背景图）
 
-/// 铺满父容器的背景图（aspectFill + 不透明度），路径为空时透明；
-/// 供课表整页与课程样式设置预览共用
+/// 铺满父容器的背景图（aspectFill + 不透明度 + 可选模糊，按设置对齐裁切），路径为空时透明；
+/// 供课表整页、主页（「主页也显示背景图」）与课程样式设置预览共用
 struct ScheduleBackgroundLayer: View {
     @EnvironmentObject private var config: AppConfig
     @State private var image: UIImage?
 
     var body: some View {
-        Group {
+        // GeometryReader 常驻（图还没读出来时是空的）：外层若是「没图就什么都没有」，
+        // 放进 ZStack（主页背景）时空视图不会 onAppear，图永远读不出来
+        GeometryReader { geo in
             if let image {
-                GeometryReader { geo in
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
-                }
-                .opacity(config.backgroundImageOpacity)
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height,
+                           alignment: config.backgroundImageAlignment.alignment)
+                    .modifier(BackgroundBlur(radius: config.backgroundImageBlur))
+                    .clipped()
             }
         }
+        .opacity(config.backgroundImageOpacity)
         .onAppear { reload() }
-        .onChange(of: config.backgroundImagePath) { _, _ in reload() }
+        // 换图时路径不变，看计数（见 AppConfig.backgroundImageRevision）
+        .onChange(of: config.backgroundImageRevision) { _, _ in reload() }
     }
 
     private func reload() {
         image = BackgroundImageStore.loadUIImage(atPath: config.backgroundImagePath)
+    }
+}
+
+/// 背景图模糊：半径为 0（默认）时不加 blur，渲染与没有这项设置时完全一样
+private struct BackgroundBlur: ViewModifier {
+    let radius: Double
+
+    func body(content: Content) -> some View {
+        if radius > 0 {
+            // opaque：边缘不向透明晕开（否则模糊后四周一圈发白）
+            content.blur(radius: radius, opaque: true)
+        } else {
+            content
+        }
     }
 }

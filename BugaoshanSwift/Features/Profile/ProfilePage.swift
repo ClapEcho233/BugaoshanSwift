@@ -6,9 +6,10 @@ import SwiftUI
 struct CampusPage: View {
     @EnvironmentObject private var config: AppConfig
 
+    /// 去掉「我的 → 校园页」里隐藏的功能（默认全部显示）；整组都隐藏了就不显示组名
     private var sections: [(title: String, items: [DockItem])] {
         DockRegistry.campusSections.map { section in
-            (section.title, section.ids.compactMap(DockRegistry.item(id:)))
+            (section.title, section.ids.filter { !config.hiddenCampusIds.contains($0) }.compactMap(DockRegistry.item(id:)))
         }
         .filter { !$0.items.isEmpty }
     }
@@ -22,6 +23,11 @@ struct CampusPage: View {
                     .accessibilityAddTraits(.isHeader)
                     // 与「我的」页（List 首个页眉）标题同一高度，切换 tab 时标题不跳动
                     .padding(.top, 10)
+                if sections.isEmpty {
+                    Text("校园页的功能都隐藏了，可以在「我的 → 校园页」里恢复。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(sections, id: \.title) { section in
                     VStack(alignment: .leading, spacing: 14) {
                         Text(LocalizedStringKey(section.title))
@@ -35,8 +41,16 @@ struct CampusPage: View {
                                     CampusItemCell(item: item)
                                 }
                                 .buttonStyle(.plain)
-                                // 长按直接加入 / 移出 Dock（原先要去 我的 → Dock 设置）
-                                .contextMenu { dockMenu(for: item) }
+                                // 长按直接加入 / 移出 Dock（原先要去 我的 → Dock 设置），或从校园页隐藏
+                                .contextMenu {
+                                    dockMenu(for: item)
+                                    Divider()
+                                    Button {
+                                        withAnimation { _ = config.hiddenCampusIds.insert(item.id) }
+                                    } label: {
+                                        Label("在校园页隐藏", systemImage: "eye.slash")
+                                    }
+                                }
                             }
                         }
                     }
@@ -259,26 +273,44 @@ struct ProfilePage: View {
                 GuardianEntryRow(guardian: environment.guardian)
             }
 
+            // 单选的设置是行内菜单，多项的才单独一页（个性化设置见 PersonalizationPages.swift）
             Section("外观") {
                 NavigationLink {
                     SetThemeColorPage()
                 } label: {
                     Label("主题色", systemImage: "paintpalette")
                 }
+                AppearanceModeRow()
+                NavigationLink {
+                    AppIconPage()
+                } label: {
+                    Label("App 图标", systemImage: "apps.iphone")
+                }
                 NavigationLink {
                     CourseStyleSettingsPage()
                 } label: {
                     Label("课程样式", systemImage: "square.grid.3x3")
+                }
+                NavigationLink {
+                    HomeLayoutSettingsPage()
+                } label: {
+                    Label("主页卡片", systemImage: "rectangle.stack")
                 }
                 FontScaleRow()
             }
 
             Section("通用") {
                 LanguageRow()
+                LaunchTabRow()
                 NavigationLink {
                     SetDockPage()
                 } label: {
                     Label("Dock 设置", systemImage: "square.grid.2x2")
+                }
+                NavigationLink {
+                    CampusVisibilitySettingsPage()
+                } label: {
+                    Label("校园页", systemImage: "graduationcap")
                 }
                 Toggle(isOn: $config.enablePageTransitionAnimation) {
                     Label("课表翻周动画", systemImage: "timer")
@@ -375,6 +407,10 @@ struct ProfilePage: View {
         // 清配置会把 RootView 切回向导，本页面随即销毁
         WidgetUpdateService.reloadTimelines()
         isWiping = false
+        // App 图标也是个性化设置，一并换回默认（系统会弹一次提示）
+        if UIApplication.shared.alternateIconName != nil {
+            try? await UIApplication.shared.setAlternateIconName(nil)
+        }
         config.clearAllUserData()
     }
 }

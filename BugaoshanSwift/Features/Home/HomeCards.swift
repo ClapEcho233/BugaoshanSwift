@@ -598,12 +598,15 @@ struct HomeBalanceSection: View {
     @ObservedObject var labels: ProfileLabelsStore
     @ObservedObject var model: HomeModel
     let now: Date
+    /// 「我的 → 主页卡片」里关掉的项目（默认全部显示）
+    var hiddenKinds: Set<HomeBalanceItem.Kind> = []
 
     /// 电费读数超过此时长注明更新时间（自动刷新间隔 1 小时，再留余量）
     private static let staleAfter: TimeInterval = 3 * 60 * 60
 
     var body: some View {
         let items = HomeBalanceItem.items(labels: labels.labels, electricity: model.electricity)
+            .filter { !hiddenKinds.contains($0.kind) }
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 HomeSectionHeader("余额")

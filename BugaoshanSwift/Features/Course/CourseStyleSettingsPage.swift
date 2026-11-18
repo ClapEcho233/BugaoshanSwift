@@ -50,6 +50,8 @@ struct CourseStyleSettingsPage: View {
                     Toggle("显示非本周课程", isOn: $config.showNonCurrentWeekCourses)
                 }
 
+                paletteSection
+
                 backgroundSection
 
                 Section {
@@ -110,6 +112,25 @@ struct CourseStyleSettingsPage: View {
         .allowsHitTesting(false)
     }
 
+    // MARK: - 配色色板
+
+    /// 随机配色用哪套色板（导入、新建课程、「随机配色」）；下方列出这套色板的全部颜色
+    private var paletteSection: some View {
+        Section {
+            Picker("色板", selection: $config.courseColorScheme) {
+                Text("默认").tag(CourseColorScheme.standard)
+                Text("柔和").tag(CourseColorScheme.soft)
+                Text("鲜明").tag(CourseColorScheme.vivid)
+            }
+            .pickerStyle(.menu)
+            CoursePaletteSwatches(colors: config.courseColorScheme.colors)
+        } header: {
+            Text("配色")
+        } footer: {
+            Text("导入课表、新建课程和「随机配色」从这套颜色里取色，已有课程的颜色不变。")
+        }
+    }
+
     // MARK: - 背景图
 
     private var backgroundSection: some View {
@@ -139,6 +160,17 @@ struct CourseStyleSettingsPage: View {
                 }
                 sliderRow("背景不透明度", value: $config.backgroundImageOpacity,
                           range: 0.05...0.8, steps: 15) { "\(Int(config.backgroundImageOpacity * 100))%" }
+                sliderRow("模糊", value: $config.backgroundImageBlur, range: 0...20, steps: 20) {
+                    config.backgroundImageBlur > 0 ? "\(Int(config.backgroundImageBlur))" : String(localized: "无")
+                }
+                // 图片比例与屏幕不同时铺满会裁掉一部分，选保留哪一端
+                Picker("裁切位置", selection: $config.backgroundImageAlignment) {
+                    Text("居中").tag(BackgroundImageAlignment.center)
+                    Text("顶部").tag(BackgroundImageAlignment.top)
+                    Text("底部").tag(BackgroundImageAlignment.bottom)
+                }
+                .pickerStyle(.menu)
+                Toggle("主页也显示背景图", isOn: $config.backgroundImageOnHome)
                 Toggle("主题色跟随背景图", isOn: $config.themeColorFromBackground)
             }
         }
@@ -214,6 +246,26 @@ struct CourseStyleSettingsPage: View {
             Slider(value: value, in: range, step: (range.upperBound - range.lowerBound) / Double(steps))
         }
         .padding(.vertical, 2)
+    }
+}
+
+// MARK: - 色板色块
+
+/// 色板全部颜色（每行 10 个圆点，按色相排列）
+private struct CoursePaletteSwatches: View {
+    let colors: [Int]
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 10), spacing: 8) {
+            ForEach(colors, id: \.self) { color in
+                Circle()
+                    .fill(color.argbColor)
+                    .frame(width: 20, height: 20)
+            }
+        }
+        .padding(.vertical, 6)
+        .animation(.default, value: colors)
+        .accessibilityHidden(true)
     }
 }
 

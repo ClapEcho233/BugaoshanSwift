@@ -12,6 +12,7 @@ import Combine
 struct HomePage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
+    @EnvironmentObject private var config: AppConfig
     @Environment(\.scenePhase) private var scenePhase
 
     @StateObject private var model = HomeModel()
@@ -20,12 +21,21 @@ struct HomePage: View {
         TimelineView(.everyMinute) { context in
             content(now: displayDate(context.date), realNow: context.date)
         }
-        .background(Color(.systemGroupedBackground))
+        .background {
+            // 「课程样式 → 主页也显示背景图」打开时铺在页面底色之上（默认关，只有页面底色）
+            ZStack {
+                Color(.systemGroupedBackground)
+                if config.backgroundImageOnHome {
+                    ScheduleBackgroundLayer()
+                }
+            }
+            .ignoresSafeArea()
+        }
         .pageRefreshable {
             await model.reloadSchedule(from: environment.database)
             async let exams: Void = refreshExams(force: true)
             async let userInfo: Void = environment.fetchUserInfo()
-            async let electricity = model.refreshElectricity(environment: environment, force: true)
+            async let electricity: Void = refreshElectricity(force: true)
             _ = await (exams, userInfo, electricity)
         }
         // TabView 切回本 tab 时 task 会重跑：课表可能刚在课表页改过，每次都重读（本地 DB，开销很小）
@@ -33,7 +43,7 @@ struct HomePage: View {
             await model.reloadSchedule(from: environment.database)
             await model.loadCalendarIfNeeded()
             Task { await refreshExams(force: false) }
-            Task { await model.refreshElectricity(environment: environment, force: false) }
+            Task { await refreshElectricity(force: false) }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -41,12 +51,12 @@ struct HomePage: View {
                 await model.reloadSchedule(from: environment.database)
                 await refreshExams(force: false)
             }
-            Task { await model.refreshElectricity(environment: environment, force: false) }
+            Task { await refreshElectricity(force: false) }
         }
         .onChange(of: authBus.scuState) { _, state in
             guard state == .ready else { return }
             Task { await refreshExams(force: false) }
-            Task { await model.refreshElectricity(environment: environment, force: false) }
+            Task { await refreshElectricity(force: false) }
         }
         // 守护前台同步（RootView）写入云端新样本后回读
         .onReceive(environment.guardian.$syncing.dropFirst()) { syncing in
@@ -91,12 +101,19 @@ struct HomePage: View {
                     }
                 }
 
-                HomeExamSection(store: environment.examSchedule, now: now)
-
-                HomeBalanceSection(labels: environment.profileLabels, model: model, now: realNow)
-
-                if !highlights.isEmpty {
-                    HomeCalendarSection(highlights: highlights)
+                // 其余分区的顺序与显隐来自「我的 → 主页卡片」（默认：考试 → 余额 → 校历，全部显示）
+                ForEach(config.visibleHomeSections) { section in
+                    switch section {
+                    case .exams:
+                        HomeExamSection(store: environment.examSchedule, now: now)
+                    case .balance:
+                        HomeBalanceSection(labels: environment.profileLabels, model: model, now: realNow,
+                                           hiddenKinds: config.hiddenHomeBalanceKinds)
+                    case .calendar:
+                        if !highlights.isEmpty {
+                            HomeCalendarSection(highlights: highlights)
+                        }
+                    }
                 }
             }
             .padding(.horizontal)
@@ -110,6 +127,22 @@ struct HomePage: View {
         if let mock = HomeMockScenario.current { return mock.now }
         #endif
         return date
+    }
+
+    // MARK: 电费
+
+    /// 主页显示着的电费类型：余额分区或对应卡片被隐藏的不再自动查询（默认照明、空调都查）
+    private var visibleElectricityTypes: [Int] {
+        guard !config.hiddenHomeSections.contains(.balance) else { return [] }
+        return HomeModel.electricityTypes.filter { type in
+            !config.hiddenHomeBalanceKinds.contains(type == BalanceType.electric ? .electric : .ac)
+        }
+    }
+
+    private func refreshElectricity(force: Bool) async {
+        let types = visibleElectricityTypes
+        guard !types.isEmpty else { return }
+        _ = await model.refreshElectricity(environment: environment, force: force, types: types)
     }
 
     // MARK: 考表

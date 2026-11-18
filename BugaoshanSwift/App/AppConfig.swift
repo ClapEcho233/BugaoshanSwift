@@ -94,6 +94,8 @@ final class AppConfig: ObservableObject {
             } else {
                 defaults.removeObject(forKey: "background_image_path")
             }
+            // 换图时路径不变（固定写 schedule_bg.jpg），图层靠这个计数重读
+            backgroundImageRevision += 1
         }
     }
 
@@ -110,6 +112,70 @@ final class AppConfig: ObservableObject {
     /// 背景图提取的主色（ARGB；0 = 未提取）
     @Published var backgroundDominantColorARGB: Int {
         didSet { defaults.set(backgroundDominantColorARGB, forKey: "background_dominant_color_argb") }
+    }
+
+    /// 背景图模糊半径 0–20（0 = 不模糊，默认）
+    @Published var backgroundImageBlur: Double {
+        didSet { defaults.set(backgroundImageBlur, forKey: "background_image_blur") }
+    }
+
+    /// 背景图铺满时的裁切位置（默认居中）
+    @Published var backgroundImageAlignment: BackgroundImageAlignment {
+        didSet { defaults.set(backgroundImageAlignment.rawValue, forKey: "background_image_alignment") }
+    }
+
+    /// 主页也铺背景图（默认只有课表）
+    @Published var backgroundImageOnHome: Bool {
+        didSet { defaults.set(backgroundImageOnHome, forKey: "background_image_on_home") }
+    }
+
+    /// 背景图文件换过一次就 +1（不持久化）。换图时存储路径不变（固定写 schedule_bg.jpg），
+    /// 图层只看路径的话不会重读，要看这个
+    @Published private(set) var backgroundImageRevision = 0
+
+    /// 随机配色用的色板（导入、新建课程、「随机配色」；默认即原来的 30 色）。
+    /// 存储键与 `CourseColorScheme.storageKey` 相同：解析器等非主线程代码直接读 UserDefaults
+    @Published var courseColorScheme: CourseColorScheme {
+        didSet { defaults.set(courseColorScheme.rawValue, forKey: CourseColorScheme.storageKey) }
+    }
+
+    // MARK: 个性化（2026-11-18；默认值都等于加这些设置之前的样子）
+
+    /// 外观模式（默认跟随系统）
+    @Published var appearanceMode: AppearanceMode {
+        didSet { defaults.set(appearanceMode.rawValue, forKey: "appearance_mode") }
+    }
+
+    /// 启动页：""（默认：主页优先，否则第一个根页面）/ 根页面 id / "last"（上次停留的页面）
+    @Published var launchTab: String {
+        didSet { defaults.set(launchTab, forKey: "launch_tab") }
+    }
+
+    /// 上次停留的根页面（启动页选「上次停留的页面」时用）。不做 @Published：每切一次 tab 都要写，
+    /// 不能因此让观察 AppConfig 的全部页面重绘
+    var lastRootTab: String? {
+        get { defaults.string(forKey: "last_root_tab") }
+        set { defaults.set(newValue, forKey: "last_root_tab") }
+    }
+
+    /// 主页分区顺序（课程卡片固定在最上，不在此列）
+    @Published var homeSectionOrder: [HomeSection] {
+        didSet { defaults.set(homeSectionOrder.map(\.rawValue), forKey: "home_section_order") }
+    }
+
+    /// 主页隐藏的分区（默认全部显示）
+    @Published var hiddenHomeSections: Set<HomeSection> {
+        didSet { defaults.set(hiddenHomeSections.map(\.rawValue).sorted(), forKey: "home_hidden_sections") }
+    }
+
+    /// 主页余额里隐藏的项目（默认全部显示）
+    @Published var hiddenHomeBalanceKinds: Set<HomeBalanceItem.Kind> {
+        didSet { defaults.set(hiddenHomeBalanceKinds.map(\.rawValue).sorted(), forKey: "home_hidden_balance_kinds") }
+    }
+
+    /// 校园页隐藏的功能（Dock id；默认全部显示）。只影响校园页网格，Dock 与深链照常
+    @Published var hiddenCampusIds: Set<String> {
+        didSet { defaults.set(hiddenCampusIds.sorted(), forKey: "campus_hidden_ids") }
     }
 
     // MARK: 外观
@@ -188,6 +254,19 @@ final class AppConfig: ObservableObject {
         backgroundImageOpacity = defaults.object(forKey: "background_image_opacity") as? Double ?? 0.3
         themeColorFromBackground = defaults.bool(forKey: "theme_color_from_background")
         backgroundDominantColorARGB = defaults.object(forKey: "background_dominant_color_argb") as? Int ?? 0
+        backgroundImageBlur = defaults.object(forKey: "background_image_blur") as? Double ?? 0
+        backgroundImageAlignment = defaults.string(forKey: "background_image_alignment")
+            .flatMap(BackgroundImageAlignment.init(rawValue:)) ?? .center
+        backgroundImageOnHome = defaults.bool(forKey: "background_image_on_home")
+        courseColorScheme = defaults.string(forKey: CourseColorScheme.storageKey)
+            .flatMap(CourseColorScheme.init(rawValue:)) ?? .standard
+        appearanceMode = defaults.string(forKey: "appearance_mode").flatMap(AppearanceMode.init(rawValue:)) ?? .system
+        launchTab = defaults.string(forKey: "launch_tab") ?? ""
+        homeSectionOrder = HomeSection.sanitizedOrder(defaults.stringArray(forKey: "home_section_order") ?? [])
+        hiddenHomeSections = Set((defaults.stringArray(forKey: "home_hidden_sections") ?? []).compactMap(HomeSection.init(rawValue:)))
+        hiddenHomeBalanceKinds = Set((defaults.stringArray(forKey: "home_hidden_balance_kinds") ?? [])
+            .compactMap(HomeBalanceItem.Kind.init(rawValue:)))
+        hiddenCampusIds = Set(defaults.stringArray(forKey: "campus_hidden_ids") ?? [])
         themeColorARGB = defaults.object(forKey: "theme_color_argb") as? Int ?? 0
         fontScale = defaults.string(forKey: "font_scale") ?? ""
         includePrerelease = defaults.bool(forKey: "include_prerelease")
@@ -232,6 +311,27 @@ final class AppConfig: ObservableObject {
         showWeekend = false
         showNonCurrentWeekCourses = false
         backgroundImageOpacity = 0.3
+        backgroundImageBlur = 0
+        backgroundImageAlignment = .center
+        backgroundImageOnHome = false
+        courseColorScheme = .standard
+    }
+
+    /// 主页卡片恢复默认：全部显示，默认顺序
+    func resetHomeLayout() {
+        homeSectionOrder = HomeSection.allCases
+        hiddenHomeSections = []
+        hiddenHomeBalanceKinds = []
+    }
+
+    /// 主页上实际显示的分区（按用户顺序，去掉隐藏的）
+    var visibleHomeSections: [HomeSection] {
+        homeSectionOrder.filter { !hiddenHomeSections.contains($0) }
+    }
+
+    /// 冷启动停留的 tab（见 `DockRegistry.launchTab`）
+    var effectiveLaunchTab: String {
+        DockRegistry.launchTab(in: visibleDockIds, preference: launchTab, lastTab: lastRootTab)
     }
 
     /// 危险区：清空全部应用配置（对应 app_config_provider.dart 的 clearAll）。
@@ -260,6 +360,15 @@ final class AppConfig: ObservableObject {
         backgroundImageOpacity = 0.3
         themeColorFromBackground = false
         backgroundDominantColorARGB = 0
+        backgroundImageBlur = 0
+        backgroundImageAlignment = .center
+        backgroundImageOnHome = false
+        courseColorScheme = .standard
+        appearanceMode = .system
+        launchTab = ""
+        lastRootTab = nil
+        resetHomeLayout()
+        hiddenCampusIds = []
         // 语言覆盖回落系统（与系统每-App 语言设置保持一致语义）
         defaults.removeObject(forKey: "AppleLanguages")
         defaults.removeObject(forKey: "app_language")

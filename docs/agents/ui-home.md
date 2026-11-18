@@ -15,3 +15,6 @@
 - 老用户的 dock 已持久化：`AppConfig.migratedDockIds` 借 `dock_home_migrated` 标记一次性把 `home` 插到最前，之后用户在 Dock 设置里移除主页不会被加回（随后统一过 `DockRegistry.sanitized`，见 `ui-navigation.md`「Dock 自定义」）
 - 考表缓存 `ExamScheduleStore`（`AppEnvironment.examSchedule`，UserDefaults `home_exam_cache_v1`）：冷启动即显示，已登录且距上次拉取超 30 分钟才后台刷新（下拉强制）；按账号隔离、登出清空、失败保留旧数据；考表页加载成功也写入它
 - 教学周归属用 `ScheduleConfig.teachingWeek(of:)`（见 `architecture.md`「关键移植约束」），保证主页「今天的课」与课表网格、日历导出、小组件同一天
+- **主页卡片可隐藏、可排序**（2026-11-18，「我的 → 主页卡片」，`HomeLayoutSettingsPage`）：日期标题与课程卡片固定在最上、不可隐藏；近期考试 / 余额 / 校历三个分区可开关、可拖动排序（`AppConfig.homeSectionOrder` + `hiddenHomeSections`，`HomeSection.sanitizedOrder` 归一化），余额里四项可单独关（`hiddenHomeBalanceKinds`，剩奇数项时沿用两列网格，末张占半宽）。默认顺序与全部显示即原来的样子。余额分区或照明/空调卡片关掉后，主页不再自动查询对应的电费（`HomePage.visibleElectricityTypes`）；校园卡/网费来自「我的」页标签，照常拉取。主页本身仍不加长按菜单
+- 「课程样式 → 主页也显示背景图」打开时，课表背景图（同一套不透明度、模糊、裁切位置）铺在主页底色之上，默认关
+

@@ -23,8 +23,10 @@ struct MainTabView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var authBus: AuthBus
 
-    /// 默认停在主页；主页被移出 dock 时回落到第一个根页面（见 onAppear）
+    /// 启动停在「我的 → 启动页」选的页面（默认主页；主页被移出 dock 时回落到第一个根页面，见 onAppear）
     @State private var selection: String = "home"
+    /// 启动页只在首次出现时定一次：二级页返回时根内容会再次 onAppear，不能把用户切回启动页
+    @State private var didPickLaunchTab = false
     /// 点按 dock 快捷入口（或深链）后推入的功能页
     @State private var shortcut: AppRoute?
 
@@ -47,12 +49,20 @@ struct MainTabView: View {
                     .id(route)
             }
             .onAppear {
-                if !visibleIds.contains(selection) || !DockRegistry.rootTabIds.contains(selection) {
+                if !didPickLaunchTab {
+                    didPickLaunchTab = true
+                    selection = DockRegistry.launchTab(in: visibleIds, preference: config.launchTab,
+                                                       lastTab: config.lastRootTab)
+                } else if !visibleIds.contains(selection) || !DockRegistry.rootTabIds.contains(selection) {
                     selection = DockRegistry.initialTab(in: visibleIds)
                 }
                 if let pending = environment.pendingRoute {
                     open(pending, visibleIds: visibleIds)
                 }
+            }
+            // 记下停留的根页面，供启动页「上次停留的页面」用（非 @Published，不触发重绘）
+            .onChange(of: selection) { _, id in
+                config.lastRootTab = id
             }
             // Dock 设置里移除了当前 tab：回落到默认 tab
             .onChange(of: visibleIds) { _, ids in

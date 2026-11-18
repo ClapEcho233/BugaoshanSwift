@@ -181,7 +181,7 @@ struct SetDockPage: View {
     var body: some View {
         List {
             Section {
-                DockPreview(ids: config.visibleDockIds)
+                DockPreview(ids: config.visibleDockIds, selected: config.effectiveLaunchTab)
                     .integralHeight()
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -281,12 +281,12 @@ struct SetDockPage: View {
     }
 }
 
-/// Dock 实时预览：仿液态玻璃 tab bar，启动时停留的 tab 呈选中态
+/// Dock 实时预览：仿液态玻璃 tab bar，启动时停留的 tab（「我的 → 启动页」）呈选中态
 private struct DockPreview: View {
     let ids: [String]
+    let selected: String
 
     var body: some View {
-        let selected = DockRegistry.initialTab(in: ids)
         HStack(spacing: 0) {
             ForEach(ids.compactMap(DockRegistry.item(id:)), id: \.id) { item in
                 let isSelected = item.id == selected

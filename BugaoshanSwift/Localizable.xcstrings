@@ -838,6 +838,16 @@
         }
       }
     },
+    "App 图标" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Icon"
+          }
+        }
+      }
+    },
     "Bark" : {
       "localizations" : {
         "en" : {
@@ -1512,6 +1522,16 @@
         }
       }
     },
+    "上次停留的页面" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Opened Page"
+          }
+        }
+      }
+    },
     "上次查询" : {
       "localizations" : {
         "en" : {
@@ -2045,6 +2065,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home"
+          }
+        }
+      }
+    },
+    "主页也显示背景图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show on Home Too"
+          }
+        }
+      }
+    },
+    "主页卡片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Cards"
           }
         }
       }
@@ -2712,6 +2752,16 @@
         }
       }
     },
+    "全部显示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All"
+          }
+        }
+      }
+    },
     "全部级别" : {
       "localizations" : {
         "en" : {
@@ -2867,6 +2917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "About This Device"
+          }
+        }
+      }
+    },
+    "关掉的项目不在主页显示。照明和空调电费都关掉后，主页不再自动查询电费。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items turned off are hidden on Home. With both Lighting and Air Conditioning off, Home stops checking electricity balances automatically."
           }
         }
       }
@@ -3530,6 +3590,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Individual Scores"
+          }
+        }
+      }
+    },
+    "卡片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards"
           }
         }
       }
@@ -4204,6 +4274,16 @@
         }
       }
     },
+    "启动页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Launch Page"
+          }
+        }
+      }
+    },
     "周" : {
       "localizations" : {
         "en" : {
@@ -4363,6 +4443,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current Courses"
+          }
+        }
+      }
+    },
+    "在校园页隐藏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide from Campus"
           }
         }
       }
@@ -4593,6 +4683,16 @@
       }
     },
     "外观" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
+          }
+        }
+      }
+    },
+    "外观模式" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5400,6 +5500,16 @@
         }
       }
     },
+    "导入课表、新建课程和「随机配色」从这套颜色里取色，已有课程的颜色不变。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported schedules, new courses and “Random Colors” pick from this palette. Existing course colors stay unchanged."
+          }
+        }
+      }
+    },
     "导入路线" : {
       "localizations" : {
         "en" : {
@@ -5570,6 +5680,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No room bound"
+          }
+        }
+      }
+    },
+    "居中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Center"
           }
         }
       }
@@ -6197,6 +6317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apply to Server"
+          }
+        }
+      }
+    },
+    "底部" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bottom"
           }
         }
       }
@@ -7443,6 +7573,16 @@
         }
       }
     },
+    "拖动调整顺序。课程卡片固定在最上方；近期考试只在有未结束的考试时出现，校历只在近期有事件时出现。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to reorder. The course card always stays on top; Upcoming Exams only appears when there are exams ahead, and Calendar only when events are coming up."
+          }
+        }
+      }
+    },
     "拖动调整顺序。课表和我的固定在 Dock 中；其余功能页是快捷入口，点按后直接打开该页面。" : {
       "localizations" : {
         "en" : {
@@ -8287,6 +8427,16 @@
         }
       }
     },
+    "无" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
     "无感" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9119,6 +9269,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear before switching Chingao accounts."
+          }
+        }
+      }
+    },
+    "更换图标失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t Change Icon"
+          }
+        }
+      }
+    },
+    "更换图标时系统会弹出一次提示。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS shows a confirmation each time the icon changes."
           }
         }
       }
@@ -10179,6 +10349,16 @@
         }
       }
     },
+    "柔和" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft"
+          }
+        }
+      }
+    },
     "查看 %@ 年成绩" : {
       "localizations" : {
         "en" : {
@@ -10486,6 +10666,26 @@
         }
       }
     },
+    "校园页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus Page"
+          }
+        }
+      }
+    },
+    "校园页的功能都隐藏了，可以在「我的 → 校园页」里恢复。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All features on this page are hidden. Restore them in Profile → Campus Page."
+          }
+        }
+      }
+    },
     "校级" : {
       "localizations" : {
         "en" : {
@@ -10594,6 +10794,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign Out at Venue"
+          }
+        }
+      }
+    },
+    "模糊" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blur"
           }
         }
       }
@@ -11226,6 +11436,16 @@
         }
       }
     },
+    "浅色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        }
+      }
+    },
     "测试完成、成绩录入后会显示在这里。" : {
       "localizations" : {
         "en" : {
@@ -11252,6 +11472,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Test Notification Sent"
+          }
+        }
+      }
+    },
+    "深色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
           }
         }
       }
@@ -14201,6 +14431,16 @@
         }
       }
     },
+    "色板" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palette"
+          }
+        }
+      }
+    },
     "节次时间" : {
       "localizations" : {
         "en" : {
@@ -14419,6 +14659,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blocked by the firewall (HTTP 483). Turn off your proxy/VPN and retry on the campus network or mobile data."
+          }
+        }
+      }
+    },
+    "裁切位置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop Position"
           }
         }
       }
@@ -16422,6 +16672,16 @@
         }
       }
     },
+    "配色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colors"
+          }
+        }
+      }
+    },
     "采样记录（%lld）" : {
       "localizations" : {
         "en" : {
@@ -16660,6 +16920,16 @@
         }
       }
     },
+    "隐藏的功能不在校园页显示，Dock 里的快捷入口不受影响。在校园页长按功能也可以隐藏。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden features don’t appear on the Campus page; Dock shortcuts are unaffected. You can also long-press a feature on the Campus page to hide it."
+          }
+        }
+      }
+    },
     "需签到" : {
       "localizations" : {
         "en" : {
@@ -16773,6 +17043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to load page"
+          }
+        }
+      }
+    },
+    "顶部" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top"
           }
         }
       }
@@ -17007,6 +17287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Captcha (case-insensitive)"
+          }
+        }
+      }
+    },
+    "鲜明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vivid"
           }
         }
       }

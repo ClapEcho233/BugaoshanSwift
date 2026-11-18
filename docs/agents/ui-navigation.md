@@ -27,8 +27,8 @@
 
 ## 「我的」页与设置（`Features/Profile/ProfilePage.swift`）
 
-- **没有「设置」中间页**（2026-11-11 用户同意摊平：原先「我的」页只有「设置」「关于」两行、大半屏空着，守护要走 我的 → 设置 → 守护 三层）。现在设置项直接列在「我的」页：账号卡（头像 + 标签行）→ 守护（行尾写连接状态：未连接 / 正在连接 / 已连接 / 无法连接，口径同守护页状态卡）→「外观」（主题色、课程样式、字体大小）→「通用」（语言、Dock 设置、课表翻周动画）→ 关于 → 退出登录 → 清除所有数据（最末，带说明页脚）。不要再加回一层「设置」
-- **只有一个选择的设置不单独占一页**：字体大小、语言是行内菜单（`.pickerStyle(.menu)`，同报修页地址那种行）。语言仍用自定义 Binding 在 set 里写存储并弹「需要重启」（理由见 `ui-patterns.md` 里语言页那条）
+- **没有「设置」中间页**（2026-11-11 用户同意摊平：原先「我的」页只有「设置」「关于」两行、大半屏空着，守护要走 我的 → 设置 → 守护 三层）。现在设置项直接列在「我的」页：账号卡（头像 + 标签行）→ 守护（行尾写连接状态：未连接 / 正在连接 / 已连接 / 无法连接，口径同守护页状态卡）→「外观」（主题色、外观模式、App 图标、课程样式、主页卡片、字体大小）→「通用」（语言、启动页、Dock 设置、校园页、课表翻周动画）→ 关于 → 退出登录 → 清除所有数据（最末，带说明页脚）。不要再加回一层「设置」
+- **只有一个选择的设置不单独占一页**：字体大小、语言、外观模式、启动页是行内菜单（`.pickerStyle(.menu)`，同报修页地址那种行）。语言仍用自定义 Binding 在 set 里写存储并弹「需要重启」（理由见 `ui-patterns.md` 里语言页那条）
 - **动画设置只剩一个开关**「课表翻周动画」：原先一整页（开关 + 0–1000ms 时长滑块 + 循环预览）是 Flutter 版遗留，只影响课表按钮翻周。时长固定 0.25 秒，系统开了「减弱动态效果」时不带动画（`AppConfig.pageAnimation`）；`page_transition_duration_ms` 这个存储键不再读写
 - 用户文档里的入口路径随之是「我的 → 守护」（`docs/guardian-user-guide.md`、通知页的未连接提示）
 
@@ -37,4 +37,13 @@
 - **校园页磁贴长按 = 加入 / 移出 Dock**（2026-11-11，原先只能去 Dock 设置页）：在 Dock 里的给「从 Dock 移除」，不在的给「添加到 Dock」，满 5 项时该项置灰并注明「Dock 已满，先移除一项」。规则与 Dock 设置页同一套（`DockRegistry.insertionIndex`、上限）。**课表网格不加长按菜单**（用户否决过，见 `ui-course.md`），主页卡片也没有加
 - **长按 App 图标的快捷操作**（`App/QuickActions.swift`）：课表 / 成绩 / 电费查询 / 第二课堂（`QuickActions.dockIds`，系统最多显示 4 个），点了直达，走小组件深链同一条路由（`AppEnvironment.pendingRoute`）。启动时动态登记（标题用 Dock 项的本地化名称），不写 Info.plist。SwiftUI 的 App 生命周期收不到快捷操作，所以有一个**只做这件事**的 `AppDelegate` + 场景代理：冷启动时从场景连接参数取、App 在后台时由场景代理回调，都只把目标页记到 `QuickActionCenter`，`RootView` 的 `WidgetBridge` 取走。不要往这个 AppDelegate 里加别的职责（通知相关的应用代理是 2026-10-22 有意删掉的，见 `ui-guardian.md`）。验证：模拟器主屏长按图标，冷启动（先 `simctl terminate`）与后台两种都点一次
 - 考虑过没做：校园磁贴到功能页的放大转场（根页面导航栏是定制的，转场稳定性风险大）、磁贴上的状态角标（考试、余额主页已有，会重复）
+
+## 个性化设置（2026-11-18，`App/Personalization.swift`、`Features/Profile/PersonalizationPages.swift`）
+
+- 用户要求「所有个性化配置的默认设置为当前的样子，保证加完个性化配置后全默认 UI 看上去和现在是一样的」。**新加任何个性化选项都要守这条**：默认值等于加之前的行为，`AppConfig` 里给默认值、`clearAllUserData`（和所在页的「恢复默认」）里一并重置。验证方法：改动前先截基线（`scripts/home_screenshots.sh` 五个时段 + 课表 / 校园页），改完同样截一遍逐像素比（裁掉状态栏）；主页倒计时、课表进度条随时间变，单独看。2026-11-18 这批改动比对结果：主页四个固定时段、校园页 0 像素差异
+- 外观模式（跟随系统 / 浅色 / 深色）：设在**窗口**的 `overrideUserInterfaceStyle` 上（`AppearanceMode.apply`，RootView 的 onAppear 与 onChange），不用 `.preferredColorScheme`——后者从深色改回跟随系统时已弹出的 sheet、系统弹窗不一定跟着变。小组件只跟系统
+- 启动页：只能选 Dock 里的根页面，或「上次停留的页面」（`AppConfig.lastRootTab`，切 tab 时写；**不做 @Published**，否则每切一次 tab 全 App 重绘）。规则在 `DockRegistry.launchTab`：选的页不在 Dock / 不是根页面 / 还没有记录时回落 `initialTab`（主页优先）。`MainTabView` 只在**首次** onAppear 定启动页（`didPickLaunchTab`）：二级页返回时根内容会再次 onAppear，不能把用户切回启动页。深链、快捷操作照常覆盖启动页。行内菜单的选中值显示实际会停的页面（默认规则显示为主页）；Dock 设置顶部预览的选中态也跟启动页
+- App 图标：5 套备用图标（川大蓝 / 松绿 / 绛紫 = 原图红色系 HSV 色相旋转；墨灰 = 灰阶；深色 = 白底换深色、中性色反转明度），都由 `scripts/generate_app_icon.swift` 生成，各带浅色/深色/着色外观，另有 180px 预览图 `AppIconPreview-*`（App 内读不到图标资产本身）。构建设置 `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` 见 `build.md`。系统换图标一定弹一次「已更改图标」，没法静默；「清除所有数据」也换回默认图标
+- 校园页隐藏功能：磁贴长按菜单加「在校园页隐藏」（排在 Dock 项之后，中间分隔线），在「我的 → 校园页」逐项开关恢复。只影响校园页网格，Dock、深链、快捷操作照常；全部隐藏时校园页写一行提示
+- 主页卡片、配色色板、背景图选项分别见 `ui-home.md`、`ui-course.md`
 

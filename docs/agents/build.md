@@ -42,6 +42,7 @@ SPM 依赖：SwiftSoup（HTML 解析）、BigInt（SM2 大数运算）、GRDB（
   - 把非 Sendable 的对象带进 `Task { @MainActor in … }`（`CLLocationManager`）→ 先在回调线程取出要用的值（如 `authorizationStatus`）
   - SDK 类型没标 Sendable（`MLModel`）→ `@preconcurrency import CoreML`
   - **委托方法的签名要与协议逐字一致**：`WKNavigationDelegate` 的 `decisionHandler` 是 `@escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void`。少了这两个标注，严格检查下编译器只报一条「nearly matches optional requirement」，方法不再算协议方法的实现——WKWebView 不会调用它（通知网页的附件拦截会静默失效）。这类 warning 不能当成噪音
+- **备用 App 图标**：主 App 两个配置里的 `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Blue AppIcon-Green AppIcon-Purple AppIcon-Gray AppIcon-Dark"`（与 `AppIconOption.all`、`scripts/generate_app_icon.swift` 一致，加图标三处一起改）。`xcode_UpdateTargetBuildSetting` 不认识这个键，是直接改的 `project.pbxproj`。生效后构建产物 Info.plist 的 `CFBundleIcons.CFBundleAlternateIcons` 里有这 5 项，`PersonalizationTests.testAppIconOptions` 会核对
 - 主 App 关了 CoreML 模型类的自动生成（`COREML_CODEGEN_LANGUAGE = None`）：工程直接用 `MLModel(contentsOf:)` 加载 `DdddOcr.mlmodelc`，不用生成的 `DdddOcr` 类，而生成代码在严格并发下有 4 条 warning。模型照常编译进 App。`xcode_UpdateTargetBuildSetting` 不认识这个键，是直接改的 `project.pbxproj`
 - 设备族只有 iPhone（`TARGETED_DEVICE_FAMILY = 1`，App 与小组件；`Info.plist` 里 iPad 的方向声明已删）。iPhone 只支持竖屏：`GENERATE_INFOPLIST_FILE = NO`，生效的是 `Info.plist` 里的 `UISupportedInterfaceOrientations`，构建设置里的 `INFOPLIST_KEY_UISupportedInterfaceOrientations_*` 不起作用
 - App Group：`group.io.github.ClapEcho233.BugaoshanSwift`（主 App 与小组件共享 SQLite）
@@ -53,4 +54,5 @@ SPM 依赖：SwiftSoup（HTML 解析）、BigInt（SM2 大数运算）、GRDB（
 - **调试产物里的 `DdddOcr.mlmodelc` 可能残留旧格式文件**：coremlc 不清理输出目录，换过模型格式后旧的 `model.espresso.*`（54 MB）还留在里面，本机 Debug 包因此虚大。量 App / 模型体积以 CI 的干净构建为准，或先删掉产物里的 `DdddOcr.mlmodelc` 再编
 - **在 Xcode 之外改 `project.pbxproj` 后，Xcode 会重新载入工程并取消正在进行的构建**，`xcode_BuildProject` 报「The build was cancelled by a user interaction in Xcode」。紧跟在改工程文件之后出现时重试一次即可；不是这种情形才是用户真的点了停止
 - Xcode 重启或重开工程后 `workspaceIdentifier` 会变，旧的报 Unknown workspace identifier：`xcode_XcodeListWorkspaces` 重新取；一个窗口都没有时 `xcode_XcodeOpenWorkspace` 重新打开
+- 用 iOS Simulator 工具（`mcp__Claude_Code_iOS_Simulator__control`）点 List 里的行或按钮时，零时长 tap 常常不响应，带 `duration` 0.3 秒左右才稳（UIScrollView 的触摸延迟）；长按用 1 秒。改设置做验证时可以直接写 App 容器里的偏好 plist（`xcrun simctl spawn booted defaults write <容器>/Library/Preferences/<bundle id> key value`，先 terminate App），验完先备份过的 plist 逐项比对恢复
 - 用 `simctl` 做冷启动验证：`xcrun simctl boot <UDID>` → `simctl install` 构建产物 → `simctl openurl <UDID> bugaoshan://open/<Dock id>`（App 没在运行时会冷启动并直达该页）。配合 `simctl io <UDID> recordVideo` + ffmpeg 拆帧，能看页面出现的第一帧有没有内容（成绩 / 计划完成度 / 体测的本地快照就是这样验的）

@@ -65,7 +65,7 @@ struct CourseEditPage: View {
         } else {
             // 颜色在构造时就定下，新建时随机取一个课表里其他课程都没用的颜色
             // （实测新建模式在 onAppear 里再赋值，色板不显示选中圈）
-            draft.colorValue = CourseColorPalette.pick(avoiding: provider.courses.map(\.colorValue))
+            draft.colorValue = CourseColorPalette.pick(avoiding: provider.courses.map(\.colorValue), scheme: .current)
             draft.endWeek = min(draft.endWeek, max(config.totalWeeks, 1))
         }
         initialDraft = draft
@@ -300,11 +300,13 @@ struct CourseEditPage: View {
     /// 课程色板；当前/原来的颜色不在色板里（旧版配色、分享导入、同名课程的颜色）时放在最前，保持选中可见
     private var swatches: [Int] {
         var extras: [Int] = []
+        // 列的是当前选中的色板（「课程样式 → 配色色板」）
+        let palette = CourseColorScheme.current.colors
         for color in [initialDraft.colorValue, draft.colorValue]
-        where !CourseColorPalette.colors.contains(color) && !extras.contains(color) {
+        where !palette.contains(color) && !extras.contains(color) {
             extras.append(color)
         }
-        return extras + CourseColorPalette.colors
+        return extras + palette
     }
 
     private var colorPicker: some View {
@@ -460,7 +462,7 @@ struct ImportScheduleSheet: View {
         // 自动判别：教务原始 JSON（含 xkxx）vs 分享文件 JSON（含 config/courses）
         if trimmed.contains("xkxx") {
             do {
-                let parsed = try JwxtParser.parse(jsonString: trimmed)
+                let parsed = try JwxtParser.parse(jsonString: trimmed, colorScheme: .current)
                 var config = parsed.suggestedConfig
                 config.id = String(Int(Date().timeIntervalSince1970 * 1000))
                 let now = BeijingTime.calendar.dateComponents([.month, .day], from: Date())
@@ -609,7 +611,7 @@ struct OnlineImportPage: View {
             phase = .importing(current: index + 1, total: selected.count)
             do {
                 let json = try await api.fetchJwxtSchedule(planCode: semester.value)
-                let parsed = try JwxtParser.parse(jsonString: json)
+                let parsed = try JwxtParser.parse(jsonString: json, colorScheme: .current)
                 var config = parsed.suggestedConfig
                 config.id = String(Int(Date().timeIntervalSince1970 * 1000))
                 let cleanLabel = JwxtParser.cleanSemesterLabel(semester.label)

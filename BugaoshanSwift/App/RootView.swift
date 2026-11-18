@@ -24,6 +24,9 @@ struct RootView: View {
         }
         .tint(config.themeColor ?? Color.accentColor)
         .modifier(FontScaleModifier(scale: config.dynamicTypeSize))
+        // 外观模式设到窗口上（见 AppearanceMode.apply）；onAppear 在首帧渲染前执行，冷启动不闪
+        .onAppear { config.appearanceMode.apply() }
+        .onChange(of: config.appearanceMode) { _, mode in mode.apply() }
         .sheet(isPresented: $showLogin) {
             NavigationStack {
                 ScuLoginPage()

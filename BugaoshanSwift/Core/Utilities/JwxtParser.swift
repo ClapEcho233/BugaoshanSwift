@@ -25,8 +25,9 @@ enum JwxtParser {
         }
     }
 
-    /// 解析教务 xkxx JSON（教务处导出 / zhjw 在线接口同形状）
-    static func parse(jsonString: String) throws -> ParseResult {
+    /// 解析教务 xkxx JSON（教务处导出 / zhjw 在线接口同形状）。
+    /// `colorScheme`：给课程取色用的色板，App 里传用户选的 `CourseColorScheme.current`
+    static func parse(jsonString: String, colorScheme: CourseColorScheme = .standard) throws -> ParseResult {
         guard let data = jsonString.data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let xkxx = root["xkxx"] as? [[String: Any]] else {
@@ -35,7 +36,7 @@ enum JwxtParser {
 
         var courses: [Course] = []
         // 同名课共用一色，不同课程随机取不重复的颜色
-        var colors = CourseColorAssigner()
+        var colors = CourseColorAssigner(scheme: colorScheme)
         for entry in xkxx {
             // 外层 map 每个 key 都是一门课（Dart courseMap.forEach 语义），逐个遍历
             for courseMapAny in entry.values {
