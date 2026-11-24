@@ -46,7 +46,7 @@ final class PersonalizationTests: XCTestCase {
         config.homeSectionOrder = [.calendar, .exams, .balance]
         config.hiddenHomeSections = [.exams]
         config.hiddenHomeBalanceKinds = [.network, .ac]
-        config.hiddenCampusIds = ["zhidao", "zysc"]
+        config.hiddenCampusIds = ["chingao", "zysc"]
         config.backgroundImageBlur = 8
         config.backgroundImageAlignment = .top
         config.backgroundImageOnHome = true
@@ -58,7 +58,7 @@ final class PersonalizationTests: XCTestCase {
         XCTAssertEqual(reloaded.homeSectionOrder, [.calendar, .exams, .balance])
         XCTAssertEqual(reloaded.visibleHomeSections, [.calendar, .balance])
         XCTAssertEqual(reloaded.hiddenHomeBalanceKinds, [.network, .ac])
-        XCTAssertEqual(reloaded.hiddenCampusIds, ["zhidao", "zysc"])
+        XCTAssertEqual(reloaded.hiddenCampusIds, ["chingao", "zysc"])
         XCTAssertEqual(reloaded.backgroundImageBlur, 8)
         XCTAssertEqual(reloaded.backgroundImageAlignment, .top)
         XCTAssertTrue(reloaded.backgroundImageOnHome)

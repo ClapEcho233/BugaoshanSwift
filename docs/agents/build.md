@@ -4,7 +4,7 @@
 
 ## 构建与测试
 
-Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行一律使用 xcode MCP 工具（`mcp__xcode` 命名空间），禁止使用 `xcodebuild` CLI**（本机 xcode-select 指向 CommandLineTools，CLI 跑不起来）：
+Xcode 27.2，模拟器测试（首选 iPhone 18 Pro，iOS 27.2）。**构建/测试/运行一律使用 xcode MCP 工具（`mcp__xcode` 命名空间），禁止使用 `xcodebuild` CLI**（本机 xcode-select 指向 CommandLineTools，CLI 跑不起来）：
 
 - 编译：`xcode_BuildProject`（失败时用 `xcode_GetBuildLog` 取日志）
 - 单元测试（改代码后必须跑，至少跑受影响模块的测试）：`xcode_RunAllTests`
@@ -20,6 +20,8 @@ Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。**构建/测试/运行�
 - **本机 Xcode 已设为 Run 时不拉起 Device Hub**（2026-10-22 用户要求：每次 Run 都把 Device Hub 切到前台、打断手头的事）：`defaults write com.apple.dt.Xcode DVTiPhoneSimulatorAlwaysLaunchInCoreSimulatorSession -bool YES`。Xcode 27 的 `bootSyncForLaunchSession` 在非测试 Run 时以「激活」方式打开 Device Hub，没有「只打开不激活」的选项；该键让 Run 改走无界面的 CoreSimulator 会话，App 照常装进模拟器运行，`simctl`/`DeviceInteraction*` 截图与交互不受影响。Device Hub 不会再自动出现，要看画面手动打开（开着时 Run 也不会再把它切到前台）。**不要删掉这个键**；测试 Run 原本就不拉起 Device Hub（`IDELaunchSimulatorApplicationForTestSessions` 默认关）
 - 要看依赖服务端数据才出现的界面（如主页考试卡片），可临时改模拟器里 App 的本地缓存再启动：`xcrun simctl spawn booted defaults write <App 数据容器>/Library/Preferences/io.github.ClapEcho233.BugaoshanSwift <key> -data <hex>`——domain 必须写容器 plist 的路径（容器用 `xcrun simctl get_app_container booted <bundle id> data` 取），只写 bundle id 会落到模拟器共享域、App 读不到；验完写回原值
 - 模拟器里常驻用户本人的真实登录态与真实守护服务器配对：验证时不要点断开/删除数据/上传凭据等会改服务端或清令牌的操作；要测其他状态换一台干净模拟器（需用户授权访问）或用 `#Preview`。守护改为设备密钥协商后（2026-10-17），新版 App 首次启动会删除 Keychain 里作废的旧 `guardian_token` 并显示「原配对令牌已失效」——主模拟器装新版前先征得用户同意（服务器未升级时装上即断开旧连接）
+- **`xcode_RunAllTests` / `RunSomeTests` 的 MCP 请求约 60 秒超时，超时即取消本次测试**（2026-11-23 实测：结果包 0 项、会话日志 `Testing was canceled`，调试器里 App 显示 stopped）。新建或刚升级的模拟器第一次跑要先装 App（约 20 秒）再启动，撑不到测试开始；先 `xcrun simctl bootstatus <UDID> -b` 等设备启动完，超时一次后直接重跑（App 已装好，第二次 471 项在超时内跑完）
+- **模拟器运行时**（2026-11-23）：Xcode 升到 27.2 后本机 iOS 27.0 运行时没了（设备全显示 `runtime profile not found`，运行目标里没有模拟器）。用户授权后用 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -downloadPlatform iOS` **只下载运行时**（不是拿 CLI 构建），再 `simctl upgrade <UDID> com.apple.CoreSimulator.SimRuntime.iOS-27-2` 把原 iPhone 18 Pro 升到 27.2，App 数据与登录态保留（首次启动数据迁移约 90 秒）。坑：装运行时会自动建一整套默认设备，其中同名的 iPhone 18 Pro 会被 Xcode 按名字选中；该命令下完一个运行时还会接着下第二个构建号，用不上可以取消。按用户要求本机只留这一台 iPhone 18 Pro（`299F2297…`），别的模拟器都删了
 
 - 导出 IPA 给用户自签（2026-10-18 实测）：`BuildProject` 用 scheme Run 动作的配置（默认 Debug），要 Release 就临时把 `xcshareddata/xcschemes/BugaoshanSwift.xcscheme` 里 `LaunchAction` 的 `buildConfiguration` 改成 `Release`（先备份）。Xcode 重载 scheme 时会把运行目标重置回模拟器，所以改完再 `XcodeSwitchRunDestination("Any iOS Device (arm64)")`、再编译。冷编 Release 时依赖包做全模块优化，会撞上 MCP 请求超时、构建被取消，但已编好的部分有缓存，重试一两次就能编完。产物在 DerivedData `Build/Products/Release-iphoneos/BugaoshanSwift.app`，复制到 `Payload/` 后 `zip -qry X.ipa Payload`，放在 `build/`（未入库）。完成后恢复 scheme 文件与 iPhone 18 Pro 运行目标。签名是免费团队的开发证书（含 `get-task-allow`），用户会自己重签。重签工具若改 App Group，主 App 会退回到 Application Support 存库（`DatabaseService.databaseURL`），不会崩，但小组件读不到数据
 

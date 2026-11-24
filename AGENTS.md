@@ -30,7 +30,7 @@
 
 ## 构建与测试
 
-Xcode 27.0，模拟器测试（首选 iPhone 18 Pro）。前提：Xcode 已打开本项目；未打开时先 `xcode_XcodeOpenWorkspace` 打开 `BugaoshanSwift.xcodeproj`。
+Xcode 27.2，模拟器测试（首选 iPhone 18 Pro，iOS 27.2）。前提：Xcode 已打开本项目；未打开时先 `xcode_XcodeOpenWorkspace` 打开 `BugaoshanSwift.xcodeproj`。
 
 - 编译：`xcode_BuildProject`（失败时用 `xcode_GetBuildLog` 取日志）
 - 单元测试（改代码后必须跑，至少跑受影响模块的测试）：`xcode_RunAllTests`；只跑一个测试类（更快）：`xcode_RunSomeTests`（`xcode_GetTestList` 查全部用例）
@@ -108,7 +108,7 @@ CourseWidget/             # WidgetKit 小组件（5 个，见 `docs/agents/ui-wi
 | 主页（`Features/Home`） | `ui-home.md` |
 | 课表与课表配色（`Features/Course`） | `ui-course.md` |
 | 学业：成绩、考表、计划完成度、体测（`Features/Academic`） | `ui-academic.md` |
-| 校园：校历、教室查询、校园网设备、第二课堂、志愿四川、知到（`Features/Campus` 下对应目录） | `ui-campus.md` |
+| 校园：校历、教室查询、校园网设备、第二课堂、志愿四川（`Features/Campus` 下对应目录） | `ui-campus.md` |
 | 守护设置、通知（Bark）、校园跑（`Features/Profile` 守护相关、`Features/Campus/Chingao`、`Core/Server`） | `ui-guardian.md` |
 | 小组件（`CourseWidget/`、`WidgetUpdateService`） | `ui-widgets.md` |
 | 服务端（`server/`）、镜像发布与部署、创高协议与排查记录 | `server.md` |

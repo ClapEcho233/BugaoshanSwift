@@ -36,8 +36,6 @@ final class AppEnvironment: ObservableObject {
     let pageSnapshots = PageSnapshotCache()
     /// 电费守护（服务端同步 + 低额推送；未开启时全部行为不变）
     let guardian: GuardianManager
-    /// 知到独立账号：按需恢复本机会话，首次访问前不联网。
-    let zhidao: ZhidaoClient
     /// 跨 tab 跳转：推送点击、小组件、主页「去导入」等要打开的页面（MainTabView 消费后清空）
     @Published var pendingRoute: AppRoute?
 
@@ -124,12 +122,6 @@ final class AppEnvironment: ObservableObject {
             api: CcylApiService(auth: ccylAuth),
             defaults: defaults
         )
-        #if DEBUG
-        // 调试启动参数 -ZhidaoMock：内存会话 + 本地回包，不发请求（见 ZhidaoMock）
-        self.zhidao = ZhidaoMock.client() ?? ZhidaoClient(secure: secure)
-        #else
-        self.zhidao = ZhidaoClient(secure: secure)
-        #endif
 
         // 会话过期 → AuthBus 供根视图弹提示
         Task { [weak bus] in

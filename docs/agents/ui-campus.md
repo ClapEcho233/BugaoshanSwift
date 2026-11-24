@@ -1,4 +1,4 @@
-# UI 约定：校园（校历、教室查询、第二课堂、志愿四川、知到）
+# UI 约定：校园（校历、教室查询、第二课堂、志愿四川）
 
 `AGENTS.md` 的分册（用户已拍板，不要推翻；被否决的方案都写在条目里）。改 `Features/Campus/` 下对应目录前先读。
 
@@ -55,18 +55,6 @@
 - 有意没做：登录后 H5 会按 `skillStatus=1` / `isInsertSchool=1` 跳「填写技能」「完善学校信息」页、并调 `cloudPlatformToDock/loginAfterQueryCloudPlatformInfo` 存 `tempCloudParams`——自动登录一律回首页，不复刻这两步（每次过期重登都被拦去填资料太烦；`tempCloudParams` 在已下载的 chunk 里没找到读取方）
 - 验证：Debug 启动参数 `-ZyscMock expired|rejected|weak|valid`（`ZyscMock`：登录与校验接口换内存桩、预置假证件号只在内存，不读写钥匙串），网页仍是真实站点；`expired` 写进网页的是假 token，H5 自己的接口随后报 401、触发一次浏览中重登，属预期。**不要拿真实或编造的证件号去打真实登录接口**（单端登录会挤掉用户别处的登录；编造的号可能是别人的）。网页登录捕获的提示、真实账号下的整条链路尚未实测，要用户本人用真实账号确认
 
-## 知到（`Features/Campus/Zhidao/`）
+## 知到（已删除）
 
-2026-11-16 用户写好后端（`Core/Integrations/Zhidao/`，协议与边界见 `docs/notes/zhidao-integration.md`）后要求「测试并补充上前端」。前端只接后端已核对的三件事：登录、本人的课程（三份列表）、课堂群签到（位置、手势、二维码）。
-
-- 入口：Dock 项 `zhidao`（「知到」，图标 `tree`——知到的母公司是智慧树，与现有 19 个图标轮廓都不同；绿色 0xFF6FAF4B，邻格考表是粉色），放在校园页「学业」分组末尾。标签是运行时键，字符串目录里已标 manual
-- 页面链：`ZhidaoPage`（登录门 → 我的课程 + 课程群聊 + 在学课程）→ `ZhidaoCoursePage`（课程/群聊头 → 进行中的签到 → 我的考勤三栏 → 签到记录）→ `ZhidaoSignInPage`（类型与状态 → 发起/截止/地点/范围 → 手势盘或定位说明 → 底部通栏主按钮）。登录状态由根页面持有的 `ZhidaoAccount` 在三页间共享：任一页遇到 401（后端已清本机会话）就整条链回到「未登录知到」，在任一页重新登录后各页据 `signInCount` 自动重载。知到是独立账号，**不接 `ScuSessionGate`**，退出统一认证不影响它；退出知到在根页面右上角「…」菜单（常驻，未登录时置灰），二次确认挂在菜单上
-- 登录：sheet 内 Form（手机号/邮箱 + 密码，「登录」在确认位，键盘「前往」同效），不保存密码（后端只存 JWT 会话）。后端抛 `.captchaRequired`（rt.status = -4）时弹**全宽 large sheet** 加载官方 base2 易盾滑块页，文档开始时注入 `window.iOSInfo` + `WebViewJavascriptBridge.callHandler` 转发到 `zhidaoCaptcha` 消息处理者（只认 base2.zhihuishu.com 主框架；非持久数据存储；主框架不许跳出该站）。`verifySuccess` 的 validate 原样带进第二次登录；`verifyClose` = 取消（表单下方提示「已取消安全验证」）；`verifyFailed` 只在 code -100（组件加载失败）时显示错误页，拖错一次易盾会自己刷新。易盾自带的「×」关闭后约 1–2 秒才回调 `verifyClose`（关闭动画结束后），期间 sheet 是白的，属正常
-- **首页三个分区：我的课程 → 课程群聊 → 在学课程**（2026-11-16 用户真实账号反馈「看不到大物」，用户授权后用其登录态发只读请求核对）：在学课程（`getStudyingCourseListV6`）只含共享课，该账号为空；课程群聊（`chatGroupList`）只有一个 AI 课的班级群（用户称「没用的壳」）；**大物、马原在原生「学习」页的另一份列表 `queryStudingListV3` 里**，是知到的知识图谱课（`type=7`，带 `mapUid`/`scMapUid`/`mastery`），没有课堂群。「我的课程」列这份表（已删除的不列），**行不可点**，分区说明写明知识图谱课上课时的互动和签到在知到 App 的课堂页里、这里暂不支持：原生「正在上课」是 `cloudapi.polymas.com/student-app/api/lesson/live/list`（GET 无参数，`data[]` 带课堂 H5 的 `path`），课堂页是 H5、打开时注入一整套用户信息（`baseUuid`、`baseUserId`、学校…），只有上课时才能核对，下次上课时再抓。三份列表并发拉、互不拖累：部分失败时显示其余并在末尾注明，全失败才出错误页。群聊点进去直接按 groupId 查签到，在学课程仍按 recruitId 反查群组
-- 课程页：进行中的签到列表只给 checkId/checkType，所以逐条并发读详情拿状态与截止时间（单条详情失败保留原项，401 才整体失败）。签到页提交或刷新后回调课程页**就地换那一行**（不重拉）；状态变了就标记考勤记录过期，课程页再次出现（`.task` 重跑）时静默重拉记录
-- 签到页：倒计时按服务器时间（`currentTime` 减请求往返中点）每秒刷新，截止后底栏变灰「签到已截止」。手势盘 3×3、点号 1–9 按行排（原生 PCGestureUnlock，tag = 下标 + 1），直接划过中间格点时自动补点（同原生与系统图案锁），至少 4 个点（原生文案「请至少选择4个点」）；画好后要点「提交签到」才提交（原生是画完即本地比对老师手势再提交，我们拿不到也不用老师手势，所以多一步确认，避免误画直接提交）；提交被拒后清空重画。每连上一个点给一下选择触感。位置签到点「定位并签到」时才取一次定位（`QeLocationFetcher`，WGS-84 → GCJ-02 → BD-09，`ZhidaoGeo`），不存位置。结果用 alert：成功带服务端 resultMessage；网络失败时先重读详情，已签到算成功，否则提示「没能确认签到结果」，不自动重放
-- 考勤记录的状态沿用详情的 checkStatus 口径（同一 commonChat/sign 服务、同名字段），只展示 2「已签到」、1「未签到」，其余不展示——**未用真实回包核对**；`checkReason`（老师改状态时选的病假/事假/迟到/早退/缺勤或自填）作副标题。统计三栏的口径同原生「已签到 / 未签到 / 出勤率」
-- 没做：课程列表本地快照（每次进页都要等网络；要做照 `PageSnapshotCache` 接，按 userID 隔离）、三种以外的签到类型（显示「这种签到暂不支持，请在知到 App 中完成」）
-- **二维码签到**（2026-11-16 用户问「动态扫码签到和填动态签到码签到」后要求实现）：知到学生端只有位置、手势、二维码三种，**没有签到码**（多半是学习通的功能）。签到页底栏「扫码签到」→ 全宽 large sheet 扫码页 `ZhidaoQRScannerSheet`：VisionKit `DataScannerViewController` 只认二维码、扫到第一个就停并交回原文；右上角可从相册选二维码截图（Vision，模拟器上 Vision 条码检测器建不起来，退回 CoreImage `CIDetector`）；没有相机权限时给「打开设置」，设备不支持实时扫码（模拟器）时只留相册。签到页拿到原文 → `resolveQRCode`（服务端解析出 signId + expireTime）→ `submitSignIn(.qrCode)`，扫到即提交、不再二次确认（动态码几秒一换，原生也是扫到即提交）；不是签到码 / 别的签到的码 / 已过期都以 alert 告知，此时还没提交。协议与地址见 `docs/notes/zhidao-integration.md`「二维码签到」。相机用途说明已改为「综测拍照签到、知到扫码签到」
-- 验证：Debug 启动参数 `-ZhidaoMock signedOut|ready|expired`（`ZhidaoMock`，`AppEnvironment` 里只在 DEBUG 换掉客户端的构造）：会话只在内存、所有接口回本地桩，不向知到发任何请求。`ready` 两门课，第一门有手势签到（画「Z」= 1235789 才对，其余回手势错误）、位置签到、二维码签到各一个（模拟器没有相机，扫码页在调试场景多一个「模拟扫码（调试）」按钮，交回能解析成本场签到的模拟码）；`signedOut` 第一次登录回 -4 弹真实的易盾页（只看渲染与关闭，**不要代替用户拖滑块**），之后再点登录直接成功；`expired` 课程接口回 401。2026-11-16 在 iPhone 18 Pro 模拟器上三个场景逐页走过；位置签到要给模拟器设个位置（`simctl location <UDID> set 30.6303,104.0836`，测完 `clear`）。**不要拿真实或编造的账号打真实登录接口、不要提交真实签到**，真实联调要用户本人当次授权
-
+- 2026-11-23 用户要求删除知到模块：校园页「学业」里的「知到」入口、`AppEnvironment.zhidao`、页面与单测、Debug 启动参数 `-ZhidaoMock` 都已移除，相机/定位用途说明改回只写综测。持久化配置里残留的 `zhidao`（Dock、校园页隐藏项）读取时按未知 id 丢弃。要恢复从 git 历史 `395f7ec`–`b7265f2` 找回，协议见 `reverse-apis.md`「知到（已删除）」

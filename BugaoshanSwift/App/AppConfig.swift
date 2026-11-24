@@ -266,7 +266,8 @@ final class AppConfig: ObservableObject {
         hiddenHomeSections = Set((defaults.stringArray(forKey: "home_hidden_sections") ?? []).compactMap(HomeSection.init(rawValue:)))
         hiddenHomeBalanceKinds = Set((defaults.stringArray(forKey: "home_hidden_balance_kinds") ?? [])
             .compactMap(HomeBalanceItem.Kind.init(rawValue:)))
-        hiddenCampusIds = Set(defaults.stringArray(forKey: "campus_hidden_ids") ?? [])
+        // 丢掉已下线的功能 id（如已删除的知到），否则「全部显示」会一直可点却没有可恢复的项
+        hiddenCampusIds = Set((defaults.stringArray(forKey: "campus_hidden_ids") ?? []).filter { DockRegistry.item(id: $0) != nil })
         themeColorARGB = defaults.object(forKey: "theme_color_argb") as? Int ?? 0
         fontScale = defaults.string(forKey: "font_scale") ?? ""
         includePrerelease = defaults.bool(forKey: "include_prerelease")
@@ -409,7 +410,6 @@ enum DockRegistry {
         DockItem(id: "fitness_test", label: "体测", icon: "figure.run", accent: 0xFFF27059),
         DockItem(id: "chingao", label: "校园跑", icon: "point.bottomleft.forward.to.point.topright.scurvepath", accent: 0xFF4CB782),
         DockItem(id: "exam_plan", label: "考表", icon: "doc.text", accent: 0xFFE86A92),
-        DockItem(id: "zhidao", label: "知到", icon: "tree", accent: 0xFF6FAF4B),
         DockItem(id: "classroom", label: "教室查询", icon: "door.left.hand.open", accent: 0xFF57A773, shortLabel: "教室"),
         DockItem(id: "network_device", label: "校园网设备", icon: "laptopcomputer.and.iphone", accent: 0xFF5AB8A8, shortLabel: "校园网"),
         DockItem(id: "passpoint", label: "无感认证", icon: "wifi", accent: 0xFF4A9FE0, shortLabel: "无感"),
@@ -454,7 +454,7 @@ enum DockRegistry {
 
     /// 校园页三节分组（顺序即展示顺序）
     static let campusSections: [(title: String, ids: [String])] = [
-        ("学业", ["grades", "ccyl", "qe", "plan_completion", "fitness_test", "chingao", "exam_plan", "zhidao"]),
+        ("学业", ["grades", "ccyl", "qe", "plan_completion", "fitness_test", "chingao", "exam_plan"]),
         ("实用工具", ["classroom", "network_device", "passpoint", "balance_query", "repair",
                       "academic_calendar", "zysc", "leave"]),
     ]

@@ -491,7 +491,7 @@ struct QeSignPage: View {
 
 // MARK: - 定位/相机辅助
 
-/// 一次性定位（CLLocationManager 包装；超时 10s，从真正开始定位时算）。综测、知到位置签到共用
+/// 一次性定位（CLLocationManager 包装；超时 10s，从真正开始定位时算）
 @MainActor
 final class QeLocationFetcher: NSObject, CLLocationManagerDelegate {
 
