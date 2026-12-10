@@ -242,7 +242,10 @@ struct HomeBalanceItem: Identifiable, Equatable {
 
     var id: Kind { kind }
 
-    /// 提醒线：校园卡/电费 10 元（同电费页数字标红线）；网费只提示用完
+    /// 电费读数单位是度，校园卡、网费是元
+    var isElectricity: Bool { kind == .electric || kind == .ac }
+
+    /// 提醒线：校园卡 10 元、电费 10 度（同电费页数字标红线）；网费只提示用完
     var lowThreshold: Double {
         switch kind {
         case .campusCard, .electric, .ac: 10

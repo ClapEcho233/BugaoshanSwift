@@ -692,12 +692,19 @@ private struct HomeBalanceTile: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(verbatim: "¥")
-                            .font(.subheadline.weight(.semibold))
+                        // 校园卡、网费是元（¥ 在前），电费读数是度（单位在后）
+                        if !item.isElectricity {
+                            Text(verbatim: "¥")
+                                .font(.subheadline.weight(.semibold))
+                        }
                         Text(verbatim: String(format: "%.2f", item.amount))
                             .font(.system(.title2, design: .rounded, weight: .bold))
                             .monospacedDigit()
                             .numericChange(item.amount)
+                        if item.isElectricity {
+                            Text("度")
+                                .font(.subheadline.weight(.semibold))
+                        }
                     }
                     .foregroundStyle(item.level == .normal ? Color.primary : Color.red)
                     .lineLimit(1)

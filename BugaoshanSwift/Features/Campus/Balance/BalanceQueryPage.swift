@@ -326,12 +326,13 @@ struct BalanceQueryPage: View {
 
             let consumed = data.consumed
             let price = infos[selectedType]?.price ?? data.records.last?.price ?? 0
+            // 读数单位是度：用量直接取降幅，电费按单价折算
             LabeledContent("期间用量") {
-                Text(verbatim: consumed.map { price > 0 ? String(format: String(localized: "%.2f 度"), $0 / price) : "—" } ?? "—")
+                Text(verbatim: consumed.map { String(format: String(localized: "%.2f 度"), $0) } ?? "—")
                     .monospacedDigit()
             }
             LabeledContent("期间电费") {
-                Text(verbatim: consumed.map { String(format: String(localized: "%.2f 元"), $0) } ?? "—")
+                Text(verbatim: consumed.map { price > 0 ? String(format: String(localized: "%.2f 元"), $0 * price) : "—" } ?? "—")
                     .monospacedDigit()
             }
         } header: {
@@ -348,7 +349,7 @@ struct BalanceQueryPage: View {
         return Section {
             ForEach(visible, id: \.timestamp) { record in
                 LabeledContent {
-                    Text(verbatim: String(format: String(localized: "%.2f 元"), record.balance))
+                    Text(verbatim: String(format: String(localized: "%.2f 度"), record.balance))
                         .monospacedDigit()
                 } label: {
                     Text(verbatim: BeijingTime.format(record.date, pattern: "MM-dd HH:mm"))
@@ -524,7 +525,7 @@ struct BalanceQueryPage: View {
 
 // MARK: - 余额数字（对应 balance_card.dart）
 
-/// 单类余额卡（同主页余额卡的白卡语言）：图标圆底 + 类型名、¥ 圆体大数字（低于 10 元标红）、单价。
+/// 单类余额卡（同主页余额卡的白卡语言）：图标圆底 + 类型名、圆体大数字 + 度（低于 10 度标红）、单价。
 /// 两张并排即类型切换，只做小面积强调：选中的图标圆底实心、类型名着色，不铺色块、不加描边
 ///（选中态铺浅色底 + 描边的版本被评为「大框太丑」）。点未选中的切换，点已选中的重新查询
 ///（同「我的」页校园卡余额，对应 Dart onTap: retry），由页面决定。还没有读数时显示与读数同形的
@@ -601,14 +602,15 @@ private struct BalanceFigure: View {
         }
     }
 
+    /// 读数单位是度（不是元），单位放在数字后面
     private func number(_ balance: Double) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(verbatim: "¥")
-                .font(.title3.weight(.semibold))
             Text(verbatim: String(format: "%.2f", balance))
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .monospacedDigit()
                 .numericChange(balance)
+            Text("度")
+                .font(.title3.weight(.semibold))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
@@ -667,7 +669,7 @@ private struct TrendDisplayData {
     /// 纵轴范围：贴合数据并留边距
     var yDomain: ClosedRange<Double>
 
-    /// 期间用电金额：相邻采样降幅累加，充值不抵扣用电；不足 2 条采样时为 nil
+    /// 期间用电量（度）：相邻采样降幅累加，充值不抵扣用电；不足 2 条采样时为 nil
     var consumed: Double? { BalanceTrendMath.consumption(of: records) }
 }
 
@@ -717,7 +719,7 @@ private struct BalanceTrendChart: View {
                         overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
                     ) {
                         VStack(spacing: 2) {
-                            Text(verbatim: String(format: String(localized: "%.2f 元"), selected.balance))
+                            Text(verbatim: String(format: String(localized: "%.2f 度"), selected.balance))
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
                             Text(verbatim: BeijingTime.format(selected.date, pattern: "MM-dd HH:mm"))

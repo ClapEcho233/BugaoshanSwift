@@ -25,7 +25,7 @@ type Config struct {
 	OCRURL string
 	// PollInterval 轮询间隔（默认 1h，测试可缩短）
 	PollInterval time.Duration
-	// AlertRearmMargin 告警滞回带（回到阈值+该值才重新武装，默认 5 元）
+	// AlertRearmMargin 告警滞回带（回到阈值+该值才重新武装，默认 5 度）
 	AlertRearmMargin float64
 	// SampleRetention 样本保留时长（默认 366 天）
 	SampleRetention time.Duration

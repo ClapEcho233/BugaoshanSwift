@@ -23,7 +23,7 @@ Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → PO
 
 | 类别（`notify.Category`） | 触发 | 实现 |
 |---|---|---|
-| `electricity_low` 余额不足 | 照明/空调低于阈值（滞回，充回阈值 +5 元后重新武装） | `guardian/engine.go` `LowBalanceMessage` |
+| `electricity_low` 余额不足 | 照明/空调低于阈值（滞回，充回阈值 +5 度后重新武装） | `guardian/engine.go` `LowBalanceMessage` |
 | `electricity_guard` 守护异常 | 连续 3 次查询失败、登录链降级、恢复 | `guardian/engine.go` |
 | `course` 上课提醒 | 上课前 N 分钟（默认 15，1...120） | `courseguard` |
 | `qe_activity` 综测新活动 | 「可参与」列表出现没见过、报名未截止的活动；多个合并为一条 | `qeguard` |

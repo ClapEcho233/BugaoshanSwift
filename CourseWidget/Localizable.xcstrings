@@ -33,34 +33,34 @@
         }
       }
     },
-    "%@ ¥%@" : {
+    "%@ %@ 度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ¥%2$@"
+            "value" : "%1$@ %2$@ kWh"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ¥%2$@"
+            "value" : "%1$@ %2$@ 度"
           }
         }
       }
     },
-    "%@ ¥%@ · %@ ¥%@" : {
+    "%@ %@ 度 · %@ %@ 度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ¥%2$@ · %3$@ ¥%4$@"
+            "value" : "%1$@ %2$@ kWh · %3$@ %4$@ kWh"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ¥%2$@ · %3$@ ¥%4$@"
+            "value" : "%1$@ %2$@ 度 · %3$@ %4$@ 度"
           }
         }
       }
@@ -109,6 +109,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 夏"
+          }
+        }
+      }
+    },
+    "%@ 度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kWh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 度"
           }
         }
       }
@@ -881,6 +897,22 @@
         }
       }
     },
+    "度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kWh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "度"
+          }
+        }
+      }
+    },
     "座位 %@" : {
       "localizations" : {
         "en" : {
@@ -1617,18 +1649,18 @@
         }
       }
     },
-    "近 7 天用 ¥%@" : {
+    "近 7 天用 %@ 度" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¥%@ used in 7 days"
+            "value" : "%@ kWh used in 7 days"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近 7 天用 ¥%@"
+            "value" : "近 7 天用 %@ 度"
           }
         }
       }
