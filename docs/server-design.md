@@ -66,7 +66,7 @@ audit_log(ts, user_id, event, detail)
 
 - 每用户一个轮询循环：10min ticker + 随机相位（≤5 用户错峰）；失败指数退避至 1h 封顶
 - 会话失效 → 重登（single-flight）；重登 OCR 连续 3 次失败 → 标记 degraded + 推送「需手动处理」
-- 低额告警滞回：armed →(低于阈值)推送→ alerted →(回到阈值+5元)→ armed
+- 低额告警滞回：armed →(低于阈值)推送→ alerted →(回到阈值+5度)→ armed
 - 连续 6 周期（1h）失败推「守护异常」，恢复后推「已恢复」
 
 ## 5. API（v1，业务接口全部需要协商凭证）

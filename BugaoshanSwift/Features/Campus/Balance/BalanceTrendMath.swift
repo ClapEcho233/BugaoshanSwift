@@ -28,7 +28,7 @@ enum BalanceTrendMath {
     /// 充值是瞬时发生的，保留充值前的平台终点，跳变仍落在真实时刻。
     /// 首尾采样始终保留（末段平台画成水平线延伸到最新采样）；
     /// 每次采样都有变化时原样返回，日内用电细节不丢。
-    /// 两次采样的余额差不足 1 分视为未变（余额精确到分，容忍浮点误差）。
+    /// 两次采样的余额差不足 0.01 度视为未变（读数精确到两位小数，容忍浮点误差）。
     static func plotPoints(_ records: [BalanceRecord]) -> [BalanceRecord] {
         guard records.count > 2 else { return records }
         func same(_ a: BalanceRecord, _ b: BalanceRecord) -> Bool {
@@ -47,7 +47,7 @@ enum BalanceTrendMath {
         return points
     }
 
-    /// 期间用电金额：相邻采样的余额降幅累加，余额上升（充值）的区间不计。
+    /// 期间用电量（度）：相邻采样的余额降幅累加，余额上升（充值）的区间不计。
     /// 相比首尾差值，期间充值也能算出实际用电；代价是两次采样之间既充值又用电时
     /// 只看得到净增、这段用电漏计（每小时采样下影响很小）。
     /// 输入为升序采样；少于 2 条无从比较，返回 nil（界面显示「—」）

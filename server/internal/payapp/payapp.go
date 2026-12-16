@@ -82,7 +82,7 @@ func (r RoomInfo) String() string {
 	if r.Type == TypeAC {
 		typeName = "空调"
 	}
-	return fmt.Sprintf("[%s] %s %s 余额 %.2f 元 (电价 %.4f)",
+	return fmt.Sprintf("[%s] %s %s 余额 %.2f 度 (电价 %.4f 元/度)",
 		typeName, r.UnitName, r.RoomNo, r.Balance, r.Price)
 }
 

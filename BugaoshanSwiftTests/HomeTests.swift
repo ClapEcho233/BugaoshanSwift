@@ -189,7 +189,7 @@ final class HomeTests: XCTestCase {
         XCTAssertEqual(items.map(\.kind), [.campusCard, .network, .ac])
         XCTAssertEqual(items.map(\.level), [.low, .depleted, .normal])
         XCTAssertEqual(items[2].updatedAt, ac.date)
-        // 网费只在用完时提示；电费与校园卡同为 10 元提醒线
+        // 网费只在用完时提示；电费 10 度、校园卡 10 元提醒线
         XCTAssertEqual(HomeBalanceItem(kind: .network, amount: 0.5).level, .normal)
         XCTAssertEqual(HomeBalanceItem(kind: .electric, amount: 9.99).level, .low)
         XCTAssertEqual(HomeBalanceItem(kind: .electric, amount: -1).level, .depleted)

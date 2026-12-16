@@ -143,7 +143,7 @@ private struct ElectricityGuardianContent: View {
                 }
                 statCell("提醒阈值") {
                     if status.watchConfigured {
-                        Text("\(Int(status.threshold.rounded())) 元")
+                        Text("\(Int(status.threshold.rounded())) 度")
                             .foregroundStyle(Color.accentColor)
                     } else {
                         Text(verbatim: "—")
@@ -256,7 +256,7 @@ private struct ElectricityGuardianContent: View {
             }
             Stepper(value: $threshold, in: 5...100, step: 5) {
                 LabeledContent("低额提醒阈值") {
-                    Text("\(Int(threshold)) 元")
+                    Text("\(Int(threshold)) 度")
                 }
             }
             if watchState != .synced {
@@ -272,7 +272,7 @@ private struct ElectricityGuardianContent: View {
         } header: {
             StepHeader(title: "房间与提醒", badge: watchBadge)
         } footer: {
-            Text("房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时提醒，充值回到阈值 5 元以上后恢复提醒；提醒经 Bark 推送，在「守护 → 通知」中配置。")
+            Text("房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时提醒，充值回到阈值 5 度以上后恢复提醒；提醒经 Bark 推送，在「守护 → 通知」中配置。")
         }
         .animation(.default, value: watchState)
     }

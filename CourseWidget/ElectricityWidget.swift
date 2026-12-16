@@ -11,10 +11,10 @@ struct ElectricityReading: Hashable {
     /// 近 7 天采样（升序）
     let recent: [BalanceSample]
 
-    /// 余额不足提醒线 10 元（同主页余额卡、电费页数字标红线）
+    /// 余额不足提醒线 10 度（同主页余额卡、电费页数字标红线）
     var isLow: Bool { latest.balance < 10 }
 
-    /// 近 7 天用电金额：相邻采样降幅累加，充值区间不计（同 App 端 BalanceTrendMath.consumption）；
+    /// 近 7 天用电量（度）：相邻采样降幅累加，充值区间不计（同 App 端 BalanceTrendMath.consumption）；
     /// 不足 2 条采样为 nil
     var consumption: Double? {
         guard recent.count >= 2 else { return nil }
@@ -203,7 +203,7 @@ struct ElectricityWidgetView: View {
     }
 }
 
-/// 小尺寸：照明、空调两行（图标圆底 + 名称 + 圆体金额），底部注明读数时间
+/// 小尺寸：照明、空调两行（图标圆底 + 名称 + 圆体读数），底部注明读数时间
 private struct ElectricitySmallView: View {
     let entry: ElectricityEntry
 
@@ -239,7 +239,7 @@ private struct ElectricitySmallView: View {
     }
 }
 
-/// 中尺寸：两列（金额 + 近 7 天趋势线 + 用量），底部房间与读数时间
+/// 中尺寸：两列（读数 + 近 7 天趋势线 + 用量），底部房间与读数时间
 private struct ElectricityMediumView: View {
     let entry: ElectricityEntry
 
@@ -307,7 +307,7 @@ private struct ElectricityMediumView: View {
                 .frame(height: 22)
             Group {
                 if let used = reading.consumption {
-                    Text("近 7 天用 ¥\(amountText(used))")
+                    Text("近 7 天用 \(amountText(used)) 度")
                 } else {
                     Text("近 7 天暂无变化")
                 }
@@ -320,18 +320,18 @@ private struct ElectricityMediumView: View {
     }
 }
 
-/// ¥ + 圆体金额；低于提醒线标红
+/// 圆体读数 + 度（读数单位是度，不是元）；低于提醒线标红
 private struct ElectricityAmount: View {
     let reading: ElectricityReading
     let size: CGFloat
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
-            Text(verbatim: "¥")
-                .font(.system(size: size * 0.6, weight: .semibold, design: .rounded))
             Text(verbatim: amountText(reading.latest.balance))
                 .font(.system(size: size, weight: .bold, design: .rounded))
                 .monospacedDigit()
+            Text("度")
+                .font(.system(size: size * 0.6, weight: .semibold, design: .rounded))
         }
         .foregroundStyle(reading.isLow ? Color.red : Color.primary)
         .lineLimit(1)
@@ -404,7 +404,7 @@ private struct ElectricityRectangularView: View {
                     HStack {
                         reading.kind.title
                         Spacer(minLength: 4)
-                        Text(verbatim: "¥\(amountText(reading.latest.balance))")
+                        Text("\(amountText(reading.latest.balance)) 度")
                             .monospacedDigit()
                     }
                     .font(.caption)
@@ -424,9 +424,9 @@ private struct ElectricityInlineView: View {
             if entry.readings.count >= 2 {
                 let first = entry.readings[0]
                 let second = entry.readings[1]
-                Text("\(first.kind.title) ¥\(amountText(first.latest.balance)) · \(second.kind.title) ¥\(amountText(second.latest.balance))")
+                Text("\(first.kind.title) \(amountText(first.latest.balance)) 度 · \(second.kind.title) \(amountText(second.latest.balance)) 度")
             } else if let reading = entry.readings.first {
-                Text("\(reading.kind.title) ¥\(amountText(reading.latest.balance))")
+                Text("\(reading.kind.title) \(amountText(reading.latest.balance)) 度")
             } else if entry.room == nil {
                 Text("未绑定房间")
             } else {
@@ -465,7 +465,7 @@ private struct ElectricityCircularView: View {
         }
     }
 
-    /// 圆形放不下两位小数：百元以上取整，否则一位小数
+    /// 圆形放不下两位小数：100 以上取整，否则一位小数
     private func compactAmount(_ value: Double) -> String {
         abs(value) >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
     }

@@ -43,7 +43,7 @@ type Engine struct {
 	kek      []byte
 	log      httpclient.Logger
 	interval time.Duration
-	margin   float64 // 告警滞回带（元）
+	margin   float64 // 告警滞回带（度；读数单位是度）
 
 	rootCtx context.Context // Start 时设置；poller 生命周期的根
 
@@ -436,7 +436,7 @@ func (p *poller) evaluateAlert(ctx context.Context, watch *store.Watch, typ int,
 // LowBalanceMessage 低额提醒文案（开发者页推送测试复用同一模板）
 func LowBalanceMessage(typeName string, balance, threshold float64) notify.Message {
 	return notify.Message{Category: notify.ElectricityLow, Title: "电费余额不足",
-		Body: fmt.Sprintf("%s余额 %.2f 元，已低于 %.0f 元，请及时充值。", typeName, balance, threshold)}
+		Body: fmt.Sprintf("%s余额 %.2f 度，已低于 %.0f 度，请及时充值。", typeName, balance, threshold)}
 }
 
 // FailureMessage 连续查询失败提醒文案

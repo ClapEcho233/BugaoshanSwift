@@ -514,16 +514,6 @@
         }
       }
     },
-    "%lld 元" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¥%lld"
-          }
-        }
-      }
-    },
     "%lld 分钟" : {
       "localizations" : {
         "en" : {
@@ -628,6 +618,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "in %lld hr"
+          }
+        }
+      }
+    },
+    "%lld 度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kWh"
           }
         }
       }
@@ -6774,6 +6774,16 @@
         }
       }
     },
+    "度" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kWh"
+          }
+        }
+      }
+    },
     "座位号" : {
       "localizations" : {
         "en" : {
@@ -7628,12 +7638,12 @@
         }
       }
     },
-    "房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时提醒，充值回到阈值 5 元以上后恢复提醒；提醒经 Bark 推送，在「守护 → 通知」中配置。" : {
+    "房间取自「电费查询」页的绑定，点按可前往换绑。余额低于阈值时提醒，充值回到阈值 5 度以上后恢复提醒；提醒经 Bark 推送，在「守护 → 通知」中配置。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The room comes from the Electricity Query page; tap it to change. Alerts fire below the threshold and re-arm after topping up 5 yuan above it. Alerts are sent via Bark; set it up in Guard → Notifications."
+            "value" : "The room comes from the Electricity Query page; tap it to change. Alerts fire below the threshold and re-arm after topping up 5 kWh above it. Alerts are sent via Bark; set it up in Guard → Notifications."
           }
         }
       }
