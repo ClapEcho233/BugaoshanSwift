@@ -1,7 +1,7 @@
 import XCTest
 @testable import BugaoshanSwift
 
-/// 守护服务器抢课（/v1/xk）：字段映射与 CourseGrabCenter 的「运行位置 = 守护服务器」。
+/// 守护服务器抢课（/v1/xk）：字段映射与 CourseGrabCenter 和服务器的同步（服务器是队列的准）。
 /// 字段与服务端 internal/xkguard 一致，改一侧同步另一侧
 @MainActor
 final class CourseGrabRemoteTests: XCTestCase {
@@ -53,13 +53,10 @@ final class CourseGrabRemoteTests: XCTestCase {
         XCTAssertNotEqual(entries[0].id, entries[1].id)
     }
 
-    // MARK: - 运行位置
+    // MARK: - 同步
 
     private func makeCenter(_ remote: FakeGrabRemote?) -> CourseGrabCenter {
-        CourseGrabCenter(
-            api: GrabFakeServer(), ocr: { _ in "ab12" }, cache: nil,
-            setScreenAwake: { _ in }, observeLifecycle: false,
-            remote: { remote })
+        CourseGrabCenter(api: FakeCourseSelectAPI(), ocr: { _ in "ab12" }, cache: nil, remote: { remote })
     }
 
     private func waitFor(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
@@ -73,53 +70,67 @@ final class CourseGrabRemoteTests: XCTestCase {
         GrabTarget(courseId: courseId, term: Self.term, name: courseId, classIds: classIds)
     }
 
-    func testSwitchUploadsLocalQueueThenRunsOnServer() async {
+    func testFirstSyncAdoptsServerQueue() async {
         let remote = FakeGrabRemote()
+        remote.seed([RemoteGrabTarget(target("B1", ["05"]))], running: true, interval: 2)
         let center = makeCenter(remote)
-        center.upsert(target("A1", ["01", "02"]))
-        center.setInterval(2)
-        XCTAssertTrue(remote.puts.isEmpty, "本机模式不上传")
+        XCTAssertFalse(center.synced)
+        await center.refreshRemote()
+        XCTAssertTrue(center.synced)
+        XCTAssertEqual(center.targets.map(\.courseId), ["B1"])
+        XCTAssertEqual(center.interval, 2)
+        XCTAssertTrue(center.isRunning)
+        XCTAssertEqual(center.phase, .running)
+        XCTAssertTrue(remote.puts.isEmpty, "服务器是准：没有本地改动时不上传")
+    }
 
-        center.setLocation(.guardian)
+    func testEditsBeforeFirstSyncWaitForServerState() async {
+        let remote = FakeGrabRemote()
+        remote.seed([RemoteGrabTarget(target("B1", ["05"]))], running: true)
+        let center = makeCenter(remote)
+        center.upsert(target("A1", ["01"]))
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertTrue(remote.puts.isEmpty, "还不知道服务器在不在抢，不上传（否则会把正在跑的抢课停掉）")
+        center.start()
+        XCTAssertFalse(center.isRunning, "同步前不能开始")
+
+        await center.refreshRemote()
         await waitFor { remote.puts.count == 1 }
         XCTAssertEqual(remote.puts[0].targets.map(\.courseId), ["A1"])
-        XCTAssertEqual(remote.puts[0].interval, 2)
-        XCTAssertFalse(remote.puts[0].running)
+        XCTAssertTrue(remote.puts[0].running, "带上服务器此刻的开关")
+    }
+
+    func testStartStopAndServerProgress() async {
+        let remote = FakeGrabRemote()
+        let center = makeCenter(remote)
+        await center.refreshRemote()
+        center.upsert(target("A1", ["01", "02"]))
+        center.setInterval(2)
+        await waitFor { remote.puts.count == 2 }
+        XCTAssertEqual(remote.puts[1].targets.map(\.courseId), ["A1"])
+        XCTAssertEqual(remote.puts[1].interval, 2)
+        XCTAssertFalse(remote.puts[1].running)
 
         center.start()
         XCTAssertTrue(center.isRunning)
-        await waitFor { remote.puts.count == 2 }
-        XCTAssertTrue(remote.puts[1].running)
+        await waitFor { remote.puts.count == 3 }
+        XCTAssertTrue(remote.puts[2].running)
 
         // 服务器抢到了
         remote.finish("A1", classId: "02")
         await center.refreshRemote()
         XCTAssertEqual(center.targets[0].status, .succeeded(classId: "02", at: Date(timeIntervalSince1970: 1_800_000_000)))
+        XCTAssertEqual(center.targets[0].remaining, ["02": 0])
         XCTAssertFalse(center.isRunning)
         XCTAssertEqual(center.displayLog.last?.text, "队列里的课都处理完了，已停止")
         XCTAssertEqual(center.phase, .idle)
     }
 
-    func testSwitchAdoptsServerQueueWhileItRuns() async {
-        let remote = FakeGrabRemote()
-        remote.seed([RemoteGrabTarget(target("B1", ["05"]))], running: true)
-        let center = makeCenter(remote)
-        center.upsert(target("A1", ["01"]))
-        center.setLocation(.guardian)
-        await waitFor { center.targets.map(\.courseId) == ["B1"] }
-        XCTAssertTrue(center.isRunning)
-        XCTAssertEqual(center.phase, .running)
-        XCTAssertTrue(remote.puts.isEmpty, "服务器正在抢时不覆盖它的队列")
-        // 在抢时不能切回本机
-        center.setLocation(.device)
-        XCTAssertEqual(center.location, .guardian)
-    }
-
     func testEditsWhileRequestInFlightAreNotOverwritten() async {
         let remote = FakeGrabRemote()
         let center = makeCenter(remote)
+        await center.refreshRemote()
         center.upsert(target("A1", ["01"]))
-        center.setLocation(.guardian)
         await waitFor { remote.puts.count == 1 }
         // 优先级改了之后才回来的旧状态不覆盖队列
         center.upsert(target("A1", ["02", "01"]))
@@ -127,13 +138,48 @@ final class CourseGrabRemoteTests: XCTestCase {
         XCTAssertEqual(center.targets[0].classIds, ["02", "01"])
         await waitFor { remote.puts.count == 2 }
         XCTAssertEqual(remote.puts[1].targets[0].classIds, ["02", "01"])
+        await center.refreshRemote()
+        XCTAssertEqual(center.targets[0].classIds, ["02", "01"])
     }
 
-    func testWithoutGuardianShowsError() async {
-        let center = makeCenter(nil)
-        center.setLocation(.guardian)
+    func testFailedUploadIsRetriedAndNotOverwritten() async {
+        let remote = FakeGrabRemote()
+        let center = makeCenter(remote)
+        await center.refreshRemote()
+        remote.failPuts = true
+        center.upsert(target("A1", ["01"]))
         await waitFor { center.remoteError != nil }
-        XCTAssertTrue(center.remoteError?.contains("守护") == true)
+        XCTAssertEqual(center.targets.map(\.courseId), ["A1"], "传不上去的改动留在本机")
+
+        remote.failPuts = false
+        await center.refreshRemote()
+        XCTAssertEqual(center.targets.map(\.courseId), ["A1"], "服务器的旧队列不覆盖没传上去的改动")
+        await waitFor { remote.puts.contains { $0.targets.map(\.courseId) == ["A1"] } }
+        await waitFor { center.remoteError == nil }
+    }
+
+    func testFailedStartRevertsButton() async {
+        let remote = FakeGrabRemote()
+        let center = makeCenter(remote)
+        await center.refreshRemote()
+        center.upsert(target("A1", ["01"]))
+        await waitFor { remote.puts.count == 1 }
+        remote.failPuts = true
+        center.start()
+        XCTAssertTrue(center.isRunning)
+        await waitFor { !center.isRunning }
+        XCTAssertNotNil(center.remoteError)
+    }
+
+    func testWithoutGuardianStaysUnsynced() async {
+        let center = makeCenter(nil)
+        center.upsert(target("A1", ["01"]))
+        await center.refreshRemote()
+        XCTAssertFalse(center.synced)
+        XCTAssertNil(center.remoteError, "没连守护时页面另有提示，不报同步错误")
+        center.start()
+        XCTAssertFalse(center.isRunning)
+        XCTAssertEqual(center.targets.map(\.courseId), ["A1"])
     }
 }
 
@@ -151,13 +197,20 @@ final class FakeGrabRemote: CourseGrabRemote, @unchecked Sendable {
     private var targets: [RemoteGrabTarget] = []
     private var log: [RemoteGrabLog] = []
     private var putStorage: [Put] = []
+    private var failStorage = false
 
     var puts: [Put] { lock.withLock { putStorage } }
+    /// 上传返回错误（GET 照常）
+    var failPuts: Bool {
+        get { lock.withLock { failStorage } }
+        set { lock.withLock { failStorage = newValue } }
+    }
 
-    func seed(_ targets: [RemoteGrabTarget], running: Bool) {
+    func seed(_ targets: [RemoteGrabTarget], running: Bool, interval: Double = 1) {
         lock.withLock {
             self.targets = targets
             self.running = running
+            self.interval = interval
         }
     }
 
@@ -187,7 +240,8 @@ final class FakeGrabRemote: CourseGrabRemote, @unchecked Sendable {
     }
 
     func updateCourseGrab(targets: [GrabTarget], interval: Double, running: Bool) async throws -> RemoteGrabStatus {
-        lock.withLock {
+        try lock.withLock {
+            if failStorage { throw SCUError.service("服务器出错", statusCode: 500) }
             putStorage.append(Put(targets: targets, interval: interval, running: running))
             self.targets = targets.map(RemoteGrabTarget.init)
             self.interval = interval

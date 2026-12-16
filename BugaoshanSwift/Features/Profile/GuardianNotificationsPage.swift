@@ -308,7 +308,7 @@ struct GuardianNotificationsPage: View {
         } header: {
             Text("选课")
         } footer: {
-            Text("只在选课页把运行位置设为守护服务器时才有；本机抢课不推送。")
+            Text("在选课页开始抢课后，抢课由守护服务器进行，结果经这里推送。")
         }
     }
 }

@@ -180,7 +180,7 @@ struct GrabTargetEditor: View {
     private func loadClasses() async {
         loadError = nil
         do {
-            classes = try await model.search(target.courseId).filter { $0.courseId == target.courseId }
+            classes = try await model.search(CourseQuery(keyword: target.courseId)).filter { $0.courseId == target.courseId }
         } catch {
             loadError = error.localizedDescription
         }

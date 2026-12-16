@@ -7,13 +7,22 @@ protocol CourseSelectAPI: Sendable {
     func fetchPhase() async throws -> CourseSelectPhase
     /// 退课页：退课用的 tokenValue
     func fetchDropPhase() async throws -> CourseSelectPhase
-    /// 课程列表查询（关键字为课程号或课名）；回包同时带已选课程
-    func queryCourses(keyword: String) async throws -> CourseListResult
+    /// 课程列表查询；回包同时带已选课程
+    func queryCourses(_ query: CourseQuery) async throws -> CourseListResult
+    /// 查询条件的下拉选项（开课院系、课程类别）：自由选课页要带培养方案号才有查询表单
+    func fetchQueryOptions(planNumber: String) async throws -> CourseQueryOptions
     /// 选课验证码图片
     func fetchCaptcha() async throws -> Data
     func submit(form: String) async throws -> SubmitResponse
     func queryResult(redisKey: String, courseCount: Int) async throws -> SelectResultStatus
     func drop(form: String) async throws -> DropResponse
+}
+
+extension CourseSelectAPI {
+    /// 只按课程号或课名查（抢课、拉已选课程）
+    func queryCourses(keyword: String) async throws -> CourseListResult {
+        try await queryCourses(CourseQuery(keyword: keyword))
+    }
 }
 
 /// 生产实现：路径与表单见 docs/agents/reverse-apis.md「选课」
@@ -65,9 +74,11 @@ struct ZhjwCourseSelectService: CourseSelectAPI {
         try await withAuthRetry(getClient, invalidate: invalidate, fn)
     }
 
-    private func getPage(_ path: String) async throws -> String {
-        try await run { client in
-            let resp = try await client.send(HTTPRequest(method: "GET", url: Self.url(path), headers: Self.htmlHeaders))
+    private func getPage(_ path: String, referer: String? = nil) async throws -> String {
+        var headers = Self.htmlHeaders
+        if let referer { headers["Referer"] = referer }
+        return try await run { client in
+            let resp = try await client.send(HTTPRequest(method: "GET", url: Self.url(path), headers: headers))
             let body = resp.bodyString
             try ZhjwApiService.checkRateLimit(body)
             try ZhjwApiService.checkSessionExpiry(body: body, statusCode: resp.statusCode)
@@ -97,10 +108,17 @@ struct ZhjwCourseSelectService: CourseSelectAPI {
         CourseSelectParser.phase(try await getPage("/student/courseSelect/quitCourse/index"))
     }
 
-    func queryCourses(keyword: String) async throws -> CourseListResult {
+    func queryCourses(_ query: CourseQuery) async throws -> CourseListResult {
         let body = try await post("/student/courseSelect/freeCourse/courseList",
-                                  form: CourseSelectCodec.queryForm(keyword: keyword))
+                                  form: CourseSelectCodec.queryForm(query))
         return try CourseSelectParser.courseList(body)
+    }
+
+    /// 选课首页里「自由选课」页签的地址带 fajhh；不带方案号时这页没有查询表单（实测）
+    func fetchQueryOptions(planNumber: String) async throws -> CourseQueryOptions {
+        let plan = planNumber.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        let html = try await getPage("/student/courseSelect/freeCourse/index?fajhh=\(plan)&fj=0", referer: Self.indexReferer)
+        return CourseSelectParser.queryOptions(html)
     }
 
     func fetchCaptcha() async throws -> Data {
@@ -156,12 +174,32 @@ struct CourseSelector: Sendable {
         case failed(String, SelectFailureKind)
         /// 提交被受理，但轮询后没在已选课程里找到（附结果说明）
         case unconfirmed(String)
+
+        /// 没选上的原因（选上时是选课状态名）
+        var message: String {
+            switch self {
+            case .selected(let hit): return hit.statusName
+            case .closed(let message), .failed(let message, _): return message
+            case .unconfirmed(let note): return CourseSelector.unconfirmedText(note)
+            }
+        }
     }
 
     enum DropOutcome: Equatable, Sendable {
         case dropped
         case closed(String)
         case failed(String)
+    }
+
+    enum SwapOutcome: Equatable, Sendable {
+        /// 换成了（新班那一条）
+        case swapped(SelectedCourse)
+        /// 原来的班没退掉，什么都没变（closed = 选课未开放）
+        case dropFailed(String, closed: Bool)
+        /// 新班没选上（原因），原来的班已选回
+        case restored(String)
+        /// 新班没选上，原来的班也没选回（原因、选不回的原因）
+        case lost(String, rollback: String)
     }
 
     struct Report<Outcome: Sendable>: Sendable {
@@ -257,6 +295,50 @@ struct CourseSelector: Sendable {
             }
         }
         return Report(outcome: .failed(lastCaptchaMessage, .captcha), selected: nil)
+    }
+
+    /// 当场换班（选课模式）：先退现在的班、再选新班（教务不让同一门课同时选两个班）；新班没选上
+    /// （被拒、出错、未确认都算）就把原来的班选回来，同守护服务器换课的回滚（`xkguard` rollback）。
+    /// 选回放在不继承取消的任务里：退掉的课必须尽力选回
+    func swap(dropping current: SelectedCourse, for target: ClassRef, planNumber: String?) async throws -> Report<SwapOutcome> {
+        let dropped = try await drop(current, planNumber: planNumber)
+        switch dropped.outcome {
+        case .dropped:
+            break
+        case .closed(let notice):
+            return Report(outcome: .dropFailed(notice, closed: true), selected: dropped.selected)
+        case .failed(let message):
+            return Report(outcome: .dropFailed(message, closed: false), selected: dropped.selected)
+        }
+        var latest = dropped.selected
+        let reason: String
+        do {
+            let report = try await select(target, planNumber: planNumber)
+            if let list = report.selected { latest = list }
+            if case .selected(let hit) = report.outcome {
+                return Report(outcome: .swapped(hit), selected: latest)
+            }
+            reason = report.outcome.message
+        } catch {
+            reason = error.localizedDescription
+        }
+        let selector = self
+        do {
+            let back = try await Task { try await selector.select(current.ref, planNumber: planNumber) }.value
+            if let list = back.selected { latest = list }
+            if case .selected = back.outcome {
+                return Report(outcome: .restored(reason), selected: latest)
+            }
+            return Report(outcome: .lost(reason, rollback: back.outcome.message), selected: latest)
+        } catch {
+            return Report(outcome: .lost(reason, rollback: error.localizedDescription), selected: latest)
+        }
+    }
+
+    /// 「提交后没有在已选课程里找到：选课成功！」；结果里没有说明时只说前半句
+    static func unconfirmedText(_ note: String) -> String {
+        let lead = String(localized: "提交后没有在已选课程里找到")
+        return note.isEmpty || note == lead ? lead : String(localized: "提交后没有在已选课程里找到：\(note)")
     }
 
     /// 退一门：取退课页 token → 退课 → 查已选课程确认已不在

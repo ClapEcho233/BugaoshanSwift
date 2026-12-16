@@ -1,8 +1,8 @@
 import Combine
 import Foundation
 
-/// 选课页（及其推入的搜索页、抢课编辑表单）共享的状态：选课是否开放、已选课程、手动选课与退课。
-/// 抢课队列与循环在 App 级的 `CourseGrabCenter`，这里只持有引用
+/// 选课页（及其推入的搜索页、抢课编辑表单）共享的状态：选课是否开放、已选课程、搜课条件、手动选课与退课。
+/// 抢课队列在 App 级的 `CourseGrabCenter`（抢课在守护服务器上跑），这里只持有引用
 @MainActor
 final class CourseSelectModel: ObservableObject {
 
@@ -14,16 +14,24 @@ final class CourseSelectModel: ObservableObject {
     @Published private(set) var loadError: String?
     /// 正在手动选课 / 退课的课堂（id = 课程号_课序号）
     @Published private(set) var busy: Set<String> = []
+    /// 搜课条件与结果排序（离开搜索页再进来时保留）
+    @Published var query = CourseQuery()
+    @Published var sort = CourseResultSort.standard
+    /// 开课院系、课程类别的下拉选项；nil = 还没拿到
+    @Published private(set) var queryOptions: CourseQueryOptions?
+    @Published private(set) var queryOptionsError: String?
 
     let grab: CourseGrabCenter
     private var latestSelectedObserver: AnyCancellable?
+    /// 已选课程的上课时段（键 = 课程号_课序号）：守护服务器带回的已选列表没有时段，从这里补上，撞时间照样能算
+    private var sessionCache: [String: [ClassSession]] = [:]
 
     init(grab: CourseGrabCenter) {
         self.grab = grab
         // 抢课循环每轮都会拿到已选课程：抢到、换课后「已选课程」跟着变
         latestSelectedObserver = grab.$latestSelected
             .compactMap { $0 }
-            .sink { [weak self] latest in self?.selected = latest }
+            .sink { [weak self] latest in self?.adopt(latest) }
     }
 
     enum ActionResult: Equatable {
@@ -51,7 +59,7 @@ final class CourseSelectModel: ObservableObject {
             let latestPhase = try await grab.api.fetchPhase()
             let list = try await grab.api.queryCourses(keyword: CourseSelectCodec.selectedOnlyKeyword)
             phase = latestPhase
-            if let latest = list.selected { selected = latest }
+            if let latest = list.selected { adopt(latest) }
             if case .open(_, let plan) = latestPhase { grab.notePlanNumber(plan) }
             grab.notePlanNumber(list.planNumber)
             loadError = nil
@@ -62,12 +70,59 @@ final class CourseSelectModel: ObservableObject {
         }
     }
 
-    /// 搜索课程（课程号或课名）；回包里的已选课程顺带更新
-    func search(_ keyword: String) async throws -> [OfferedClass] {
-        let result = try await grab.api.queryCourses(keyword: keyword)
-        if let latest = result.selected { selected = latest }
+    /// 按条件搜课（交给教务的条件查，校区、余量等在回包里筛）；回包里的已选课程顺带更新
+    func search(_ query: CourseQuery) async throws -> [OfferedClass] {
+        let result = try await grab.api.queryCourses(query)
+        if let latest = result.selected { adopt(latest) }
         grab.notePlanNumber(result.planNumber)
         return result.classes
+    }
+
+    /// 拉一次下拉选项（拿到后不再拉）。方案号从选课首页或已选课程里取，都没有时先查一次选课首页
+    func loadQueryOptions() async {
+        guard queryOptions == nil else { return }
+        do {
+            var plan = grab.planNumber
+            if plan == nil, case .open(_, let fromPhase) = try await grab.api.fetchPhase() {
+                plan = fromPhase
+                grab.notePlanNumber(fromPhase)
+            }
+            guard let plan, !plan.isEmpty else {
+                queryOptionsError = String(localized: "选课未开放，暂时拿不到开课院系与课程类别")
+                return
+            }
+            let options = try await grab.api.fetchQueryOptions(planNumber: plan)
+            guard !options.departments.isEmpty || !options.categories.isEmpty else {
+                queryOptionsError = String(localized: "教务页面里没有找到开课院系与课程类别")
+                return
+            }
+            queryOptions = options
+            queryOptionsError = nil
+        } catch {
+            queryOptionsError = error.localizedDescription
+        }
+    }
+
+    private func adopt(_ latest: [SelectedCourse]) {
+        selected = Self.fillingSessions(latest, cache: &sessionCache)
+    }
+
+    /// 带时段的记进缓存，不带的（守护服务器带回的）从缓存补
+    nonisolated static func fillingSessions(_ latest: [SelectedCourse], cache: inout [String: [ClassSession]]) -> [SelectedCourse] {
+        latest.map { course in
+            var course = course
+            if course.sessions.isEmpty {
+                course.sessions = cache[course.id] ?? []
+            } else {
+                cache[course.id] = course.sessions
+            }
+            return course
+        }
+    }
+
+    /// 与这个课堂撞时间的已选课程（还没拿到已选课程时为空）
+    func conflicts(of offered: OfferedClass) -> [SelectedCourse] {
+        CourseConflict.conflicts(offered, with: selected ?? [])
     }
 
     /// 已选课程里这门课（任一课序号）
@@ -80,7 +135,7 @@ final class CourseSelectModel: ObservableObject {
         defer { busy.remove(offered.id) }
         do {
             let report = try await grab.selector.select(offered.ref, planNumber: grab.planNumber)
-            if let latest = report.selected { selected = latest }
+            if let latest = report.selected { adopt(latest) }
             let result: ActionResult
             switch report.outcome {
             case .selected(let hit):
@@ -91,7 +146,7 @@ final class CourseSelectModel: ObservableObject {
             case .failed(let message, _):
                 result = .failure(message)
             case .unconfirmed(let note):
-                result = .failure(String(localized: "提交后没有在已选课程里找到：\(note)"))
+                result = .failure(CourseSelector.unconfirmedText(note))
             }
             grab.note(result.succeeded ? .success : .failure,
                       String(localized: "手动选课「\(offered.name)」\(offered.classId) 班：\(result.message)"))
@@ -101,12 +156,47 @@ final class CourseSelectModel: ObservableObject {
         }
     }
 
+    /// 当场换班（选课模式）：退掉现在的班再选新班，没选上自动选回原来的班
+    func swap(_ current: SelectedCourse, to offered: OfferedClass) async -> ActionResult {
+        busy.formUnion([current.id, offered.id])
+        defer { busy.subtract([current.id, offered.id]) }
+        let result: ActionResult
+        let kind: GrabLogEntry.Kind
+        do {
+            let report = try await grab.selector.swap(dropping: current, for: offered.ref, planNumber: grab.planNumber)
+            if let latest = report.selected { adopt(latest) }
+            switch report.outcome {
+            case .swapped(let hit):
+                result = .success(String(localized: "已从 \(current.classId) 班换到「\(offered.name)」\(hit.classId) 班（\(hit.statusName)）"))
+                kind = .success
+            case .dropFailed(let message, let closed):
+                if closed { phase = .closed(notice: message) }
+                result = .failure(closed ? message : String(localized: "没能退掉原来的 \(current.classId) 班：\(message)"))
+                kind = .failure
+            case .restored(let reason):
+                result = .failure(String(localized: "没选上 \(offered.classId) 班：\(reason)。已选回原来的 \(current.classId) 班"))
+                kind = .warning
+            case .lost(let reason, let rollback):
+                result = .failure(String(localized: "没选上 \(offered.classId) 班：\(reason)。原来的 \(current.classId) 班也没能选回：\(rollback)，请尽快重新选课"))
+                kind = .failure
+            }
+        } catch {
+            result = .failure(error.localizedDescription)
+            kind = .failure
+        }
+        // 成功的说明里已有课名与两个班号，失败的说明里没有课名
+        grab.note(kind, result.succeeded
+                  ? String(localized: "手动换班：\(result.message)")
+                  : String(localized: "手动换班「\(offered.name)」：\(result.message)"))
+        return result
+    }
+
     func drop(_ course: SelectedCourse) async -> ActionResult {
         busy.insert(course.id)
         defer { busy.remove(course.id) }
         do {
             let report = try await grab.selector.drop(course, planNumber: grab.planNumber)
-            if let latest = report.selected { selected = latest }
+            if let latest = report.selected { adopt(latest) }
             let result: ActionResult
             switch report.outcome {
             case .dropped:
@@ -135,6 +225,11 @@ enum CourseSelectFormat {
         calendar.locale = .autoupdatingCurrent
         return calendar.shortWeekdaySymbols
     }()
+
+    /// 星期几的短名（教务 skxq：周一 = 1 … 周日 = 7）
+    static func weekday(_ value: Int) -> String {
+        (1...7).contains(value) ? weekdaySymbols[value % 7] : ""
+    }
 
     /// 「周二 1–2 节 · 1-16周 · 江安 综合楼C101」；没有排时间的课（毕业论文等）返回 nil
     static func session(_ session: ClassSession) -> String {

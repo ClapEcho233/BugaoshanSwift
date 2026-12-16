@@ -1,36 +1,26 @@
 import Combine
-import Foundation
 import SwiftUI
-import UIKit
+import Foundation
 
-/// 本机抢课：持有队列、间隔与日志，在前台按间隔一轮轮跑 `CourseGrabEngine`。
+/// 抢课队列：抢课只在守护服务器上跑（CourseGrabRemote，App 关掉、锁屏也照常），这里是队列的编辑方与进度的显示方。
 ///
-/// - App 级单例（`AppEnvironment.courseGrab`）：离开选课页照常跑，回到页面看得到进度
-/// - 运行时保持屏幕常亮；进入后台暂停（iOS 不允许后台常驻，借 beginBackgroundTask 把当前一轮跑完），
-///   回到前台自动继续。要锁屏后继续抢，交给守护服务器
-/// - 队列、间隔、日志存进页面快照（带所属账号）：重启 App 不丢，登出与换账号清空
-/// - 运行位置可选「守护服务器」（CourseGrabRemote）：队列仍在这里编辑，改动整体上传；抢课由服务器跑，
-///   App 关掉、锁屏也照常进行。选课页打开时每 3 秒拉一次服务器状态与日志
+/// - 2026-12-16 用户拍板去掉「本机抢课」：iOS 不许后台常驻，只能前台亮屏抢，没有实际用处
+/// - App 级单例（`AppEnvironment.courseGrab`）
+/// - 队列、间隔、本机记的手动选退课日志存进页面快照（带所属账号）：打开页面先显示上次的，再与服务器同步；登出与换账号清空
+/// - **服务器是队列的准**：每次拿到服务器状态都整体接过它的队列与间隔；本机改了还没传上去（`pendingPush`，
+///   如改动时服务器连不上）就先上传。第一次拿到服务器状态之前不上传：那时还不知道服务器在不在抢，
+///   贸然上传会把服务器上正在跑的抢课停掉
+/// - 选课页打开时每 3 秒拉一次服务器状态与日志
 @MainActor
 final class CourseGrabCenter: ObservableObject {
 
     enum Phase: Equatable {
         case idle
         case running
-        /// 选课未开放（教务原话），低频检查
+        /// 选课未开放（教务原话），服务器低频检查
         case waitingForOpen(String)
         /// 限流 / 网络错误后退避中（原因、这次等几秒）
         case backingOff(String, seconds: Double)
-        /// App 在后台，回到前台继续
-        case suspended
-    }
-
-    /// 抢课在哪儿跑
-    enum RunLocation: String, Codable, Sendable {
-        /// 本机：App 在前台时抢
-        case device
-        /// 守护服务器：App 关掉也照常抢
-        case guardian
     }
 
     struct Snapshot: Codable, Sendable {
@@ -38,12 +28,12 @@ final class CourseGrabCenter: ObservableObject {
         var log: [GrabLogEntry]
         var interval: Double
         var planNumber: String?
-        /// 旧快照没有：按本机
-        var location: RunLocation?
+        /// 本机改动还没传上服务器；旧快照没有这个字段（本机抢课时代的队列）按「要上传」处理
+        var pendingPush: Bool?
     }
 
     @Published private(set) var targets: [GrabTarget] = []
-    /// 时间正序；页面倒序显示
+    /// 本机记的日志（手动选课、退课），时间正序
     @Published private(set) var log: [GrabLogEntry] = []
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var interval: Double = GrabPacing.defaultInterval
@@ -51,54 +41,47 @@ final class CourseGrabCenter: ObservableObject {
     @Published private(set) var lastRoundAt: Date?
     /// 培养方案号（提交表单的 fajhh；从已选课程里取）
     @Published private(set) var planNumber: String?
-    /// 抢课循环最近拿到的已选课程（不持久化；选课页据此刷新）
+    /// 服务器最近拿到的已选课程（不持久化；选课页据此刷新）
     @Published private(set) var latestSelected: [SelectedCourse]?
-    @Published private(set) var location: RunLocation = .device
-    /// 守护服务器是否在抢（运行位置为守护服务器时有意义）
-    @Published private(set) var remoteRunning = false
+    /// 服务器是否在抢
+    @Published private(set) var isRunning = false
     /// 服务器日志（时间正序）
     @Published private(set) var remoteLog: [GrabLogEntry] = []
     /// 最近一次与服务器同步失败的原因（成功后清空）
     @Published private(set) var remoteError: String?
+    /// 这次启动后拿到过服务器状态：之前不知道服务器在不在抢，「开始 / 停止」不可用
+    @Published private(set) var synced = false
 
     let api: any CourseSelectAPI
     let selector: CourseSelector
-    /// Debug 模拟数据（不发请求，页面跳过登录门）
+    /// Debug 模拟数据（不发请求，页面跳过登录门与守护连接门）
     let isMock: Bool
 
     private let cache: PageSnapshotCache?
-    private let setScreenAwake: @MainActor (Bool) -> Void
-    private let sleep: @Sendable (Double) async throws -> Void
-    private let observeLifecycle: Bool
-    /// 守护服务器（未连接时返回 nil；模拟数据模式为 nil）
-    private let remoteProvider: (@MainActor () async -> (any CourseGrabRemote)?)?
+    /// 守护服务器（未连接时返回 nil）
+    private let remoteProvider: @MainActor () async -> (any CourseGrabRemote)?
 
     /// 已加载的快照所属账号
     private var owner: String?
     private var loaded = false
-    private var loopTask: Task<Void, Never>?
-    private var inBackground = false
-    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
-    private var observers: [NSObjectProtocol] = []
+    private var pendingPush = false
     /// 选课页打开时轮询服务器
     private var watchers = 0
     private var pollTask: Task<Void, Never>?
     /// 上传串行：后改的后到
     private var pushTask: Task<Void, Never>?
-    /// 本地改动的代次：轮询结果晚于改动返回时不覆盖队列（只更新状态与日志）
+    /// 已发出、还没回来的上传数：有上传在路上时轮询结果不动队列
+    private var pushesInFlight = 0
+    /// 换账号 / 登出时加一：之前发出的上传回来后不再生效
+    private var generation = 0
+    /// 本地改动的代次：比改动早发出的请求回来时不覆盖队列（只更新状态与日志）
     private var editRevision = 0
 
     static let logLimit = 300
     static let remotePollInterval: Double = 3
 
-    var isRunning: Bool { location == .guardian ? remoteRunning : loopTask != nil }
-    /// 能选「守护服务器」（模拟数据模式不能）
-    var supportsRemote: Bool { remoteProvider != nil }
-    /// 页面显示的日志：守护服务器模式下合并服务器日志与本机记的手动选退课
-    var displayLog: [GrabLogEntry] {
-        guard location == .guardian else { return log }
-        return (log + remoteLog).sorted { $0.at < $1.at }
-    }
+    /// 页面显示的日志：服务器日志与本机记的手动选退课合并
+    var displayLog: [GrabLogEntry] { (log + remoteLog).sorted { $0.at < $1.at } }
     var activeCount: Int { targets.filter(\.status.isActive).count }
 
     init(
@@ -106,29 +89,23 @@ final class CourseGrabCenter: ObservableObject {
         ocr: @escaping @Sendable (Data) async -> String?,
         cache: PageSnapshotCache?,
         isMock: Bool = false,
-        setScreenAwake: @escaping @MainActor (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 },
-        sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         selectorSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        observeLifecycle: Bool = true,
-        remote: (@MainActor () async -> (any CourseGrabRemote)?)? = nil
+        remote: @escaping @MainActor () async -> (any CourseGrabRemote)?
     ) {
         self.remoteProvider = remote
         self.api = api
         self.selector = CourseSelector(api: api, ocr: ocr, sleep: selectorSleep)
         self.cache = cache
         self.isMock = isMock
-        self.setScreenAwake = setScreenAwake
-        self.sleep = sleep
-        self.observeLifecycle = observeLifecycle
-        if observeLifecycle { observeAppLifecycle() }
     }
 
-    /// 正式环境：教务选课接口 + 验证码识别；Debug 启动参数 -CourseSelectMock 换成内存模拟接口
+    /// 正式环境：教务选课接口 + 验证码识别 + 守护服务器；Debug 启动参数 -CourseSelectMock 换成内存模拟接口与模拟服务器
     static func live(zhjwAuth: SsoRelayAuth, cache: PageSnapshotCache, guardian: GuardianManager) -> CourseGrabCenter {
         let ocr: @Sendable (Data) async -> String? = { DdddOcrRecognizer.recognizeRaw(imageData: $0) }
         #if DEBUG
         if let mock = MockCourseSelectAPI.fromLaunchArguments() {
-            return CourseGrabCenter(api: mock, ocr: { _ in "ab12" }, cache: nil, isMock: true)
+            let remote = MockCourseGrabRemote()
+            return CourseGrabCenter(api: mock, ocr: { _ in "ab12" }, cache: nil, isMock: true, remote: { remote })
         }
         #endif
         return CourseGrabCenter(
@@ -151,10 +128,10 @@ final class CourseGrabCenter: ObservableObject {
         log = snapshot.value.log
         interval = GrabPacing.clamp(snapshot.value.interval)
         planNumber = snapshot.value.planNumber
-        location = supportsRemote ? (snapshot.value.location ?? .device) : .device
+        pendingPush = snapshot.value.pendingPush ?? !snapshot.value.targets.isEmpty
     }
 
-    /// 登录到某账号后（含冷启动恢复）：队列属于别的账号就停掉并清空
+    /// 登录到某账号后（含冷启动恢复）：队列属于别的账号就清空
     func accountChanged(to principal: String?) {
         guard let owner, owner != principal else {
             if owner == nil { self.owner = principal }
@@ -164,20 +141,26 @@ final class CourseGrabCenter: ObservableObject {
         self.owner = principal
     }
 
-    /// 登出：停止并清空（快照文件随 PageSnapshotCache.removeAll 删除）
+    /// 登出：清空（快照文件随 PageSnapshotCache.removeAll 删除）
     func reset() {
         clearMemory()
         owner = nil
         loaded = false
     }
 
+    /// 守护服务器上的队列不动（服务器有自己的凭据，换账号时服务器本就不接受别的学号）
     private func clearMemory() {
-        cancelLoop()
-        // 守护服务器上的队列不动（服务器有自己的凭据，换账号时服务器本就不接受别的学号）
         pollTask?.cancel()
         pollTask = nil
-        location = .device
-        remoteRunning = false
+        pushTask?.cancel()
+        pushTask = nil
+        pushesInFlight = 0
+        generation += 1
+        editRevision += 1
+        pendingPush = false
+        synced = false
+        isRunning = false
+        phase = .idle
         remoteLog = []
         remoteError = nil
         targets = []
@@ -191,11 +174,12 @@ final class CourseGrabCenter: ObservableObject {
 
     private func persist() {
         guard let cache else { return }
-        cache.write(Snapshot(targets: targets, log: log, interval: interval, planNumber: planNumber, location: location),
+        cache.write(Snapshot(targets: targets, log: log, interval: interval, planNumber: planNumber,
+                             pendingPush: pendingPush),
                     for: .courseGrab, owner: owner)
     }
 
-    // MARK: - 队列编辑
+    // MARK: - 队列编辑（改动整体上传服务器）
 
     func upsert(_ target: GrabTarget) {
         var target = target
@@ -205,51 +189,53 @@ final class CourseGrabCenter: ObservableObject {
         } else {
             targets.append(target)
         }
-        persist()
-        pushRemote()
+        edited()
     }
 
     func remove(_ courseId: String) {
         targets.removeAll { $0.courseId == courseId }
-        if location == .device, isRunning, activeCount == 0 { stop(String(localized: "队列里没有要抢的课了，已停止")) }
-        persist()
-        pushRemote()
+        edited()
     }
 
     func move(fromOffsets source: IndexSet, toOffset destination: Int) {
         targets.move(fromOffsets: source, toOffset: destination)
-        persist()
-        pushRemote()
+        edited()
     }
 
     /// 「需要处理」或已选上的目标重新开始抢
     func reactivate(_ courseId: String) {
         guard let index = targets.firstIndex(where: { $0.courseId == courseId }) else { return }
         targets[index].status = .active
-        persist()
-        pushRemote()
+        edited()
     }
 
     func setInterval(_ value: Double) {
         interval = GrabPacing.clamp(value)
+        edited()
+    }
+
+    private func edited() {
+        pendingPush = true
         persist()
         pushRemote()
     }
 
     func clearLog() {
         log = []
-        persist()
-        guard location == .guardian else { return }
         remoteLog = []
+        persist()
         Task {
-            guard let service = await remoteProvider?() else { return }
+            guard let service = await remoteProvider() else { return }
             if let status = try? await service.clearCourseGrabLog() { applyRemote(status, revision: editRevision) }
         }
     }
 
-    /// 页面上的手动选课、退课也记进日志
+    /// 页面上的手动选课、退课记进本机日志
     func note(_ kind: GrabLogEntry.Kind, _ text: String) {
-        append(kind, text)
+        let now = Date()
+        log.append(GrabLogEntry(at: now, kind: kind, text: text))
+        if log.count > Self.logLimit { log.removeFirst(log.count - Self.logLimit) }
+        persist()
     }
 
     /// 手动选课、退课后同步方案号
@@ -259,148 +245,20 @@ final class CourseGrabCenter: ObservableObject {
         persist()
     }
 
-    // MARK: - 运行
+    // MARK: - 开始 / 停止
 
     func start() {
-        if location == .guardian {
-            guard !remoteRunning, activeCount > 0 else { return }
-            remoteRunning = true
-            pushRemote(running: true)
-            return
-        }
-        guard loopTask == nil, activeCount > 0 else { return }
-        phase = inBackground ? .suspended : .running
-        append(.info, String(localized: "开始抢课：\(activeCount) 门，间隔 \(Self.formatInterval(interval))"))
-        setScreenAwake(true)
-        loopTask = Task { [weak self] in await self?.runLoop() }
+        guard synced, !isRunning, activeCount > 0 else { return }
+        isRunning = true
+        pendingPush = true
+        pushRemote(running: true)
     }
 
-    func stop(_ reason: String? = nil) {
-        if location == .guardian {
-            guard remoteRunning else { return }
-            remoteRunning = false
-            pushRemote(running: false)
-            return
-        }
-        guard loopTask != nil else { return }
-        cancelLoop()
-        append(.info, reason ?? String(localized: "已停止抢课"))
-    }
-
-    private func cancelLoop() {
-        loopTask?.cancel()
-        loopTask = nil
-        phase = .idle
-        setScreenAwake(false)
-        endBackgroundTask()
-    }
-
-    private func runLoop() async {
-        let engine = CourseGrabEngine(selector: selector)
-        var backoff: Double?
-        var authFailures = 0
-        var closedNotice: String?
-
-        while !Task.isCancelled {
-            if inBackground {
-                phase = .suspended
-                endBackgroundTask()
-                try? await sleep(1)
-                continue
-            }
-
-            var delay = interval
-            do {
-                if closedNotice != nil {
-                    // 未开放时只看选课首页，开放了再查余量
-                    if case .closed(let notice) = try await api.fetchPhase() {
-                        closedNotice = notice
-                        phase = .waitingForOpen(notice)
-                        try? await sleep(GrabPacing.closedCheckInterval)
-                        continue
-                    }
-                    closedNotice = nil
-                    append(.info, String(localized: "选课已开放，继续抢课"))
-                }
-                if phase != .running { phase = .running }
-
-                let output = await engine.round(targets, planNumber: planNumber)
-                guard !Task.isCancelled else { apply(output); break }
-                apply(output)
-                rounds += 1
-                lastRoundAt = Date()
-
-                if let error = output.error { throw error }
-                authFailures = 0
-                backoff = nil
-
-                if let notice = output.closedNotice {
-                    if closedNotice == nil {
-                        append(.warning, String(localized: "选课未开放：\(notice)，每 \(Int(GrabPacing.closedCheckInterval)) 秒检查一次"))
-                    }
-                    closedNotice = notice
-                    phase = .waitingForOpen(notice)
-                    delay = GrabPacing.closedCheckInterval
-                }
-                if activeCount == 0 {
-                    stop(String(localized: "队列里的课都处理完了，已停止"))
-                    break
-                }
-            } catch is CancellationError {
-                break
-            } catch {
-                if let scu = error as? SCUError, scu.isUnauthenticated {
-                    authFailures += 1
-                    if authFailures >= GrabPacing.maxAuthFailures {
-                        Haptics.failure()
-                        stop(String(localized: "登录失效，已停止抢课：\(error.localizedDescription)"))
-                        break
-                    }
-                }
-                let wait = GrabPacing.backoff(after: backoff, interval: interval)
-                backoff = wait
-                delay = wait
-                let reason = error.localizedDescription
-                phase = .backingOff(reason, seconds: wait)
-                // 等待时长只放在状态里：日志里同一个错连着出现时合并成一条
-                append(.warning, String(localized: "\(reason)，自动退避重试"))
-            }
-            try? await sleep(delay)
-        }
-    }
-
-    /// 合并一轮的结果：用户在这一轮期间改过的优先级、换课设置保留，只带回状态与余量
-    private func apply(_ output: CourseGrabEngine.RoundOutput) {
-        if let plan = output.planNumber { planNumber = plan }
-        if let latest = output.selected, latest != latestSelected { latestSelected = latest }
-        for result in output.targets {
-            guard let index = targets.firstIndex(where: { $0.courseId == result.courseId }) else { continue }
-            targets[index].remaining = result.remaining
-            targets[index].checkedAt = result.checkedAt
-            if result.status != .active, targets[index].status == .active {
-                targets[index].status = result.status
-            }
-        }
-        for (kind, text) in output.logs { append(kind, text, persist: false) }
-        if !output.succeeded.isEmpty {
-            Haptics.success()
-        } else if !output.needsAttention.isEmpty {
-            Haptics.failure()
-        }
-        persist()
-    }
-
-    private func append(_ kind: GrabLogEntry.Kind, _ text: String, persist shouldPersist: Bool = true) {
-        let now = Date()
-        // 同一句话连着出现（退避中反复报同一个错）只更新时刻与次数
-        if let last = log.last, last.kind == kind, last.text == text {
-            log[log.count - 1].at = now
-            log[log.count - 1].count += 1
-        } else {
-            log.append(GrabLogEntry(at: now, kind: kind, text: text))
-            if log.count > Self.logLimit { log.removeFirst(log.count - Self.logLimit) }
-        }
-        if shouldPersist { persist() }
+    func stop() {
+        guard synced, isRunning else { return }
+        isRunning = false
+        pendingPush = true
+        pushRemote(running: false)
     }
 
     static func formatInterval(_ seconds: Double) -> String {
@@ -409,46 +267,19 @@ final class CourseGrabCenter: ObservableObject {
             : String(localized: "\(seconds.formatted(.number.precision(.fractionLength(1)))) 秒")
     }
 
-    // MARK: - 守护服务器
-
-    /// 切换运行位置（在抢时不能切）。切到守护服务器：服务器正在抢就接过它的队列，否则上传本机队列
-    func setLocation(_ newValue: RunLocation) {
-        guard newValue != location, !isRunning, newValue == .device || supportsRemote else { return }
-        location = newValue
-        phase = .idle
-        remoteError = nil
-        persist()
-        if newValue == .guardian {
-            Task { await syncOnSwitch() }
-            startPollingIfNeeded()
-        } else {
-            pollTask?.cancel()
-            pollTask = nil
-            remoteLog = []
-            remoteRunning = false
-        }
-    }
-
-    private func syncOnSwitch() async {
-        guard let service = await remoteService() else { return }
-        let revision = editRevision
-        do {
-            let status = try await service.courseGrabStatus()
-            if status.running {
-                applyRemote(status, revision: revision, adopt: true)
-            } else {
-                applyRemote(status, revision: revision)
-                pushRemote()
-            }
-        } catch {
-            remoteError = Self.describe(error)
-        }
-    }
+    // MARK: - 与服务器同步
 
     /// 选课页出现 / 消失：页面打开时轮询服务器
     func watch() {
         watchers += 1
-        startPollingIfNeeded()
+        guard pollTask == nil else { return }
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.refreshRemote()
+                try? await Task.sleep(for: .seconds(Self.remotePollInterval))
+            }
+        }
     }
 
     func unwatch() {
@@ -459,20 +290,9 @@ final class CourseGrabCenter: ObservableObject {
         }
     }
 
-    private func startPollingIfNeeded() {
-        guard pollTask == nil, watchers > 0, location == .guardian else { return }
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self, self.location == .guardian else { return }
-                await self.refreshRemote()
-                try? await Task.sleep(for: .seconds(Self.remotePollInterval))
-            }
-        }
-    }
-
-    /// 拉一次服务器状态（下拉刷新也走这里）
+    /// 拉一次服务器状态（下拉刷新也走这里）。没连守护服务器时什么都不做（页面另有提示）
     func refreshRemote() async {
-        guard location == .guardian, let service = await remoteService() else { return }
+        guard let service = await remoteProvider() else { return }
         let revision = editRevision
         do {
             applyRemote(try await service.courseGrabStatus(), revision: revision)
@@ -482,45 +302,58 @@ final class CourseGrabCenter: ObservableObject {
         }
     }
 
-    private func remoteService() async -> (any CourseGrabRemote)? {
-        guard let service = await remoteProvider?() else {
-            remoteError = String(localized: "未连接守护服务器，请先在「我的 → 守护」中连接")
-            return nil
-        }
-        return service
-    }
-
-    /// 本地改动整体上传（守护服务器模式）；请求体在改动当时就定下，串行发送
+    /// 本地改动整体上传；请求体在改动当时就定下，串行发送。第一次拿到服务器状态前不上传（见类注释）
     private func pushRemote(running: Bool? = nil) {
-        guard location == .guardian else { return }
+        guard synced else { return }
         editRevision += 1
         let revision = editRevision
-        let body = (targets: targets, interval: interval, running: running ?? remoteRunning)
+        let generation = generation
+        let body = (targets: targets, interval: interval, running: running ?? isRunning)
         let previous = pushTask
+        pushesInFlight += 1
         pushTask = Task { [weak self] in
             await previous?.value
-            guard let self, let service = await self.remoteService() else {
-                if running == true { self?.remoteRunning = false }
-                return
+            guard let self else { return }
+            let outcome: Result<RemoteGrabStatus, Error>?
+            if let service = await self.remoteProvider() {
+                do {
+                    outcome = .success(try await service.updateCourseGrab(
+                        targets: body.targets, interval: body.interval, running: body.running))
+                } catch {
+                    outcome = .failure(error)
+                }
+            } else {
+                outcome = nil
             }
-            do {
-                let status = try await service.updateCourseGrab(
-                    targets: body.targets, interval: body.interval, running: body.running)
+            guard generation == self.generation else { return }
+            self.pushesInFlight -= 1
+            switch outcome {
+            case .success(let status):
+                if revision == self.editRevision { self.pendingPush = false }
                 self.applyRemote(status, revision: revision)
-            } catch {
-                self.remoteError = Self.describe(error)
-                if running == true { self.remoteRunning = false }
-                if running == false { self.remoteRunning = true }
+            case .failure(let error) where error is CancellationError:
+                return
+            case .failure(let error):
+                self.pushFailed(Self.describe(error), revision: revision, running: running)
+            case nil:
+                self.pushFailed(String(localized: "未连接守护服务器，请先在「我的 → 守护」中连接"),
+                                revision: revision, running: running)
             }
         }
     }
 
-    /// 合并服务器状态。adopt：整体接过服务器队列；否则只带回各目标的状态与余量，
-    /// 且本地在这次请求之后又改过队列时不动队列（下一次上传会带上改动）
-    private func applyRemote(_ status: RemoteGrabStatus, revision: Int, adopt: Bool = false) {
-        guard location == .guardian else { return }
+    /// 上传失败：改动留在本机（pendingPush），下次拿到服务器状态时重传；「开始 / 停止」没传上去时按钮回到原状态
+    private func pushFailed(_ message: String, revision: Int, running: Bool?) {
+        remoteError = message
+        persist()
+        if let running, revision == editRevision { isRunning = !running }
+    }
+
+    /// 合并服务器状态：状态、日志、已选课程总是带回；队列与开关只在本地没有更新的改动、也没有上传在路上时才动——
+    /// 有还没传上去的改动（第一次同步、上次上传失败）就重传，否则整体接过服务器的队列与间隔
+    private func applyRemote(_ status: RemoteGrabStatus, revision: Int) {
+        synced = true
         remoteError = nil
-        remoteRunning = status.running
         rounds = status.rounds
         lastRoundAt = status.lastRoundDate
         if let selected = status.selected?.map(\.course), selected != latestSelected { latestSelected = selected }
@@ -532,24 +365,22 @@ final class CourseGrabCenter: ObservableObject {
         case (true, "backoff"): .backingOff(status.phaseText ?? "", seconds: status.backoffSeconds ?? 0)
         default: .running
         }
-        if adopt {
-            targets = status.targets.map(\.target)
-            interval = GrabPacing.clamp(status.interval)
-            persist()
+
+        guard revision == editRevision, pushesInFlight == 0 else { return }
+        isRunning = status.running
+        if pendingPush {
+            pushRemote()
             return
         }
-        guard revision == editRevision else { return }
-        var succeeded = false
-        for remote in status.targets {
-            guard let index = targets.firstIndex(where: { $0.courseId == remote.courseId }) else { continue }
-            let newStatus = remote.grabStatus
-            if targets[index].status.isActive, case .succeeded = newStatus { succeeded = true }
-            if targets[index].status != newStatus { targets[index].status = newStatus }
-            let remaining = remote.remaining ?? [:]
-            if targets[index].remaining != remaining { targets[index].remaining = remaining }
-            targets[index].checkedAt = remote.checkedAt.flatMap { $0 > 0 ? RemoteGrabStatus.date($0) : nil }
+        let adopted = status.targets.map(\.target)
+        let newlySucceeded = adopted.contains { remote in
+            guard case .succeeded = remote.status else { return false }
+            return targets.first { $0.courseId == remote.courseId }?.status.isActive == true
         }
-        if succeeded { Haptics.success() }
+        if adopted != targets { targets = adopted }
+        let remoteInterval = GrabPacing.clamp(status.interval)
+        if remoteInterval != interval { interval = remoteInterval }
+        if newlySucceeded { Haptics.success() }
         persist()
     }
 
@@ -558,45 +389,5 @@ final class CourseGrabCenter: ObservableObject {
             return String(localized: "守护服务器版本过旧，不支持抢课，请先更新服务器镜像")
         }
         return error.localizedDescription
-    }
-
-    // MARK: - 前后台
-
-    private func observeAppLifecycle() {
-        let center = NotificationCenter.default
-        observers.append(center.addObserver(
-            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.didEnterBackground() }
-        })
-        observers.append(center.addObserver(
-            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.willEnterForeground() }
-        })
-    }
-
-    private func didEnterBackground() {
-        inBackground = true
-        guard location == .device, isRunning else { return }
-        append(.warning, String(localized: "App 进入后台，抢课暂停；回到前台后继续"))
-        // 正在进行的一轮（可能退了课正要选）借后台时间跑完
-        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "CourseGrab") { [weak self] in
-            MainActor.assumeIsolated { self?.endBackgroundTask() }
-        }
-    }
-
-    private func willEnterForeground() {
-        inBackground = false
-        endBackgroundTask()
-        guard location == .device, isRunning else { return }
-        phase = .running
-        append(.info, String(localized: "回到前台，继续抢课"))
-    }
-
-    private func endBackgroundTask() {
-        guard backgroundTask != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(backgroundTask)
-        backgroundTask = .invalid
     }
 }

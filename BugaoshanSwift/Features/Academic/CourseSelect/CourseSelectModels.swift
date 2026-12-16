@@ -20,8 +20,18 @@ struct ClassSession: Hashable, Codable, Sendable {
     var campus: String
     var building: String
     var room: String
+    /// 上课周次位串（课程列表 skzc / 已选课程 classWeek，实测 24 位，第 1 位 = 第 1 周，「1」有课）；取不到为空
+    var weekMask = ""
 
     var endSection: Int { startSection + max(length, 1) - 1 }
+
+    /// 和另一个时段撞上：同一天、节次有交叠、有共同的上课周（任一方没有周次位串时按撞上算）
+    func overlaps(_ other: ClassSession) -> Bool {
+        guard weekday == other.weekday,
+              startSection <= other.endSection, other.startSection <= endSection else { return false }
+        guard !weekMask.isEmpty, !other.weekMask.isEmpty else { return true }
+        return zip(weekMask, other.weekMask).contains { $0 == "1" && $1 == "1" }
+    }
 }
 
 /// 可选的一个课堂（课程号 + 课序号）
@@ -80,6 +90,8 @@ struct SelectedCourse: Identifiable, Hashable, Codable, Sendable {
     var statusName: String
     /// 培养方案号 programPlanNumber：提交 / 退课表单的 fajhh
     var planNumber: String
+    /// 上课时段（timeAndPlaceList）：用来标出搜到的课与已选课程撞时间。守护服务器带回的已选列表没有这项
+    var sessions: [ClassSession] = []
 
     var id: String { "\(courseId)_\(classId)" }
 }
@@ -93,6 +105,24 @@ struct CourseListResult: Sendable {
     /// 培养方案号：取已选课程里的 programPlanNumber
     var planNumber: String? {
         selected?.lazy.map(\.planNumber).first { !$0.isEmpty }
+    }
+}
+
+/// 选课页的两种模式（用户 2026-12-16：「区分选课模式和抢课模式，预选时没必要用抢课那一套队列逻辑」；
+/// 用户选了页面顶部手动切换、记住上次的选择，默认选课；没有按教务阶段自动切）
+/// - select：直接选课、当场换班，没有抢课队列（预选不限人数、结束后抽签，用不着抢）
+/// - grab：满员的课进队列，交给守护服务器抢（正选、补退选先到先得）
+enum CourseSelectMode: String, CaseIterable, Identifiable, Sendable {
+    case select, grab
+
+    var id: Self { self }
+
+    /// 分段标题与页面标题、「选课」「抢课」按钮同字而英文不同，各用一个键
+    var title: LocalizedStringResource {
+        switch self {
+        case .select: LocalizedStringResource("course_select.mode.select", defaultValue: "选课")
+        case .grab: LocalizedStringResource("course_select.mode.grab", defaultValue: "抢课")
+        }
     }
 }
 
@@ -221,22 +251,28 @@ enum CourseSelectCodec {
         return encode(fields)
     }
 
-    /// 课程列表查询表单：关键字全是数字字母且含数字时按课程号查，否则按课程名（教务是包含匹配）
-    static func queryForm(keyword: String) -> String {
-        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-        let byCourseId = isCourseId(trimmed)
+    /// 课程列表查询表单（字段与自由选课页 guolv() 一致）：关键字全是数字字母且含数字时按课程号查，
+    /// 否则按课程名（教务是包含匹配）；上课时间只在星期与节次都选了时交给教务
+    static func queryForm(_ query: CourseQuery) -> String {
+        let keyword = query.trimmedKeyword
+        let byCourseId = isCourseId(keyword)
+        let slot = query.timeSlot
         return encode([
-            ("kkxsh", ""),
-            ("kch", byCourseId ? trimmed : ""),
-            ("kcm", byCourseId ? "" : trimmed),
-            ("skjs", ""),
-            ("xq", "0"),
-            ("jc", "0"),
-            ("kclbdm", ""),
+            ("kkxsh", query.department),
+            ("kch", byCourseId ? keyword : ""),
+            ("kcm", byCourseId ? "" : keyword),
+            ("skjs", query.trimmedTeacher),
+            ("xq", String(slot?.weekday ?? 0)),
+            ("jc", String(slot?.section ?? 0)),
+            ("kclbdm", query.category),
             ("kclbdm2", ""),
             ("vt", ""),
             ("fj", ""),
         ])
+    }
+
+    static func queryForm(keyword: String) -> String {
+        queryForm(CourseQuery(keyword: keyword))
     }
 
     /// 只拉已选课程：按一个不存在的课程号查，课程为空、回包照样带 yxkclist（实测约 20 KB；
@@ -344,8 +380,64 @@ enum CourseSelectParser {
                 property: text(item["coursePropertiesName"]),
                 statusCode: text(item["selectCourseStatusCode"]),
                 statusName: text(item["selectCourseStatusName"]),
-                planNumber: text(item["programPlanNumber"]))
+                planNumber: text(item["programPlanNumber"]),
+                sessions: selectedSessions(item["timeAndPlaceList"]))
         }
+    }
+
+    /// 已选课程的 timeAndPlaceList（2026-12-16 实测字段：classDay、classSessions 起始节、continuingSession 节数、
+    /// classWeek 周次位串、weekDescription、campusName、teachingBuildingName、classroomName）
+    private static func selectedSessions(_ raw: Any?) -> [ClassSession] {
+        guard let list = raw as? [Any] else { return [] }
+        var sessions: [ClassSession] = []
+        for item in SafeJSON.objectList(list) {
+            let weekday = SafeJSON.int(item["classDay"])
+            let start = SafeJSON.int(item["classSessions"])
+            guard (1...7).contains(weekday), start > 0 else { continue }
+            let session = ClassSession(
+                weekday: weekday,
+                startSection: start,
+                length: max(SafeJSON.int(item["continuingSession"], fallback: 1), 1),
+                weeks: text(item["weekDescription"]),
+                campus: text(item["campusName"]),
+                building: text(item["teachingBuildingName"]),
+                room: text(item["classroomName"]),
+                weekMask: weekMask(item["classWeek"]))
+            if !sessions.contains(session) { sessions.append(session) }
+        }
+        return sessions
+    }
+
+    /// 周次位串只认 0/1，别的（null、空）当作没有
+    private static func weekMask(_ raw: Any?) -> String {
+        let value = text(raw)
+        return !value.isEmpty && value.allSatisfy({ $0 == "0" || $0 == "1" }) ? value : ""
+    }
+
+    /// 自由选课页的「开课院系」「课程类别」下拉框（去掉「全部」）。下拉框缺了就是空数组
+    static func queryOptions(_ html: String) -> CourseQueryOptions {
+        func options(_ name: String) -> [CourseQueryOptions.Option] {
+            guard let block = RegexHelper.firstMatch(
+                #"<select[^>]*name=["']\#(name)["'][^>]*>(.*?)</select>"#, in: html, dotAll: true)?[1] else { return [] }
+            var seen = Set<String>()
+            return RegexHelper.allMatches(#"<option[^>]*value=["']([^"']*)["'][^>]*>(.*?)</option>"#, in: block, dotAll: true)
+                .compactMap { match in
+                    let code = match[1].trimmingCharacters(in: .whitespaces)
+                    let name = decodeEntities(stripTags(match[2]))
+                    guard !code.isEmpty, !name.isEmpty, seen.insert(code).inserted else { return nil }
+                    return CourseQueryOptions.Option(code: code, name: name)
+                }
+        }
+        return CourseQueryOptions(departments: options("kkxsh"), categories: options("kclbdm"))
+    }
+
+    /// 下拉框文字里常见的几个实体
+    static func decodeEntities(_ text: String) -> String {
+        text.replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&amp;", with: "&")
     }
 
     /// 选课首页 / 退课页：有 tokenValue 即开放；否则取提示框原文（实测「对不起，当前为非选课阶段！」）
@@ -465,7 +557,8 @@ enum CourseSelectParser {
             weeks: text(row["zcsm"]),
             campus: text(row["xqm"]),
             building: text(row["jxlm"]),
-            room: text(row["jasm"]))
+            room: text(row["jasm"]),
+            weekMask: weekMask(row["skzc"]))
     }
 
     /// 限制说明：去掉末尾的「;」与空白行，逐行收拢空白

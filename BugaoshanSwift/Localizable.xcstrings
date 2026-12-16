@@ -66,16 +66,16 @@
     },
     "%@ %@ 班" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ 班"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ section %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ 班"
           }
         }
       }
@@ -128,16 +128,16 @@
     },
     "%@ · %@后重试" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$@后重试"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · retrying in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@后重试"
           }
         }
       }
@@ -330,16 +330,16 @@
     },
     "%@ 每 %lld 秒检查一次" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ 每 %2$lld 秒检查一次"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Checking every %lld s."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 每 %2$lld 秒检查一次"
           }
         }
       }
@@ -360,6 +360,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ s"
+          }
+        }
+      }
+    },
+    "%@ 第 %lld 节" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, period %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ 第 %2$lld 节"
           }
         }
       }
@@ -432,16 +448,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@（原因码 %2$@）"
-          }
-        }
-      }
-    },
-    "%@，自动退避重试" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Backing off and retrying."
           }
         }
       }
@@ -762,6 +768,22 @@
         }
       }
     },
+    "%lld 门课程 · %lld 个课堂" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld courses · %2$lld classes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld 门课程 · %2$lld 个课堂"
+          }
+        }
+      }
+    },
     "%lld 间教室" : {
       "localizations" : {
         "en" : {
@@ -784,16 +806,16 @@
     },
     "%lld–%lld 节" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld–%2$lld 节"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Periods %lld–%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld–%2$lld 节"
           }
         }
       }
@@ -902,26 +924,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App Icon"
-          }
-        }
-      }
-    },
-    "App 在后台时不能抢课，回到前台后继续" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grabbing can’t run in the background. It resumes when you return."
-          }
-        }
-      }
-    },
-    "App 进入后台，抢课暂停；回到前台后继续" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The app moved to the background. Grabbing paused until you return."
           }
         }
       }
@@ -1312,19 +1314,87 @@
         }
       }
     },
+    "course_query.campus" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "校区"
+          }
+        }
+      }
+    },
+    "course_query.course" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "课程"
+          }
+        }
+      }
+    },
     "course_select.action" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enroll"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "选课"
           }
+        }
+      }
+    },
+    "course_select.mode.grab" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grab Seats"
+          }
         },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "抢课"
+          }
+        }
+      }
+    },
+    "course_select.mode.select" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enroll"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "选课"
           }
         }
       }
@@ -1469,92 +1539,12 @@
         }
       }
     },
-    "「%@」%@ 班已在已选课程里" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」%2$@ 班已在已选课程里"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” section %@ is already in your selected courses"
-          }
-        }
-      }
-    },
-    "「%@」%@ 班提交后未确认：%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」%2$@ 班提交后未确认：%3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” section %@ submitted but not confirmed: %@"
-          }
-        }
-      }
-    },
-    "「%@」%@ 班有余量 %lld，提交选课" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」%2$@ 班有余量 %3$lld，提交选课"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” section %@ has %lld seats. Submitting."
-          }
-        }
-      }
-    },
-    "「%@」%@ 班没选上：%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」%2$@ 班没选上：%3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” section %@ wasn’t selected: %@"
-          }
-        }
-      }
-    },
     "「%@」及其中的全部课程都会被删除，且无法恢复。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” and all of its courses will be deleted. This can’t be undone."
-          }
-        }
-      }
-    },
-    "「%@」已停止：%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "「%1$@」已停止：%2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” stopped: %@"
           }
         }
       }
@@ -1759,6 +1749,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Class Reminders"
+          }
+        }
+      }
+    },
+    "上课教师" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instructor"
           }
         }
       }
@@ -1997,6 +1997,26 @@
         }
       }
     },
+    "不与已选冲突" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Conflicts"
+          }
+        }
+      }
+    },
+    "不与已选课程冲突" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Conflicts with Enrolled Courses"
+          }
+        }
+      }
+    },
     "不保存" : {
       "localizations" : {
         "en" : {
@@ -2111,6 +2131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不高山下"
+          }
+        }
+      }
+    },
+    "与%@时间冲突" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time conflict with %@"
           }
         }
       }
@@ -2472,6 +2502,22 @@
         }
       }
     },
+    "从 %@ 班换到 %@ 班？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch from class %1$@ to class %2$@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "从 %1$@ 班换到 %2$@ 班？"
+          }
+        }
+      }
+    },
     "从 Dock 移除" : {
       "localizations" : {
         "en" : {
@@ -2671,16 +2717,26 @@
     },
     "余量 %lld / %lld" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld seats left"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "余量 %1$lld / %2$lld"
           }
-        },
+        }
+      }
+    },
+    "余量从多到少" : {
+      "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld of %lld seats left"
+            "value" : "Most Open Seats"
           }
         }
       }
@@ -2841,6 +2897,22 @@
         }
       }
     },
+    "先退掉现在的 %@ 班，再选 %@ 班；没选上会自动选回原来的班。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drops your current class %1$@, then enrolls in class %2$@. If that fails, your original class is re-enrolled automatically."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "先退掉现在的 %1$@ 班，再选 %2$@ 班；没选上会自动选回原来的班。"
+          }
+        }
+      }
+    },
     "全选" : {
       "localizations" : {
         "en" : {
@@ -2963,6 +3035,16 @@
         }
       }
     },
+    "全部类别" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Categories"
+          }
+        }
+      }
+    },
     "全部级别" : {
       "localizations" : {
         "en" : {
@@ -2979,6 +3061,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All Ability Types"
+          }
+        }
+      }
+    },
+    "全部院系" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Departments"
           }
         }
       }
@@ -3871,6 +3963,16 @@
         }
       }
     },
+    "去掉条件：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove condition: %@"
+          }
+        }
+      }
+    },
     "去登录" : {
       "localizations" : {
         "en" : {
@@ -4257,16 +4359,6 @@
         }
       }
     },
-    "只在选课页把运行位置设为守护服务器时才有；本机抢课不推送。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only when Course Selection runs on the guard server. Grabbing on this iPhone sends no notifications."
-          }
-        }
-      }
-    },
     "只查询创高运动列表并补传失败的传感器数据，不会重新提交成绩。" : {
       "localizations" : {
         "en" : {
@@ -4293,6 +4385,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only checks the Chingao run list and never resubmits. If the result is unknown, check first before starting another run."
+          }
+        }
+      }
+    },
+    "只看有余量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only With Open Seats"
           }
         }
       }
@@ -4379,6 +4481,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Available"
+          }
+        }
+      }
+    },
+    "可只输一部分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partial name is fine"
           }
         }
       }
@@ -4542,16 +4654,6 @@
         }
       }
     },
-    "回到前台，继续抢课" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back in the foreground. Grabbing resumed."
-          }
-        }
-      }
-    },
     "回到本周" : {
       "localizations" : {
         "en" : {
@@ -4690,6 +4792,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import Online"
+          }
+        }
+      }
+    },
+    "在结果中筛选" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter Results"
+          }
+        }
+      }
+    },
+    "在选课页开始抢课后，抢课由守护服务器进行，结果经这里推送。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once you start grabbing on the Course Selection page, the guard server does the grabbing and sends the results here."
           }
         }
       }
@@ -5022,6 +5144,26 @@
         }
       }
     },
+    "学分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits"
+          }
+        }
+      }
+    },
+    "学分从高到低" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most Credits"
+          }
+        }
+      }
+    },
     "学号" : {
       "localizations" : {
         "en" : {
@@ -5238,16 +5380,6 @@
         }
       }
     },
-    "守护服务器" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guard Server"
-          }
-        }
-      }
-    },
     "守护服务器抢到课、需要处理或登录失效停止" : {
       "localizations" : {
         "en" : {
@@ -5270,16 +5402,16 @@
     },
     "守护服务器每 %@查一次队列里 %lld 门课的余量，有余量就自动提交。App 关掉、锁屏也照常进行，抢到或需要处理时经 Bark 推送。" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "守护服务器每 %1$@查一次队列里 %2$lld 门课的余量，有余量就自动提交。App 关掉、锁屏也照常进行，抢到或需要处理时经 Bark 推送。"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every %@, the guard server checks seats for the %lld courses in the queue and submits as soon as one frees up. It keeps going with the app closed or the phone locked, and notifies you through Bark when it gets a course or needs attention."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "守护服务器每 %1$@查一次队列里 %2$lld 门课的余量，有余量就自动提交。App 关掉、锁屏也照常进行，抢到或需要处理时经 Bark 推送。"
           }
         }
       }
@@ -5300,16 +5432,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The guard server is too old to support this feature. Update the server image."
-          }
-        }
-      }
-    },
-    "守护服务器用你的统一认证账号抢课，App 关掉、锁屏也照常进行；抢到或需要处理时经 Bark 推送（「我的 → 守护 → 通知 → 选课」）。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The guard server grabs courses with your Unified Identity account and keeps going with the app closed or the phone locked. It notifies you through Bark when it gets a course or needs attention (Profile → Guard → Notifications → Course Selection)."
           }
         }
       }
@@ -6068,6 +6190,22 @@
         }
       }
     },
+    "已从 %@ 班换到「%@」%@ 班（%@）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched from class %1$@ to “%2$@” class %3$@ (%4$@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "已从 %1$@ 班换到「%2$@」%3$@ 班（%4$@）"
+          }
+        }
+      }
+    },
     "已保存" : {
       "localizations" : {
         "en" : {
@@ -6106,16 +6244,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已借用"
-          }
-        }
-      }
-    },
-    "已停止抢课" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stopped grabbing"
           }
         }
       }
@@ -6298,16 +6426,16 @@
     },
     "已查 %lld 轮 · 每 %@一轮" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "已查 %1$lld 轮 · 每 %2$@一轮"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld rounds · one every %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "已查 %1$lld 轮 · 每 %2$@一轮"
           }
         }
       }
@@ -6454,6 +6582,16 @@
         }
       }
     },
+    "已设的条件只在查到的结果里筛。还要输入课程号或课程名，或在高级搜索里选开课院系、课程类别、上课教师、星期和节次。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The conditions you set only filter search results. Also enter a course number or name, or pick a department, category, instructor, or day and period in Advanced Search."
+          }
+        }
+      }
+    },
     "已跳过" : {
       "localizations" : {
         "en" : {
@@ -6506,48 +6644,16 @@
     },
     "已退掉「%@」%@ 班" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "已退掉「%1$@」%2$@ 班"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dropped “%@” section %@"
           }
-        }
-      }
-    },
-    "已退掉「%@」%@ 班，但没能选回：%@" : {
-      "localizations" : {
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "已退掉「%1$@」%2$@ 班，但没能选回：%3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dropped “%@” section %@ but couldn’t select it back: %@"
-          }
-        }
-      }
-    },
-    "已退掉「%@」%@ 班，选回时出错：%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "已退掉「%1$@」%2$@ 班，选回时出错：%3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dropped “%@” section %@; selecting it back failed: %@"
+            "value" : "已退掉「%1$@」%2$@ 班"
           }
         }
       }
@@ -6574,16 +6680,16 @@
     },
     "已选上「%@」%@ 班（%@）" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "已选上「%1$@」%2$@ 班（%3$@）"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Got “%@” section %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "已选上「%1$@」%2$@ 班（%3$@）"
           }
         }
       }
@@ -6594,22 +6700,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selected"
-          }
-        }
-      }
-    },
-    "已选回「%@」%@ 班" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "已选回「%1$@」%2$@ 班"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-selected “%@” section %@"
           }
         }
       }
@@ -6814,22 +6904,6 @@
         }
       }
     },
-    "开始抢课：%lld 门，间隔 %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "开始抢课：%1$lld 门，间隔 %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Started grabbing: %lld courses, every %@"
-          }
-        }
-      }
-    },
     "开始抢课？" : {
       "localizations" : {
         "en" : {
@@ -6902,6 +6976,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Source Credits"
+          }
+        }
+      }
+    },
+    "开课院系" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Department"
           }
         }
       }
@@ -7680,34 +7764,60 @@
         }
       }
     },
-    "手动退课「%@」%@ 班：%@" : {
+    "手动换班「%@」：%@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "手动退课「%1$@」%2$@ 班：%3$@"
+            "value" : "手动换班「%1$@」：%2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "Manual switch “%1$@”: %2$@"
+          }
+        }
+      }
+    },
+    "手动换班：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual switch: %@"
+          }
+        }
+      }
+    },
+    "手动退课「%@」%@ 班：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Manual drop “%@” section %@: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "手动退课「%1$@」%2$@ 班：%3$@"
           }
         }
       }
     },
     "手动选课「%@」%@ 班：%@" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "手动选课「%1$@」%2$@ 班：%3$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manual selection “%@” section %@: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "手动选课「%1$@」%2$@ 班：%3$@"
           }
         }
       }
@@ -7774,16 +7884,16 @@
     },
     "抢到后先退「%@」%@ 班" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "抢到后先退「%1$@」%2$@ 班"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drops “%@” section %@ first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "抢到后先退「%1$@」%2$@ 班"
           }
         }
       }
@@ -7818,22 +7928,32 @@
         }
       }
     },
-    "抢课已暂停" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grabbing Paused"
-          }
-        }
-      }
-    },
     "抢课日志" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grab Log"
+          }
+        }
+      }
+    },
+    "抢课由你自建的守护服务器进行（App 关掉、锁屏也照常），先在「我的 → 守护」中连接；没连接时队列照样可以编辑。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabbing runs on your self-hosted guard server (it keeps going with the app closed or the phone locked). Connect it first in Me → Guard; you can still edit the queue without it."
+          }
+        }
+      }
+    },
+    "抢课由守护服务器用你的统一认证账号进行，App 关掉、锁屏也照常进行；抢到或需要处理时经 Bark 推送（「我的 → 守护 → 通知 → 选课」）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The guard server grabs courses with your unified identity account and keeps going with the app closed or the phone locked. When it gets a course or needs you, it notifies you through Bark (Me → Guard → Notifications → Course Selection)."
           }
         }
       }
@@ -8186,6 +8306,26 @@
         }
       }
     },
+    "换班失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch Failed"
+          }
+        }
+      }
+    },
+    "换班成功" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched"
+          }
+        }
+      }
+    },
     "换课" : {
       "localizations" : {
         "en" : {
@@ -8196,28 +8336,22 @@
         }
       }
     },
-    "换课成功：退掉「%@」%@ 班，选上「%@」%@ 班" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "换课成功：退掉「%1$@」%2$@ 班，选上「%3$@」%4$@ 班"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swapped: dropped “%@” section %@, got “%@” section %@"
-          }
-        }
-      }
-    },
     "排序" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sort"
+          }
+        }
+      }
+    },
+    "排序：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort: %@"
           }
         }
       }
@@ -8498,6 +8632,16 @@
         }
       }
     },
+    "搜索" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        }
+      }
+    },
     "搜索活动名称" : {
       "localizations" : {
         "en" : {
@@ -8520,6 +8664,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search courses"
+          }
+        }
+      }
+    },
+    "搜索课程直接选课，换班当场退旧选新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search and enroll directly; class switches drop and re-enroll on the spot"
           }
         }
       }
@@ -8686,6 +8840,16 @@
         }
       }
     },
+    "教务多半不让选。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Academic affairs will most likely reject it."
+          }
+        }
+      }
+    },
     "教务数据解析失败：%@" : {
       "localizations" : {
         "en" : {
@@ -8706,6 +8870,16 @@
         }
       }
     },
+    "教务查询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Academic Affairs"
+          }
+        }
+      }
+    },
     "教务请求失败（HTTP %lld）" : {
       "localizations" : {
         "en" : {
@@ -8722,6 +8896,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unexpected schedule data from the academic system (missing xkxx)"
+          }
+        }
+      }
+    },
+    "教务页面里没有找到开课院系与课程类别" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t find departments and categories on the academic affairs page"
           }
         }
       }
@@ -8802,6 +8986,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "教师"
+          }
+        }
+      }
+    },
+    "教师「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instructor “%@”"
           }
         }
       }
@@ -10018,6 +10212,16 @@
         }
       }
     },
+    "有余量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open seats"
+          }
+        }
+      }
+    },
     "有余量时从上往下取第一个；拖动调整优先级。" : {
       "localizations" : {
         "en" : {
@@ -10790,26 +10994,6 @@
         }
       }
     },
-    "本机抢课只在 App 位于前台时进行。连接守护服务器（「我的 → 守护」）后可以交给服务器抢，App 关掉也照常进行。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On this iPhone, grabbing runs only while the app is in the foreground. Connect a guard server (Profile → Guard) to let it grab with the app closed."
-          }
-        }
-      }
-    },
-    "本机抢课只在 App 位于前台时进行；要锁屏后继续抢，把运行位置换成守护服务器。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On this iPhone, grabbing runs only while the app is in the foreground. To keep going with the phone locked, run it on the guard server."
-          }
-        }
-      }
-    },
     "本机的连接已到期，请重新连接。" : {
       "localizations" : {
         "en" : {
@@ -10892,12 +11076,32 @@
         }
       }
     },
+    "查到 %lld 个课堂，都被「在结果中筛选」的条件排除了。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found %lld classes, but the “Filter Results” conditions hid all of them."
+          }
+        }
+      }
+    },
     "查看 %@ 年成绩" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "View %@ scores"
+          }
+        }
+      }
+    },
+    "查看抢课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Grabbing"
           }
         }
       }
@@ -11419,16 +11623,6 @@
         }
       }
     },
-    "正在抢课" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grabbing"
-          }
-        }
-      }
-    },
     "正在提交成绩" : {
       "localizations" : {
         "en" : {
@@ -11595,6 +11789,16 @@
         }
       }
     },
+    "正在读取院系与类别…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading departments and categories…"
+          }
+        }
+      }
+    },
     "正在跑步" : {
       "localizations" : {
         "en" : {
@@ -11645,6 +11849,16 @@
         }
       }
     },
+    "正选与补退选按容量先到先得：满员的课加入队列后，有人退课时自动选上。预选阶段不限人数，切到「选课」直接选即可。左滑移出，长按拖动调整顺序。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular and add/drop enrollment are first come, first served: queued courses are enrolled automatically when someone drops. Pre-selection has no seat limit, so switch to “Enroll” and enroll directly. Swipe left to remove; touch and hold to reorder."
+          }
+        }
+      }
+    },
     "步" : {
       "localizations" : {
         "en" : {
@@ -11661,22 +11875,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cadence doesn't meet the requirement"
-          }
-        }
-      }
-    },
-    "每 %@查一次队列里 %lld 门课的余量，有余量就自动提交。抢课时屏幕保持常亮；App 退到后台会暂停，回到前台继续。" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "每 %1$@查一次队列里 %2$lld 门课的余量，有余量就自动提交。抢课时屏幕保持常亮；App 退到后台会暂停，回到前台继续。"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every %@, checks seats for the %lld courses in the queue and submits as soon as one frees up. The screen stays on while grabbing; it pauses in the background and resumes when you return."
           }
         }
       }
@@ -11827,12 +12025,70 @@
         }
       }
     },
+    "没有符合条件的课程，换个条件试试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No courses match. Try different conditions."
+          }
+        }
+      }
+    },
     "没有预约的活动系列" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Subscribed Series"
+          }
+        }
+      }
+    },
+    "没能退掉原来的 %@ 班：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t drop your original class %1$@: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "没能退掉原来的 %1$@ 班：%2$@"
+          }
+        }
+      }
+    },
+    "没选上 %@ 班：%@。原来的 %@ 班也没能选回：%@，请尽快重新选课" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t enroll in class %1$@: %2$@. Your original class %3$@ couldn’t be re-enrolled either: %4$@. Enroll again as soon as possible."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "没选上 %1$@ 班：%2$@。原来的 %3$@ 班也没能选回：%4$@，请尽快重新选课"
+          }
+        }
+      }
+    },
+    "没选上 %@ 班：%@。已选回原来的 %@ 班" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t enroll in class %1$@: %2$@. Your original class %3$@ was re-enrolled."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "没选上 %1$@ 班：%2$@。已选回原来的 %3$@ 班"
           }
         }
       }
@@ -12143,12 +12399,12 @@
         }
       }
     },
-    "清空抢课日志？" : {
+    "清空日志？" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clear the grab log?"
+            "value" : "Clear Log?"
           }
         }
       }
@@ -12702,16 +12958,6 @@
         }
       }
     },
-    "登录失效，已停止抢课：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign-in expired. Grabbing stopped: %@"
-          }
-        }
-      }
-    },
     "登录失败" : {
       "localizations" : {
         "en" : {
@@ -12775,6 +13021,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登记假期留校"
+          }
+        }
+      }
+    },
+    "直选式课程退掉后名额可能马上被别人选走，选回不一定成功。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seats in direct-enrollment courses may be taken right after you drop, so re-enrolling may not succeed."
           }
         }
       }
@@ -14501,6 +14757,16 @@
         }
       }
     },
+    "考试类型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessment"
+          }
+        }
+      }
+    },
     "联系电话" : {
       "localizations" : {
         "en" : {
@@ -14759,12 +15025,32 @@
         }
       }
     },
+    "至少填一项才能查。星期和节次都选了才交给教务，查的是那一节有课的课堂；只选星期时在查到的结果里筛。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill in at least one to search. A day and a period together go to academic affairs and find classes held in that period; a day alone only filters the results."
+          }
+        }
+      }
+    },
     "色板" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palette"
+          }
+        }
+      }
+    },
+    "节次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period"
           }
         }
       }
@@ -15710,6 +15996,16 @@
         }
       }
     },
+    "课程类别" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category"
+          }
+        }
+      }
+    },
     "课程范围非法：%@" : {
       "localizations" : {
         "en" : {
@@ -16005,16 +16301,16 @@
     },
     "超额 %lld 人 · 容量 %lld" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "超额 %1$lld 人 · 容量 %2$lld"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Over by %lld · capacity %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "超额 %1$lld 人 · 容量 %2$lld"
           }
         }
       }
@@ -16293,12 +16589,12 @@
         }
       }
     },
-    "输入完整的课程号，或课程名的一部分。选课以课程号为准，同名课程请核对课程号。" : {
+    "输入完整的课程号，或课程名的一部分；点搜索框旁的按钮可以按开课院系、课程类别、上课教师、上课时间等条件查。选课以课程号为准，同名课程请核对课程号。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter the full course number or part of the course name. Selection goes by course number, so check it when names repeat."
+            "value" : "Enter a full course number or part of a course name, or tap the button next to the search field to search by department, category, instructor, class time, and more. Enrollment goes by course number, so check it for courses with the same name."
           }
         }
       }
@@ -16389,16 +16685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Running · Last sample %@"
-          }
-        }
-      }
-    },
-    "运行位置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Run On"
           }
         }
       }
@@ -16566,6 +16852,16 @@
         }
       }
     },
+    "这些条件不交给教务，只在查到的课堂里筛。冲突按已选课程的星期、节次和周次比对；同一门课的其他班不算冲突（换班会先退掉原来的）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These conditions only filter the classes found. Conflicts are checked against the days, periods, and weeks of your enrolled courses; other classes of the same course don’t count, since switching drops your current class first."
+          }
+        }
+      }
+    },
     "这台服务器部署时配置的不是当前登录的学号，请核对 setup.sh 中填写的学号" : {
       "localizations" : {
         "en" : {
@@ -16640,6 +16936,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your password was verified when connecting and is stored encrypted on the server, used only to sign in and check your balance. Update it here after changing your password; other devices will then need to reconnect."
+          }
+        }
+      }
+    },
+    "连接守护服务器" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Guard Server"
           }
         }
       }
@@ -16766,22 +17072,6 @@
         }
       }
     },
-    "退掉「%@」失败：%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "退掉「%1$@」失败：%2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t drop “%@”: %@"
-          }
-        }
-      }
-    },
     "退掉「%@」？" : {
       "localizations" : {
         "en" : {
@@ -16824,32 +17114,16 @@
     },
     "选「%@」%@ 班？" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "选「%1$@」%2$@ 班？"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select “%@” section %@?"
           }
-        }
-      }
-    },
-    "选上「%@」%@ 班（%@）" : {
-      "localizations" : {
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "选上「%1$@」%2$@ 班（%3$@）"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Got “%@” section %@ (%@)"
+            "value" : "选「%1$@」%2$@ 班？"
           }
         }
       }
@@ -16967,22 +17241,22 @@
         }
       }
     },
-    "选课已开放，继续抢课" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Course selection is open. Grabbing resumed."
-          }
-        }
-      }
-    },
     "选课开放中" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selection Open"
+          }
+        }
+      }
+    },
+    "选课开放时左滑可以退课，退课前会再确认一次。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While selection is open, swipe left on a course to drop it. You’ll be asked to confirm first."
           }
         }
       }
@@ -16997,6 +17271,26 @@
         }
       }
     },
+    "选课方式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enrollment Mode"
+          }
+        }
+      }
+    },
+    "选课日志" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enrollment Log"
+          }
+        }
+      }
+    },
     "选课未开放" : {
       "localizations" : {
         "en" : {
@@ -17007,18 +17301,12 @@
         }
       }
     },
-    "选课未开放：%@，每 %lld 秒检查一次" : {
+    "选课未开放，暂时拿不到开课院系与课程类别" : {
       "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "选课未开放：%1$@，每 %2$lld 秒检查一次"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Course selection is closed: %@. Checking every %lld s."
+            "value" : "Course selection isn’t open, so departments and categories aren’t available yet"
           }
         }
       }
@@ -17221,6 +17509,16 @@
         }
       }
     },
+    "重新读取院系与类别" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload Departments and Categories"
+          }
+        }
+      }
+    },
     "重新配色" : {
       "localizations" : {
         "en" : {
@@ -17273,6 +17571,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "After resetting, sign in again with your new password"
+          }
+        }
+      }
+    },
+    "重置条件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Conditions"
           }
         }
       }
@@ -17353,22 +17661,12 @@
         }
       }
     },
-    "队列里没有要抢的课了，已停止" : {
+    "队列里有 %lld 门课；抢课由守护服务器进行，连接后才能开始" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No courses left to grab. Stopped."
-          }
-        }
-      }
-    },
-    "队列里的课都处理完了，已停止" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every course in the queue is done. Stopped."
+            "value" : "%lld courses in the queue. Grabbing runs on the guard server; connect it to start."
           }
         }
       }
@@ -17698,12 +17996,12 @@
         }
       }
     },
-    "预选阶段不限人数、结束后统一抽签，直接选课即可；正选与补退选按容量先到先得，满员的课加入队列后，有人退课时自动选上。左滑移出，长按拖动调整顺序。" : {
+    "预选阶段不限人数、结束后统一抽签，搜到的课直接选；已选同一门课的别的班可以当场换班。正选、补退选先到先得，满员的课切到「抢课」加入队列，由守护服务器自动抢。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pre-selection has no cap and ends in a lottery, so just select directly. Regular and add/drop selection are first come, first served: queue a full course and it’s selected automatically when someone drops. Swipe left to remove; touch and hold to reorder."
+            "value" : "Pre-selection has no seat limit and is settled by lottery afterwards, so enroll directly in the courses you find; you can switch to another class of a course you’re in on the spot. Regular and add/drop enrollment are first come, first served: switch to “Grab Seats” to queue full courses for the guardian server."
           }
         }
       }
@@ -17830,6 +18128,16 @@
         }
       }
     },
+    "高级搜索" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced Search"
+          }
+        }
+      }
+    },
     "鲜明" : {
       "localizations" : {
         "en" : {
@@ -17862,6 +18170,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认课表"
+          }
+        }
+      }
+    },
+    "默认顺序" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default Order"
           }
         }
       }

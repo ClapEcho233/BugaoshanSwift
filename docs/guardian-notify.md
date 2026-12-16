@@ -30,7 +30,7 @@ Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → PO
 | `qe_sign` 综测签到签退 | 签到/签退时段开始时；时段 ≥20 分钟且截止前 10 分钟仍未签再提醒一次 | `qeguard` |
 | `qe_apply` 综测自动报名 | 自动报名报上了（一轮多个合并）；重试 3 次仍没报上、或报名截止/活动下架前没报上。**没有单独开关**，随「自动报名」开启（`Settings.Enabled` 读 `qe_auto_apply`） | `qeguard` `appliedMessage`/`applyFailedMessage` |
 | `chingao` 校园跑 | 定时跑步开始/未能开始/跳过；提交失败、结果未知、未确认入库、中断；入库结果；审核结果 | `chingaoguard/worker.go` `announce`、`review.go` |
-| `course_select` 选课 | 守护服务器抢到课（含换课成功）；需要处理（被教务拒绝、换课回滚失败）；连续登录失效停止抢课。只在 App 选课页运行位置为守护服务器时才有；`timeSensitive`，点按打开选课页 | `xkguard/engine.go` `SuccessMessage`/`AttentionMessage`/`StoppedMessage` |
+| `course_select` 选课 | 守护服务器抢到课（含换课成功）；需要处理（被教务拒绝、换课回滚失败）；连续登录失效停止抢课。在 App 选课页开始抢课后由服务器推送；`timeSensitive`，点按打开选课页 | `xkguard/engine.go` `SuccessMessage`/`AttentionMessage`/`StoppedMessage` |
 
 手动开始跑步的成败在 App 里直接显示，不推送；之后的提交结果照常推送。
 

@@ -1,9 +1,13 @@
 import SwiftUI
 
-/// 选课：状态卡（选课是否开放 + 抢课状态；卡内「开始抢课」二次确认、「停止抢课」）→ 运行（查询间隔）
-/// → 抢课队列 → 已选课程（退课，按钮上二次确认）→ 抢课日志。搜课、选课在右上角搜索页。
+/// 选课：顶部分段「选课 | 抢课」（`CourseSelectMode`，记住上次的选择）。
+/// 选课模式：状态卡（选课是否开放）→ 已选课程 → 日志；预选不限人数，直接选、当场换班，没有队列。
+/// 抢课模式：状态卡（选课是否开放 + 抢课状态；卡内「开始抢课」二次确认、「停止抢课」）→ 查询间隔
+/// → 抢课队列 → 已选课程 → 日志。已选课程左滑退课 + 弹窗确认（不放行内按钮，用户反馈太显眼容易误退）。
+/// 搜课、选课在右上角搜索页。
 /// 「开始抢课」不做底部通栏（同校园跑：用户反馈常驻通栏容易误触）。
-/// 运行位置可选守护服务器：队列照样在这里编辑，抢课由服务器跑（页面打开时每 3 秒拉一次进度）
+/// 抢课只在守护服务器上跑（没有本机抢课，用户 2026-12-16 拍板）：队列在这里编辑，页面打开时每 3 秒拉一次进度；
+/// 没连守护时队列照样能编辑，「开始抢课」换成「连接守护服务器」
 struct CourseSelectPage: View {
     @EnvironmentObject private var environment: AppEnvironment
 
@@ -24,7 +28,13 @@ private struct CourseSelectPageContent: View {
     @State private var confirmStart = false
     @State private var editor: GrabEditorContext?
     @State private var pendingDrop: SelectedCourse?
+    /// 退课弹窗标题里的课名：单独存，弹窗消失动画期间 pendingDrop 已清空，标题不会闪成「退掉「」？」
+    @State private var dropTitleName = ""
     @State private var actionResult: CourseSelectModel.ActionResult?
+    @AppStorage("course_select_mode") private var mode = CourseSelectMode.select
+
+    /// 模拟数据模式配模拟服务器，不看真实连接
+    private var connected: Bool { grab.isMock || guardian.loggedIn }
 
     init(grab: CourseGrabCenter, guardian: GuardianManager) {
         self.grab = grab
@@ -36,13 +46,16 @@ private struct CourseSelectPageContent: View {
         List {
             if !needsLogin {
                 statusSection
-                runSection
-                queueSection
+                if mode == .grab {
+                    runSection
+                    queueSection
+                }
                 selectedSection
                 logSection
             }
         }
         .listStyle(.insetGrouped)
+        .animation(.default, value: mode)
         .overlay {
             if needsLogin {
                 ScuLoginRequiredView("请先登录统一身份认证后选课")
@@ -52,6 +65,19 @@ private struct CourseSelectPageContent: View {
         .listRefreshable {
             await load()
             await grab.refreshRemote()
+        }
+        // 分段控件属于顶栏（原生 safeAreaBar），同成绩页
+        .pinnedTopBar {
+            if !needsLogin {
+                Picker("模式", selection: $mode) {
+                    ForEach(CourseSelectMode.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .selectionFeedback(trigger: mode)
+                .labelsHidden()
+            }
         }
         .navigationTitle("选课")
         .navigationBarTitleDisplayMode(.inline)
@@ -64,10 +90,26 @@ private struct CourseSelectPageContent: View {
             }
         }
         .navigationDestination(isPresented: $showSearch) {
-            CourseSearchPage(model: model, grab: grab)
+            CourseSearchPage(model: model, grab: grab, mode: mode)
         }
         .sheet(item: $editor) { context in
             GrabTargetEditor(context: context, model: model, grab: grab)
+        }
+        // 退课确认用居中弹窗（比底部菜单更难误点）
+        .alert(
+            "退掉「\(dropTitleName)」？",
+            isPresented: Binding(get: { pendingDrop != nil }, set: { if !$0 { pendingDrop = nil } }),
+            presenting: pendingDrop
+        ) { course in
+            Button("退课", role: .destructive) { drop(course) }
+            Button("取消", role: .cancel) {}
+        } message: { course in
+            // 置入 = 培养方案预置；教务通知：删掉预置课再选入会失去抽签优先级
+            if course.statusCode == "016" {
+                Text("这是培养方案预置的课程，退掉后再选入会失去抽签优先级。")
+            } else {
+                Text("退课后名额可能马上被别人选走。")
+            }
         }
         .alert(actionResult?.succeeded == true ? "操作成功" : "操作失败", isPresented: .init(
             get: { actionResult != nil },
@@ -130,23 +172,42 @@ private struct CourseSelectPageContent: View {
             .padding(.vertical, 4)
             .accessibilityElement(children: .combine)
 
-            if grab.isRunning {
+            if grab.isRunning && mode == .select {
+                // 选课模式不放抢课操作；守护服务器还在抢时给个入口切过去
+                cardButton("查看抢课", prominent: false) {
+                    mode = .grab
+                }
+            } else if grab.isRunning {
                 cardButton("停止抢课", prominent: false) {
                     grab.stop()
                 }
+                .disabled(!connected || !grab.synced)
+            } else if mode == .select {
+                cardButton("搜索课程") {
+                    showSearch = true
+                }
+                .disabled(needsLogin)
+            } else if grab.activeCount > 0 && !connected {
+                NavigationLink {
+                    GuardianSettingsPage(returnsAfterConnecting: true)
+                } label: {
+                    Text("连接守护服务器")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .padding(.vertical, 4)
             } else if grab.activeCount > 0 {
                 cardButton("开始抢课") {
                     confirmStart = true
                 }
-                .disabled(needsLogin)
+                .disabled(needsLogin || !grab.synced)
                 .confirmationDialog("开始抢课？", isPresented: $confirmStart, titleVisibility: .visible) {
                     Button("开始抢课") { grab.start() }
                 } message: {
-                    if grab.location == .guardian {
-                        Text("守护服务器每 \(CourseGrabCenter.formatInterval(grab.interval))查一次队列里 \(grab.activeCount) 门课的余量，有余量就自动提交。App 关掉、锁屏也照常进行，抢到或需要处理时经 Bark 推送。")
-                    } else {
-                        Text("每 \(CourseGrabCenter.formatInterval(grab.interval))查一次队列里 \(grab.activeCount) 门课的余量，有余量就自动提交。抢课时屏幕保持常亮；App 退到后台会暂停，回到前台继续。")
-                    }
+                    Text("守护服务器每 \(CourseGrabCenter.formatInterval(grab.interval))查一次队列里 \(grab.activeCount) 门课的余量，有余量就自动提交。App 关掉、锁屏也照常进行，抢到或需要处理时经 Bark 推送。")
                 }
             } else {
                 cardButton("搜索课程") {
@@ -160,16 +221,20 @@ private struct CourseSelectPageContent: View {
                     Text(verbatim: error)
                 }
             }
-            if grab.location == .guardian, let error = grab.remoteError {
+            if connected, mode == .grab || grab.isRunning, let error = grab.remoteError {
                 NoticeRow(systemImage: "server.rack", tint: .red) {
                     Text(verbatim: error)
                 }
+            }
+        } footer: {
+            if mode == .select {
+                Text("预选阶段不限人数、结束后统一抽签，搜到的课直接选；已选同一门课的别的班可以当场换班。正选、补退选先到先得，满员的课切到「抢课」加入队列，由守护服务器自动抢。")
             }
         }
     }
 
     private var overview: GrabOverview {
-        GrabOverview(grab: grab, phase: model.phase, isLoading: model.isLoading)
+        GrabOverview(grab: grab, mode: mode, phase: model.phase, isLoading: model.isLoading, connected: connected)
     }
 
     /// 状态卡内的通栏胶囊按钮（开始 / 停止 / 搜索课程）
@@ -194,18 +259,10 @@ private struct CourseSelectPageContent: View {
         .padding(.vertical, 4)
     }
 
-    // MARK: - 运行
+    // MARK: - 查询间隔
 
     private var runSection: some View {
         Section {
-            if grab.supportsRemote {
-                Picker("运行位置", selection: Binding(get: { grab.location }, set: { grab.setLocation($0) })) {
-                    Text("本机").tag(CourseGrabCenter.RunLocation.device)
-                    Text("守护服务器").tag(CourseGrabCenter.RunLocation.guardian)
-                }
-                .pickerStyle(.menu)
-                .disabled(grab.isRunning || (grab.location == .device && !guardian.loggedIn))
-            }
             Picker("查询间隔", selection: Binding(get: { grab.interval }, set: { grab.setInterval($0) })) {
                 ForEach(GrabPacing.intervals, id: \.self) { value in
                     Text(verbatim: CourseGrabCenter.formatInterval(value)).tag(value)
@@ -214,14 +271,10 @@ private struct CourseSelectPageContent: View {
             .pickerStyle(.menu)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                if grab.supportsRemote {
-                    if grab.location == .guardian {
-                        Text("守护服务器用你的统一认证账号抢课，App 关掉、锁屏也照常进行；抢到或需要处理时经 Bark 推送（「我的 → 守护 → 通知 → 选课」）。")
-                    } else if guardian.loggedIn {
-                        Text("本机抢课只在 App 位于前台时进行；要锁屏后继续抢，把运行位置换成守护服务器。")
-                    } else {
-                        Text("本机抢课只在 App 位于前台时进行。连接守护服务器（「我的 → 守护」）后可以交给服务器抢，App 关掉也照常进行。")
-                    }
+                if connected {
+                    Text("抢课由守护服务器用你的统一认证账号进行，App 关掉、锁屏也照常进行；抢到或需要处理时经 Bark 推送（「我的 → 守护 → 通知 → 选课」）。")
+                } else {
+                    Text("抢课由你自建的守护服务器进行（App 关掉、锁屏也照常），先在「我的 → 守护」中连接；没连接时队列照样可以编辑。")
                 }
                 Text("间隔越短越早发现余量，也越容易被教务限流（「请勿频繁刷新」）；限流或网络出错时自动加倍等待，最长 30 秒，恢复后回到设定间隔。")
             }
@@ -262,7 +315,7 @@ private struct CourseSelectPageContent: View {
         } header: {
             Text("抢课队列 · \(grab.targets.count)")
         } footer: {
-            Text("预选阶段不限人数、结束后统一抽签，直接选课即可；正选与补退选按容量先到先得，满员的课加入队列后，有人退课时自动选上。左滑移出，长按拖动调整顺序。")
+            Text("正选与补退选按容量先到先得：满员的课加入队列后，有人退课时自动选上。预选阶段不限人数，切到「选课」直接选即可。左滑移出，长按拖动调整顺序。")
         }
     }
 
@@ -300,6 +353,10 @@ private struct CourseSelectPageContent: View {
             } else {
                 Text("已选课程")
             }
+        } footer: {
+            if model.selected?.isEmpty == false {
+                Text("选课开放时左滑可以退课，退课前会再确认一次。")
+            }
         }
     }
 
@@ -317,34 +374,26 @@ private struct CourseSelectPageContent: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Text(verbatim: course.statusName)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Button {
-                pendingDrop = course
-            } label: {
-                ProgressButtonLabel(title: "退课", isLoading: model.busy.contains(course.id), trailing: false)
+            if model.busy.contains(course.id) {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Text(verbatim: course.statusName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .tint(.red)
-            .disabled(model.busy.contains(course.id) || model.phase?.isOpen != true)
-            .confirmationDialog(
-                "退掉「\(course.name)」？",
-                isPresented: Binding(
-                    get: { pendingDrop?.id == course.id },
-                    set: { if !$0 { pendingDrop = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button("退课", role: .destructive) { drop(course) }
-            } message: {
-                // 置入 = 培养方案预置；教务通知：删掉预置课再选入会失去抽签优先级
-                if course.statusCode == "016" {
-                    Text("这是培养方案预置的课程，退掉后再选入会失去抽签优先级。")
-                } else {
-                    Text("退课后名额可能马上被别人选走。")
+        }
+        // 退课收进左滑：不能一滑到底直接触发，点了还要在弹窗里确认；
+        // 不用 destructive 角色（带这个角色时系统在确认前就把行划走，见 ui-course.md）
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if model.phase?.isOpen == true && !model.busy.contains(course.id) {
+                Button {
+                    dropTitleName = course.name
+                    pendingDrop = course
+                } label: {
+                    Label("退课", systemImage: "minus.circle")
                 }
+                .tint(.red)
             }
         }
     }
@@ -359,6 +408,11 @@ private struct CourseSelectPageContent: View {
 
     // MARK: - 日志
 
+    /// 同一份日志（手动选退课 + 守护服务器），按模式叫法不同
+    private var logTitle: LocalizedStringKey {
+        mode == .select ? "选课日志" : "抢课日志"
+    }
+
     @ViewBuilder
     private var logSection: some View {
         let log = grab.displayLog
@@ -368,10 +422,10 @@ private struct CourseSelectPageContent: View {
                     GrabLogRow(entry: entry)
                 }
                 NavigationLink("全部日志") {
-                    GrabLogPage(grab: grab)
+                    GrabLogPage(grab: grab, title: logTitle)
                 }
             } header: {
-                Text("抢课日志")
+                Text(logTitle)
             }
         }
     }
@@ -385,7 +439,7 @@ struct GrabOverview {
     var tint: Color
 
     @MainActor
-    init(grab: CourseGrabCenter, phase: CourseSelectPhase?, isLoading: Bool) {
+    init(grab: CourseGrabCenter, mode: CourseSelectMode, phase: CourseSelectPhase?, isLoading: Bool, connected: Bool) {
         if grab.isRunning {
             switch grab.phase {
             case .waitingForOpen(let notice):
@@ -394,23 +448,21 @@ struct GrabOverview {
             case .backingOff(let reason, let seconds):
                 self.init(title: "暂时受限，稍后重试", symbol: "hourglass", tint: .orange,
                           detail: String(localized: "\(reason) · \(CourseGrabCenter.formatInterval(seconds))后重试"))
-            case .suspended:
-                self.init(title: "抢课已暂停", symbol: "pause", tint: .gray,
-                          detail: String(localized: "App 在后台时不能抢课，回到前台后继续"))
             case .running, .idle:
-                if grab.location == .guardian {
-                    self.init(title: "守护服务器正在抢课", symbol: "server.rack", tint: .green,
-                              detail: String(localized: "已查 \(grab.rounds) 轮 · 每 \(CourseGrabCenter.formatInterval(grab.interval))一轮"))
-                } else {
-                    self.init(title: "正在抢课", symbol: "scope", tint: .green,
-                              detail: String(localized: "已查 \(grab.rounds) 轮 · 每 \(CourseGrabCenter.formatInterval(grab.interval))一轮"))
-                }
+                self.init(title: "守护服务器正在抢课", symbol: "server.rack", tint: .green,
+                          detail: String(localized: "已查 \(grab.rounds) 轮 · 每 \(CourseGrabCenter.formatInterval(grab.interval))一轮"))
             }
             return
         }
         switch phase {
+        case .open where mode == .select:
+            self.init(title: "选课开放中", symbol: "checklist", tint: .blue,
+                      detail: String(localized: "搜索课程直接选课，换班当场退旧选新"))
         case .open:
-            if grab.activeCount > 0 {
+            if grab.activeCount > 0 && !connected {
+                self.init(title: "选课开放中", symbol: "checklist", tint: .blue,
+                          detail: String(localized: "队列里有 \(grab.activeCount) 门课；抢课由守护服务器进行，连接后才能开始"))
+            } else if grab.activeCount > 0 {
                 self.init(title: "选课开放中", symbol: "checklist", tint: .blue,
                           detail: String(localized: "队列里有 \(grab.activeCount) 门课等待抢课"))
             } else {
@@ -421,7 +473,7 @@ struct GrabOverview {
             self.init(title: "选课未开放", symbol: "lock", tint: .gray, detail: notice)
         case nil:
             self.init(title: isLoading ? "正在查询选课状态…" : "选课状态未知", symbol: "ellipsis", tint: .gray,
-                      detail: grab.activeCount > 0 ? String(localized: "队列里有 \(grab.activeCount) 门课") : "")
+                      detail: mode == .grab && grab.activeCount > 0 ? String(localized: "队列里有 \(grab.activeCount) 门课") : "")
         }
     }
 
@@ -555,6 +607,7 @@ struct GrabLogRow: View {
 /// 全部日志（最新在前）
 struct GrabLogPage: View {
     @ObservedObject var grab: CourseGrabCenter
+    var title: LocalizedStringKey = "抢课日志"
     @State private var confirmClear = false
 
     var body: some View {
@@ -570,7 +623,7 @@ struct GrabLogPage: View {
                     .stateOverlayBackground()
             }
         }
-        .navigationTitle("抢课日志")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -578,7 +631,7 @@ struct GrabLogPage: View {
                     confirmClear = true
                 }
                 .disabled(grab.displayLog.isEmpty)
-                .confirmationDialog("清空抢课日志？", isPresented: $confirmClear, titleVisibility: .visible) {
+                .confirmationDialog("清空日志？", isPresented: $confirmClear, titleVisibility: .visible) {
                     Button("清空", role: .destructive) { grab.clearLog() }
                 }
             }

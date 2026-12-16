@@ -24,8 +24,8 @@
 
 ## 教务选课（zhjw `student/courseSelect/*`，2026-12-15 实测）
 
-- **时间窗**：本学期预选 12-15 至 12-17（抽签，不限人数），正选 12-29 至 12-31（先到先得）；每天北京时间 9:30–22:00 开放，窗外选课首页、退课页都只有提示框「对不起，当前为非选课阶段！」（`CourseSelectPhase.closed` 取原文）。`freeCourse/courseList` 窗外照常可查
-- 端点：`courseSelect/index`（开放时页面有 `tokenValue`，一次一取）、`quitCourse/index`（退课页，同样取 token）、`freeCourse/courseList`（POST，`searchtj` 课程号或课名，回包 `rwRxkZlList` 是 JSON 字符串、同一课堂按上课时段拆成多行，按课程号+课序号合并；`xkxx` 是已选课程，`programPlanNumber` 是培养方案号）、`selectCourse/getYzmPic`（验证码图，ddddocr 识别，4 位字母数字）、`selectCourse/checkInputCodeAndSubmit`（提交：`dealType=5`、`fajhh`、`kcIds=课程号_课序号_学期号`、`kcms=课名_课序号` 逐个 UTF-16 码元十进制加逗号、`inputCode`、`tokenValue` 等）、`selectResult/query`（`kcNum`、`redisKey` 轮询结果）、`delCourse/deleteOne`（退课：`fajhh`、`kch`、`kxh`、`tokenValue`）
+- **时间窗**：本学期预选 12-15 至 12-17（抽签，不限人数），正选 12-29 至 12-31（先到先得）；每天北京时间 9:30–22:00 开放，窗外选课首页、退课页都只有提示框「对不起，当前为非选课阶段！」（`CourseSelectPhase.closed` 取原文）。`freeCourse/courseList` 窗外照常可查。**选课首页能否认出当前是预选还是正选：未核对**（App 的选课 / 抢课模式由用户手动切，见 `ui-academic.md`）。预选期间（12-16 实测）课程列表里大多是志愿式（`xkmsdm=02`，余量可为负，如 -29），也有直选式（`01`）
+- 端点：`courseSelect/index`（开放时页面有 `tokenValue`，一次一取）、`quitCourse/index`（退课页，同样取 token）、`freeCourse/courseList`（POST，查询条件见下条，回包 `rwRxkZlList` 是 JSON 字符串、同一课堂按上课时段拆成多行，按课程号+课序号合并；`xkxx` 是已选课程，`programPlanNumber` 是培养方案号）、`selectCourse/getYzmPic`（验证码图，ddddocr 识别，4 位字母数字）、`selectCourse/checkInputCodeAndSubmit`（提交：`dealType=5`、`fajhh`、`kcIds=课程号_课序号_学期号`、`kcms=课名_课序号` 逐个 UTF-16 码元十进制加逗号、`inputCode`、`tokenValue` 等）、`selectResult/query`（`kcNum`、`redisKey` 轮询结果）、`delCourse/deleteOne`（退课：`fajhh`、`kch`、`kxh`、`tokenValue`）
 - 验证码图 fixture `BugaoshanSwiftTests/Fixtures/course_select_captcha.jpg` 是真实样本（单测 `testRecognizesRealCourseSelectCaptcha`）；课程列表 fixture 已脱敏
 - **开放窗口内实测（2026-12-16 13:22，用户授权，只用两门没选过的课，测完退掉，原有已选课程核对一门不少）**：
   - 提交回包 `{"result":"ok","redisKey":"<学号>:<毫秒>","token":"…"}`：受理后进入排队，`token` 是下一次可用的 tokenValue（本实现不用，每次提交前照旧取选课首页）。**redisKey 含学号，写日志、fixture 前要替换**
@@ -35,5 +35,7 @@
   - `kcNum` = 本次提交的课程门数：等待页 `selectCourses/waitingfor` 的 JS 是 `"kcNum="+ $("#xkresult tr").length`，每门课一行。本实现每次提交一门、传 1 是对的；参考脚本传课序号，只是 01 班时碰巧对
   - 志愿式课程预选阶段选上后在已选列表里的状态是 `008 拟选`
   - 实测用的临时探针已删除；没测到的：时间冲突、学分上限、余量不足的原文（`classify` 仍按常见措辞，未知一律下一轮再试）
-- **实测纪律**：选课期间不拿用户已选的课测试（用户 2026-12-15 明确：「不要拿我现在选的课测试，你随便新选一些课做测试」），只选用户没选过、时间不冲突的课，测完退掉并核对原有已选课程一门不少
+- **课程列表的查询条件**（2026-12-16 只读实测，表单字段照自由选课页的 `guolv()`）：`kkxsh` 开课院系代码、`kch` 课程号、`kcm` 课名（包含匹配）、`skjs` 上课教师（包含匹配，实测「王」1302 行全含「王」）、`kclbdm` 课程类别代码、`kclbdm2`（课程属性：通识核心课、美育课程…，这个账号的页面上没有这个下拉框，App 不用）、`xq` 星期 + `jc` 节次。**星期与节次要一起给**：只给 `xq=3`、`jc=0` 照样回全校 9372 行；`xq=3&jc=6` 是「周三第 6 节有课」（结果里有周三 5–6 节的课，不是「从第 6 节开始」）。条件可以组合（`kkxsh=105&xq=2&jc=3` → 56 个课堂，全在周二 3–4 节）。一个条件都不给是全校约 8 MB，App 不发；单个院系约 0.3–1 MB。院系、类别的下拉选项在 `freeCourse/index?fajhh=<培养方案号>&fj=0`（选课首页「自由选课」页签的地址）里的 `<select name="kkxsh">`、`<select name="kclbdm">`；**不带方案号（`fajhh=`）时这页没有查询表单**。实测 82 个院系（含 `502L` 这类带字母的代码）、14 个类别
+- **上课时间与周次**（App 拿来算时间冲突，Go 端解析不取这些字段）：课程列表每行 `skxq` 星期、`skjc` 起始节、`cxjc` 持续节数、`skzc` 周次位串（24 位 0/1，第 1 位 = 第 1 周，如 `001010101000000000000000` = 3–9 周单周）、`zcsm` 周次说明。已选列表 `yxkclist` 每门课的 `timeAndPlaceList` 是数组，每项 `classDay`、`classSessions`（起始节）、`continuingSession`（节数）、`classWeek`（同样的位串）、`weekDescription`、`campusName`、`teachingBuildingName`、`classroomName`；一门课上课时间重复的项要去重。`kslxmc` 是考试类型（考试 / 考查，可能为空），`xkmsdm` 是选课方式（01 直选、02 志愿）
+- **实测纪律（必守，见 AGENTS.md）**：任何测试都不碰用户本人的课（用户 2026-12-15「不要拿我现在选的课测试，你随便新选一些课做测试」，12-16 再次强调「要真实测试就随便新选一个课，用那个课做测试，不要用我选的课测试」）：要真实测试就随便新选一门用户没选过、时间不冲突的课，全程只用这门课测（选、退、换、抢课队列都用它），测完退掉并核对原有已选课程一门不少；用户已选的课一门都不碰。只读查询（课程列表、已选列表）不在此限
 - 「请勿频繁刷新」是限流（`SCUError.rateLimited` / Go `zhjw.ErrRateLimited`），按退避处理，不当成登录失效

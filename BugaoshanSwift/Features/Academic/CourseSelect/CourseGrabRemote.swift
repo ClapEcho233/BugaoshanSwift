@@ -1,7 +1,7 @@
 import Foundation
 
 // 守护服务器抢课（/v1/xk，服务端 internal/xkguard）：App 是队列的编辑方，整体上传队列、间隔与是否在抢；
-// 服务器按同一套规则（CourseGrabEngine 的 Go 移植）查余量、提交，抢到或需要处理时经 Bark 推送。
+// 服务器按 internal/xkguard 的规则查余量、提交，抢到或需要处理时经 Bark 推送。
 // 字段与服务端 xkguard.Target / Status 一致（snake_case）
 
 protocol CourseGrabRemote: Sendable {
