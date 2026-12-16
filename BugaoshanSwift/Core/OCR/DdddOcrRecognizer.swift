@@ -49,6 +49,16 @@ enum DdddOcrRecognizer {
 
     /// 识别验证码图片数据（PNG/JPEG），失败或低可信时返回 nil
     static func recognize(imageData: Data) -> String? {
+        guard let text = recognizeRaw(imageData: imageData), text.count == 4,
+              text.allSatisfy({ c in (c >= "0" && c <= "9") || (c >= "a" && c <= "z") }) else {
+            return nil
+        }
+        return text
+    }
+
+    /// 原样识别结果（小写，不检查长度与字符集）：选课验证码带黑色干扰线，偶尔被认成多出的字符，
+    /// 调用方自己取末 4 位（`CourseSelector.normalizeCaptcha`）
+    static func recognizeRaw(imageData: Data) -> String? {
         guard let model else { return nil }
         let provider = makeProvider(imageData: imageData)
         let features: MLFeatureProvider
@@ -161,8 +171,7 @@ enum DdddOcrRecognizer {
 
     // MARK: - CTC 解码
 
-    /// 输出 (25, 1, 8210)：逐时间步 argmax → 去连续重复 → 去 blank(0) → 查字符集；
-    /// 必须恰好 4 个 [0-9a-z] 字符才认为可信
+    /// 输出 (25, 1, 8210)：逐时间步 argmax → 去连续重复 → 去 blank(0) → 查字符集，转小写
     private static func ctcDecode(_ out: MLMultiArray) -> String? {
         guard !charset.isEmpty else { return nil }
         let count = seqlen
@@ -199,10 +208,6 @@ enum DdddOcrRecognizer {
             chars.append(ch)
         }
         let text = String(chars).lowercased()
-        guard text.count == 4,
-              text.allSatisfy({ c in (c >= "0" && c <= "9") || (c >= "a" && c <= "z") }) else {
-            return nil
-        }
-        return text
+        return text.isEmpty ? nil : text
     }
 }

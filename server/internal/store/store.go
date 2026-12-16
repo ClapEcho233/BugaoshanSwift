@@ -99,6 +99,9 @@ DROP TABLE IF EXISTS users;
 	if err := s.migrateChingao(); err != nil {
 		return err
 	}
+	if err := s.migrateXK(); err != nil {
+		return err
+	}
 	return s.migrateNotify()
 }
 
@@ -271,7 +274,7 @@ func (s *Store) PruneSamplesBefore(thresholdMs int64) (int64, error) {
 
 // MARK: - 注销（App 端「删除服务器全部数据」）
 
-// ClearAccount 清空凭据、守护数据、通知设置与全部连接会话。
+// ClearAccount 清空凭据、守护数据、抢课队列与日志、通知设置与全部连接会话。
 func (s *Store) ClearAccount() error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -279,6 +282,7 @@ func (s *Store) ClearAccount() error {
 	}
 	defer tx.Rollback()
 	tables := []string{"guardian_sessions", "credentials", "watches", "samples", "chingao_credentials", "chingao_config", "chingao_routes", "chingao_runs"}
+	tables = append(tables, xkTables...)
 	for _, table := range append(tables, notifyTables...) {
 		if _, err := tx.Exec("DELETE FROM " + table); err != nil {
 			return err

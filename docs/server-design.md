@@ -80,7 +80,10 @@ DELETE /v1/auth/sessions/:id -- 受保护，吊销指定设备
 GET    /v1/samples?since=     → {samples:[{room_key,type,ts,balance,price}], server_time}
 GET    /v1/status             → {active, last_sample_ts, last_error, session_state}
 POST   /v1/devices/apns       {token}          （2026-10-22 已删除，改为 Bark，见 guardian-notify.md）
-DELETE /v1/account            -- 清空凭据/配置/设备/样本
+GET    /v1/xk                 → {running, interval, targets, phase, phase_text, backoff_seconds, rounds, last_round_at, selected, log}  -- 选课抢课（2026-12-15）
+PUT    /v1/xk                 {targets:[{course_id, term, name, class_ids, drop_first?, status, …}], interval, running}  -- 整体替换队列
+DELETE /v1/xk/log             -- 清空抢课日志
+DELETE /v1/account            -- 清空凭据/配置/设备/样本（含抢课队列与日志）
 GET    /v1/health             -- 公开探活
 ```
 

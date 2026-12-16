@@ -12,3 +12,4 @@
 - **`String(localized:)` 不得嵌套在字符串插值里**（如 `Text(verbatim: "\(…String(localized: "到期时间")…)")`）：编译器提取正常（stringsdata 有记录、构建不报 stale），但 Xcode 目录的实时引用索引解析不到，会误报 “References to this key could not be found”。要先提成局部变量/计算属性再拼接
 - 目录编辑器还有一类校验 warning **不进构建日志**，只在打开 xcstrings / Issue Navigator 里显形：某语言值被自动规范化为位置说明符（`%1$@ · %2$lld`）后，同键其他语言也必须用位置说明符，否则报 “Missing position specifier”。零 warning 交付前建议在 Xcode 里打开一次目录目视确认
 - 手改 xcstrings 要保持 Xcode 格式（2 空格缩进、`" : "` 分隔、空对象写成 `{` 空行 `}`、文件末尾无换行），否则 Xcode 下次保存会整文件重排
+- **同一句中文、英文要分开时用独立键 + `defaultValue`**（2026-12-15 选课首次用到）：「选课」既是页面标题 / Dock 标签 / 通知分区名（Course Selection），又是搜索页的动作按钮（Enroll）。按钮改用 `LocalizedStringResource("course_select.action", defaultValue: "选课")`，目录里该键的 zh-Hans 值是「选课」、en 是「Enroll」；不要为了区分去改中文文案。只在确实冲突时这样做，其余照旧以中文原文为键

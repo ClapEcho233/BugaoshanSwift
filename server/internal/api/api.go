@@ -1,6 +1,6 @@
 // Package api HTTP API（v1，单用户模式）：
 // 初次验证配置学号与统一认证密码，ECDH 协商设备密钥；业务接口使用协商凭证。
-// 无注册/登录/多用户体系；端点：凭据、守护配置、样本、状态、设备、通知（Bark）、注销、健康。
+// 无注册/登录/多用户体系；端点：凭据、守护配置、样本、状态、设备、通知（Bark）、抢课、注销、健康。
 package api
 
 import (
@@ -20,6 +20,7 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/qeguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/xkguard"
 )
 
 // Version 服务端版本，/v1/health 原样返回。构建镜像时由 -ldflags "-X …/internal/api.Version=…" 注入
@@ -35,6 +36,7 @@ type Server struct {
 	notify          *notify.Hub
 	courses         *courseguard.Engine
 	qe              *qeguard.Engine
+	xk              *xkguard.Engine
 	authGate        chan struct{}
 	lastAuthAttempt time.Time
 	// 握手验证连续失败计数与退避截止时刻（见 auth.go authBackoff；只在持有 authGate 时读写）
@@ -77,6 +79,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /v1/account", authed(s.handleDeleteAccount))
 	s.chingaoRoutes()
 	s.notifyRoutes()
+	s.xkRoutes()
 }
 
 // MARK: - 中间件
@@ -237,6 +240,9 @@ func (s *Server) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	s.engine.Reload()
 	if s.qe != nil {
 		s.qe.Reset() // 丢弃缓存的综测登录态，凭据已删除
+	}
+	if s.xk != nil {
+		s.xk.Reset() // 抢课队列与日志已随数据清空；丢弃教务登录态与运行状态
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

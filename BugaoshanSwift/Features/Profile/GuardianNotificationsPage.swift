@@ -46,6 +46,9 @@ struct GuardianNotificationsPage: View {
                     courseSection(settings, course: overview.course)
                     qeSection(settings, qe: overview.qe)
                     chingaoSection
+                    if settings.categories.courseSelect != nil {
+                        courseSelectSection
+                    }
                 }
             }
         }
@@ -291,6 +294,23 @@ struct GuardianNotificationsPage: View {
             }
         }
     }
+
+    private var courseSelectSection: some View {
+        Section {
+            Toggle(isOn: Binding {
+                model.settings?.categories.courseSelect ?? false
+            } set: { value in
+                model.update { $0.categories.courseSelect = value }
+            }) {
+                Text("选课")
+                Text("守护服务器抢到课、需要处理或登录失效停止")
+            }
+        } header: {
+            Text("选课")
+        } footer: {
+            Text("只在选课页把运行位置设为守护服务器时才有；本机抢课不推送。")
+        }
+    }
 }
 
 // MARK: - Bark 配置
@@ -472,6 +492,7 @@ private struct GuardianPushTestContent: View {
         ("课程", [.course]),
         ("综测", [.qeActivity, .qeApply, .qeSignOpen, .qeSignDue]),
         ("校园跑", [.chingaoStarted, .chingaoResult, .chingaoReview]),
+        ("选课", [.courseSelectSuccess, .courseSelectAttention]),
     ]
 
     var body: some View {
@@ -553,6 +574,8 @@ private struct GuardianPushTestContent: View {
         case .chingaoStarted: "定时跑步开始"
         case .chingaoResult: "提交结果"
         case .chingaoReview: "审核结果"
+        case .courseSelectSuccess: "抢到课"
+        case .courseSelectAttention: "抢课需要处理"
         }
     }
 

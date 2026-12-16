@@ -28,6 +28,8 @@ struct NotifySettings: Codable, Equatable, Sendable {
         var qeActivity: Bool
         var qeSign: Bool
         var chingao: Bool
+        /// 守护服务器抢课：抢到、需要处理、登录失效停止。nil = 旧服务器没有这个类别：不编码（服务端拒收未知字段），界面不显示
+        var courseSelect: Bool?
 
         enum CodingKeys: String, CodingKey {
             case electricityLow = "electricity_low"
@@ -36,6 +38,7 @@ struct NotifySettings: Codable, Equatable, Sendable {
             case qeActivity = "qe_activity"
             case qeSign = "qe_sign"
             case chingao
+            case courseSelect = "course_select"
         }
     }
 
@@ -219,6 +222,8 @@ enum NotifyTestKind: String, CaseIterable, Identifiable, Sendable {
     case chingaoStarted = "chingao_started"
     case chingaoResult = "chingao_result"
     case chingaoReview = "chingao_review"
+    case courseSelectSuccess = "course_select_success"
+    case courseSelectAttention = "course_select_attention"
 
     var id: String { rawValue }
 }

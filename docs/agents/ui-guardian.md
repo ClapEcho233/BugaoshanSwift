@@ -18,6 +18,7 @@
 - 开发者页「推送测试」（`GuardianPushTestPage`，用户要求）：逐类或「全部发送」，服务器用正式提醒的同一文案模板生成示例（标题带「【测试】」），类别列表两侧一致（`api.TestKinds` ↔ `NotifyTestKind`，单测核对）。**新增提醒类别时**：服务端加 `notify.Category`、`styles`（分组/级别/跳转）、`Settings.Categories` 字段与 `TestKinds` 示例；App 加 `NotifySettings.Categories` 字段、通知页开关、`NotifyTestKind` 与开发者页一行
 - **综测查询间隔与自动报名（2026-11-04 用户要求）**：查询间隔可选 1/2/3/5/10/15/20/30 分钟、1/2 小时（都整除一天），服务器在间隔整点之后 2~3 秒查询（活动多在整点开放报名）；「自动报名」开关打开时先弹确认（从开关弹出，写明会替你报名、开启前已开放的活动不报），关闭不确认。字段 `qe_poll_minutes`/`qe_auto_apply` 在 Swift 里是可选值：旧服务器回包没有这两个键 → 不编码（服务端拒收未知字段）、不显示这两行、页脚保持「每 15 分钟」旧文案。自动报名结果的推送类别 `qe_apply` 没有单独开关，随自动报名开关。规则见 `docs/guardian-notify.md`「综测提醒」
 - 验证：Debug 启动参数 `-NotifyMock unset|ready|apply|legacy`（`NotifyMockService`，内存数据、不连守护服务器，推送测试只模拟成功；apply = 每分钟查询 + 已开自动报名，legacy = 旧服务器没有间隔/自动报名字段）；「守护」页本身仍要真实连接才显示通知行。主模拟器未连接守护时（不要为验证去点「连接并验证」，会上传凭据），可临时写 `#Preview` 在闭包里 `UserDefaults.standard.set("apply", forKey: "NotifyMock")` 后构造 `GuardianNotificationsPage`；Form 异步加载，`defaultScrollAnchor(.bottom)`、`.fixedLayout` 加高都看不到下方分区，只能临时把要看的分区挪到最前，验完恢复、删预览文件。主模拟器连的线上服务器是旧镜像时，通知行显示「服务器需更新」、通知页提示更新镜像（App 的通知请求得到 404，无副作用）
+- 「选课」开关（2026-12-15）：类别 `course_select`，只在服务器回包带这个键时显示（`Categories.courseSelect` 可选，旧镜像拒收未知字段）。推送测试多一组「选课」（抢到课、抢课需要处理）。选课页本身见 `ui-academic.md`「选课与抢课」
 
 ## 校园跑（`Features/Campus/Chingao/`，创高守护前端）
 

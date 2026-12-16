@@ -14,6 +14,7 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/qeguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/xkguard"
 )
 
 // 通知端点（App「守护 → 通知」）：
@@ -101,6 +102,7 @@ func (s *Server) handlePutNotifySettings(w http.ResponseWriter, r *http.Request)
 var TestKinds = []string{
 	"generic", "electricity_low", "electricity_guard", "course",
 	"qe_activity", "qe_apply", "qe_sign_open", "qe_sign_due", "chingao_started", "chingao_result", "chingao_review",
+	"course_select_success", "course_select_attention",
 }
 
 // sampleMessage 各类推送的示例：调用各模块正式提醒的同一文案模板，标题标明是测试
@@ -124,6 +126,11 @@ func sampleMessage(kind string, now time.Time) (notify.Message, bool) {
 	case "chingao_started", "chingao_result", "chingao_review":
 		var ok bool
 		if m, ok = chingaoguard.SampleMessage(strings.TrimPrefix(kind, "chingao_"), now); !ok {
+			return m, false
+		}
+	case "course_select_success", "course_select_attention":
+		var ok bool
+		if m, ok = xkguard.SampleMessage(strings.TrimPrefix(kind, "course_select_")); !ok {
 			return m, false
 		}
 	default:

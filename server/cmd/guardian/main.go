@@ -26,9 +26,12 @@ import (
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/courseguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/guardian"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/notify"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/ocr"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/qe"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/qeguard"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/store"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/xkguard"
+	"github.com/ClapEcho233/BugaoshanSwift/server/internal/zhjw"
 )
 
 type stdLogger struct{}
@@ -149,6 +152,10 @@ func serve() error {
 	go courses.Run(ctx)
 	qeEngine := qeguard.New(st, qe.NewClient(), qeguard.NewSCUAuthenticator(st, cfg.KEK, cfg.OCRURL, log), hub, log)
 	go qeEngine.Run(ctx)
+	// 抢课：App 上传队列后在服务器上查余量、提交；重启后接着抢（队列与「在抢」状态都已持久化）
+	xkAuth := xkguard.NewSCUAuthenticator(st, cfg.KEK, cfg.OCRURL, log)
+	xkEngine := xkguard.New(st, zhjw.NewClient(xkAuth, log), ocr.NewSidecar(cfg.OCRURL).Recognize, xkAuth, hub, log)
+	go xkEngine.Run(ctx)
 	chingaoClient := chingao.NewClient()
 	// 官方 imei 是设备级稳定 UUID；持久化后重启不变，避免每次部署都换设备标识。
 	if deviceID, err := st.GetChingaoDeviceID(chingao.NewDeviceID); err == nil {
@@ -189,6 +196,7 @@ func serve() error {
 
 	srv := api.New(st, engine, cfg, chingaoEngine)
 	srv.SetNotify(hub, courses, qeEngine)
+	srv.SetCourseSelect(xkEngine)
 	// 默认部署直接对外暴露端口，没有反向代理兜底：给读请求头/请求体、空闲连接设上限，
 	// 慢连接不能一直占着。读超时要容得下弱网上传路线文件（上限 8MB）；写超时从读完请求头起算，
 	// 要长于「读请求体 + 最慢的接口」（握手验证、创高上游各 60 秒）

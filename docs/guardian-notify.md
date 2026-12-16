@@ -30,6 +30,7 @@ Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → PO
 | `qe_sign` 综测签到签退 | 签到/签退时段开始时；时段 ≥20 分钟且截止前 10 分钟仍未签再提醒一次 | `qeguard` |
 | `qe_apply` 综测自动报名 | 自动报名报上了（一轮多个合并）；重试 3 次仍没报上、或报名截止/活动下架前没报上。**没有单独开关**，随「自动报名」开启（`Settings.Enabled` 读 `qe_auto_apply`） | `qeguard` `appliedMessage`/`applyFailedMessage` |
 | `chingao` 校园跑 | 定时跑步开始/未能开始/跳过；提交失败、结果未知、未确认入库、中断；入库结果；审核结果 | `chingaoguard/worker.go` `announce`、`review.go` |
+| `course_select` 选课 | 守护服务器抢到课（含换课成功）；需要处理（被教务拒绝、换课回滚失败）；连续登录失效停止抢课。只在 App 选课页运行位置为守护服务器时才有；`timeSensitive`，点按打开选课页 | `xkguard/engine.go` `SuccessMessage`/`AttentionMessage`/`StoppedMessage` |
 
 手动开始跑步的成败在 App 里直接显示，不推送；之后的提交结果照常推送。
 
@@ -78,6 +79,7 @@ Hub：类别开关过滤 → 未配置 Bark 只记日志 → 异步队列 → PO
 | POST | `/v1/notify/test` | `{bark?, kind?}`：`bark` 为待保存的配置（App 保存前先验证 Key）；`kind` 为开发者页推送测试的类别 |
 | PUT | `/v1/notify/courses` | `{schedule_name, entries:[{start_at,end_at,name,location,teacher}]}` 整体替换 |
 | POST | `/v1/notify/qe/refresh` | 尽快查询一次综测（App 报名或取消报名成功后调用） |
+| GET / PUT | `/v1/xk` | 选课抢课队列与状态（不属于通知接口，见 `server-design.md` §5）。`categories.course_select` 是 2026-12-15 新增字段：App 的 `Categories.courseSelect` 是可选值，旧服务器回包没有它时不编码、通知页不显示「选课」开关 |
 
 旧镜像没有这些路由（纯文本 404），App 映射为 `GuardianError.unsupported`：「守护」页通知行显示「服务器需更新」，通知页提示更新镜像。
 APNs 端点 `POST /v1/devices/apns` 与 `GUARDIAN_APNS_*` 配置已删除，`devices` 表在迁移时 DROP。

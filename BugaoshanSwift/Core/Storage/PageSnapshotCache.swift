@@ -1,6 +1,6 @@
 import Foundation
 
-/// 页面数据的本地快照（成绩、计划完成度、体测）：进页面先显示上次拉到的数据，再后台刷新；
+/// 页面数据的本地快照（成绩、计划完成度、体测；另存抢课队列）：进页面先显示上次拉到的数据，再后台刷新；
 /// 离线或自动登录没成功时也能看到上次的数据。
 ///
 /// - 一类数据一个 JSON 文件，放 Application Support/PageSnapshots/（不进备份），带所属账号与拉取时刻
@@ -16,6 +16,8 @@ final class PageSnapshotCache: Sendable {
         case grades
         case planCompletion = "plan_completion"
         case fitness
+        /// 抢课队列、间隔与日志（CourseGrabCenter）
+        case courseGrab = "course_grab"
     }
 
     struct Snapshot<Value: Codable & Sendable>: Codable, Sendable {

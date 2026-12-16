@@ -1,6 +1,6 @@
 // Package notify 守护通知：所有提醒经用户自己的 Bark（https://bark.day.app）推送，不用 APNs、
 // App 也不发本地通知。设置（Bark 服务器与 Device Key、各类提醒开关、上课提前量）保存在守护服务器，
-// App 在「守护 → 通知」里编辑；电费、上课、综测、校园跑各模块只管按类别提交消息，开关与投递在这里统一处理。
+// App 在「守护 → 通知」里编辑；电费、上课、综测、校园跑、抢课各模块只管按类别提交消息，开关与投递在这里统一处理。
 package notify
 
 import (
@@ -23,6 +23,7 @@ const (
 	QESign           Category = "qe_sign"           // 综测签到/签退开始与即将截止
 	QEApply          Category = "qe_apply"          // 综测自动报名的结果（随「自动报名」开关，不单独设开关）
 	Chingao          Category = "chingao"           // 校园跑开始、提交结果、审核结果
+	CourseSelect     Category = "course_select"     // 守护服务器抢课：抢到、需要处理、登录失效停止
 	// Test 测试通知：不受类别开关影响
 	Test Category = "test"
 )
@@ -64,6 +65,7 @@ var styles = map[Category]style{
 	QESign:           {"综测签到", "timeSensitive", "bugaoshan://open/qe"},
 	QEApply:          {"综测", "active", "bugaoshan://open/qe"},
 	Chingao:          {"校园跑", "active", "bugaoshan://open/chingao"},
+	CourseSelect:     {"选课", "timeSensitive", "bugaoshan://open/course_select"},
 	Test:             {"守护", "active", ""},
 }
 
@@ -87,6 +89,7 @@ type Categories struct {
 	QEActivity       bool `json:"qe_activity"`
 	QESign           bool `json:"qe_sign"`
 	Chingao          bool `json:"chingao"`
+	CourseSelect     bool `json:"course_select"`
 }
 
 type Settings struct {
@@ -123,7 +126,7 @@ func DefaultSettings() Settings {
 		Bark: BarkConfig{ServerURL: DefaultBarkServer},
 		Categories: Categories{
 			ElectricityLow: true, ElectricityGuard: true, Course: true,
-			QEActivity: true, QESign: true, Chingao: true,
+			QEActivity: true, QESign: true, Chingao: true, CourseSelect: true,
 		},
 		CourseLeadMinutes: DefaultCourseLeadMinutes,
 		QEPollMinutes:     DefaultQEPollMinutes,
@@ -147,6 +150,8 @@ func (s Settings) Enabled(c Category) bool {
 		return s.QEAutoApply
 	case Chingao:
 		return s.Categories.Chingao
+	case CourseSelect:
+		return s.Categories.CourseSelect
 	case Test:
 		return true
 	}

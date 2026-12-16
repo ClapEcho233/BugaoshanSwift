@@ -21,3 +21,19 @@
 ## 知到（已删除）
 
 - 2026-11-23 用户要求删除知到模块。2026-11-16 做的知到 8.0.1 协议核对（登录签名、易盾验证码桥、三处课程列表、位置/手势/二维码签到）随代码一起删了，要重新接入时从 git 历史找回：`git show b7265f2:docs/notes/zhidao-integration.md`，代码在 `395f7ec`–`b7265f2`（`Core/Integrations/Zhidao/`、`Features/Campus/Zhidao/`）
+
+## 教务选课（zhjw `student/courseSelect/*`，2026-12-15 实测）
+
+- **时间窗**：本学期预选 12-15 至 12-17（抽签，不限人数），正选 12-29 至 12-31（先到先得）；每天北京时间 9:30–22:00 开放，窗外选课首页、退课页都只有提示框「对不起，当前为非选课阶段！」（`CourseSelectPhase.closed` 取原文）。`freeCourse/courseList` 窗外照常可查
+- 端点：`courseSelect/index`（开放时页面有 `tokenValue`，一次一取）、`quitCourse/index`（退课页，同样取 token）、`freeCourse/courseList`（POST，`searchtj` 课程号或课名，回包 `rwRxkZlList` 是 JSON 字符串、同一课堂按上课时段拆成多行，按课程号+课序号合并；`xkxx` 是已选课程，`programPlanNumber` 是培养方案号）、`selectCourse/getYzmPic`（验证码图，ddddocr 识别，4 位字母数字）、`selectCourse/checkInputCodeAndSubmit`（提交：`dealType=5`、`fajhh`、`kcIds=课程号_课序号_学期号`、`kcms=课名_课序号` 逐个 UTF-16 码元十进制加逗号、`inputCode`、`tokenValue` 等）、`selectResult/query`（`kcNum`、`redisKey` 轮询结果）、`delCourse/deleteOne`（退课：`fajhh`、`kch`、`kxh`、`tokenValue`）
+- 验证码图 fixture `BugaoshanSwiftTests/Fixtures/course_select_captcha.jpg` 是真实样本（单测 `testRecognizesRealCourseSelectCaptcha`）；课程列表 fixture 已脱敏
+- **开放窗口内实测（2026-12-16 13:22，用户授权，只用两门没选过的课，测完退掉，原有已选课程核对一门不少）**：
+  - 提交回包 `{"result":"ok","redisKey":"<学号>:<毫秒>","token":"…"}`：受理后进入排队，`token` 是下一次可用的 tokenValue（本实现不用，每次提交前照旧取选课首页）。**redisKey 含学号，写日志、fixture 前要替换**
+  - 结果回包 `{"result":["","101075020_01: 选课成功！"],"isFinish":true,"schoolId":"100006"}`：`result` 是数组、首项空串，每项「课程号_课序号:说明」（冒号后有无空格都见过），解析时去掉前缀；第一次轮询就 `isFinish=true`。前端按说明里有没有「选课成功」判断成败
+  - 被拒的真实原文：「对不起，您不满足课程学生院系的要求！」（限别的学院的课）。提交照样返回 ok，拒绝只出现在结果里：处理完、说明不是「选课成功」、已选列表里也没有时按原话分类（`SelectResultStatus.rejection` / Go `ResultStatus.Rejection`），这条归为不再重试（`不满足`）；说成功但已选列表里还没有时记「未确认」，下一轮先查已选
+  - 退课回包是纯文本「删除课程成功！」（content-type `application/text`，不是 JSON）
+  - `kcNum` = 本次提交的课程门数：等待页 `selectCourses/waitingfor` 的 JS 是 `"kcNum="+ $("#xkresult tr").length`，每门课一行。本实现每次提交一门、传 1 是对的；参考脚本传课序号，只是 01 班时碰巧对
+  - 志愿式课程预选阶段选上后在已选列表里的状态是 `008 拟选`
+  - 实测用的临时探针已删除；没测到的：时间冲突、学分上限、余量不足的原文（`classify` 仍按常见措辞，未知一律下一轮再试）
+- **实测纪律**：选课期间不拿用户已选的课测试（用户 2026-12-15 明确：「不要拿我现在选的课测试，你随便新选一些课做测试」），只选用户没选过、时间不冲突的课，测完退掉并核对原有已选课程一门不少
+- 「请勿频繁刷新」是限流（`SCUError.rateLimited` / Go `zhjw.ErrRateLimited`），按退避处理，不当成登录失效

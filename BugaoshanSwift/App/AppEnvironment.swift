@@ -36,6 +36,8 @@ final class AppEnvironment: ObservableObject {
     let pageSnapshots = PageSnapshotCache()
     /// 电费守护（服务端同步 + 低额推送；未开启时全部行为不变）
     let guardian: GuardianManager
+    /// 本机抢课（选课页的队列、间隔与日志；App 级，离开选课页照常跑；登出清空）
+    let courseGrab: CourseGrabCenter
     /// 跨 tab 跳转：推送点击、小组件、主页「去导入」等要打开的页面（MainTabView 消费后清空）
     @Published var pendingRoute: AppRoute?
 
@@ -114,14 +116,17 @@ final class AppEnvironment: ObservableObject {
         self.qeAuth = qeAuth
         self.authCoordinator = coordinator
         // 守护连接用本机保存的同学号统一认证密码免输/续期（未勾选「记住密码」时为 nil，连接页改为手输）
-        self.guardian = GuardianManager(secure: secure, defaults: UserDefaults.standard) { [scuAuth] studentId in
+        let guardian = GuardianManager(secure: secure, defaults: UserDefaults.standard) { [scuAuth] studentId in
             guard let saved = await scuAuth.getSavedCredentials(), saved.username == studentId else { return nil }
             return saved.password
         }
+        self.guardian = guardian
         self.ccylAutoSign = CcylAutoSignManager(
             api: CcylApiService(auth: ccylAuth),
             defaults: defaults
         )
+        // 与 pageSnapshots 同一目录（无状态，另建一个实例免得在 init 里提前读 self）；守护服务器抢课走 guardian
+        self.courseGrab = CourseGrabCenter.live(zhjwAuth: zhjwAuth, cache: PageSnapshotCache(), guardian: guardian)
 
         // 会话过期 → AuthBus 供根视图弹提示
         Task { [weak bus] in
@@ -233,6 +238,7 @@ final class AppEnvironment: ObservableObject {
         Task {
             let principal = await self.scuAuth.principal
             self.pageSnapshots.removeSnapshots(notOwnedBy: principal)
+            self.courseGrab.accountChanged(to: principal)
         }
         authCoordinator.warmUpAllInBackground()
         Task { await self.fetchUserInfo() }
@@ -296,6 +302,7 @@ final class AppEnvironment: ObservableObject {
         await scuAuth.logout()
         profileLabels.clear()
         examSchedule.clear()
+        courseGrab.reset()
         pageSnapshots.removeAll()
         QeReportDetailCache.removeAll()
     }

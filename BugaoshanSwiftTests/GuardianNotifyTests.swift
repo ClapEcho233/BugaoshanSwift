@@ -140,6 +140,15 @@ final class GuardianNotifyTests: XCTestCase {
         // 旧服务器拒收未知字段：没收到的键保存时也不能发
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(overview.settings)) as? [String: Any]
         XCTAssertEqual(Set(encoded?.keys.map { $0 } ?? []), ["bark", "categories", "course_lead_minutes"])
+        XCTAssertNil(overview.settings.categories.courseSelect, "旧服务器没有选课类别：通知页不显示开关")
+    }
+
+    func testCourseSelectCategoryRoundTripsWhenServerHasIt() throws {
+        let json = legacyOverviewJSON.replacingOccurrences(of: #""chingao":true}"#, with: #""chingao":true,"course_select":false}"#)
+        let overview = try JSONDecoder().decode(NotifyOverview.self, from: Data(json.utf8))
+        XCTAssertEqual(overview.settings.categories.courseSelect, false)
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(overview.settings)) as? [String: Any]
+        XCTAssertEqual((encoded?["categories"] as? [String: Bool])?["course_select"], false)
     }
 
     func testTestKindsMatchServer() {
@@ -147,6 +156,7 @@ final class GuardianNotifyTests: XCTestCase {
         XCTAssertEqual(NotifyTestKind.allCases.map(\.rawValue), [
             "generic", "electricity_low", "electricity_guard", "course",
             "qe_activity", "qe_apply", "qe_sign_open", "qe_sign_due", "chingao_started", "chingao_result", "chingao_review",
+            "course_select_success", "course_select_attention",
         ])
     }
 

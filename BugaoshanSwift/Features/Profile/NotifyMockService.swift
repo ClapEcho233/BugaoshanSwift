@@ -29,7 +29,8 @@ final class NotifyMockService: GuardianNotifyService {
             settings: NotifySettings(
                 bark: .init(serverURL: NotifySettings.Bark.defaultServer, deviceKey: ready ? "MockDeviceKey123" : ""),
                 categories: .init(electricityLow: true, electricityGuard: true, course: true,
-                                  qeActivity: true, qeSign: true, chingao: true),
+                                  qeActivity: true, qeSign: true, chingao: true,
+                                  courseSelect: legacy ? nil : true),
                 courseLeadMinutes: 15,
                 qePollMinutes: legacy ? nil : (apply ? 1 : 15),
                 qeAutoApply: legacy ? nil : apply),

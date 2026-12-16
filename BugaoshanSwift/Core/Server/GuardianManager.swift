@@ -202,6 +202,14 @@ final class GuardianManager: ObservableObject {
         }
     }
 
+    /// 守护服务器抢课（/v1/xk）接口客户端：同一服务器与凭证，默认超时
+    var courseGrabClient: GuardianClient? {
+        get async {
+            await restoreTask?.value
+            return makeClient()
+        }
+    }
+
     /// 本机保存的、属于该学号的统一认证密码（连接表单据此决定是否需要手输）
     func hasSavedPassword(for studentId: String) async -> Bool {
         await savedPassword(studentId) != nil
