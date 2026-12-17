@@ -42,7 +42,7 @@
   4. 看一眼 `docker compose logs --since 3m guardian`：启动后会立刻用保存的密码登录统一认证、查电费与综测。**日志里有完整的 id_token / access_token 和带个人信息的跳转 URL，不要原样贴给用户或写进文档**
   - 服务器上的 watchtower 开了 `WATCHTOWER_LABEL_ENABLE`，守护容器没有它的标签，所以**不会自动更新**守护，必须手动拉
   - 2026-12-16 实测 1.8 → 1.10：从重建到 `healthy` 约 15 秒；数据都在挂载的 `data/` 里，换镜像不动它，启动后用保存的密码登录统一认证成功
-- 本机构建的坑：当前 Docker context 是 OrbStack，`docker buildx build --builder default` 会报「use `docker --context=default buildx`」，直接用当前 builder（不带 `--builder`）即可。BuildKit 缓存的清理条目在删掉一批后会冒出更早一次构建的同名步骤（新 ID），要再列一遍、删到 `go build` / `go mod download` / `[stage-1 3/3]` 都不在为止
+- 本机构建的坑：当前 Docker context 是 OrbStack，`docker buildx build --builder default` 会报「use `docker --context=default buildx`」，直接用当前 builder（不带 `--builder`）即可。BuildKit 缓存按 ID 删时，**还有子条目引用的父条目删不掉**（`prune` 回 `Total: 0B`，如先删 `go mod download` 时 `go build` 还在），所以从后往前删（`[stage-1 3/3]` → `go build` → `COPY . .` → `go mod download` → `COPY go.mod`），或删完再列一遍、把剩下的再删一轮，直到 `go build` / `go mod download` / `[stage-1 3/3]` 都不在（2026-12-17 第二轮才删干净，总量回到构建前）
 - 认证链（SM2/SM3/CookieClient/scu/wfw/payapp）是 Swift 版 `Core/` 的逐行移植：改动任一侧时同步另一侧，测试向量保持一致（`gmsm` 测试自 `SM2Tests.swift` 移植，含真实服务端公钥烟测）；国密不引第三方库（密文格式必须与 App 字节级一致：`04‖C1‖C2‖C3` base64）
 - OCR 走 sidecar（`server/ocr-sidecar`，Python ddddocr，py3.10–3.12）：只在重登要验证码时触发；本机开发 `uv venv --python 3.12`（onnxruntime 无 3.14 轮子）
 - 验证码/登录探测用 `go run ./cmd/probe`（凭据走环境变量）；新部署机必须先用 probe 验证出口 IP 不被创宇盾 483
