@@ -29,6 +29,22 @@ final class CourseGrabRemoteTests: XCTestCase {
         XCTAssertEqual(attention["attention"] as? String, "冲突")
     }
 
+    /// 1.10 镜像队列为空时的真实回包（线上 81 字节）：targets 是 null，不能整体解析失败
+    func testDecodesNullArraysAsEmpty() throws {
+        let body = #"{"running":false,"interval":1,"targets":null,"phase":"idle","rounds":0,"log":[]}"#
+        let status = try JSONDecoder().decode(RemoteGrabStatus.self, from: Data(body.utf8))
+        XCTAssertTrue(status.targets.isEmpty)
+        XCTAssertTrue(status.log.isEmpty)
+        XCTAssertEqual(status.phase, "idle")
+
+        let missing = #"{"running":false,"interval":1,"phase":"idle","log":null,"#
+            + #""targets":[{"course_id":"304010030","term":"2026-2027-2-1","name":"计算机网络","class_ids":null,"status":"active"}]}"#
+        let decoded = try JSONDecoder().decode(RemoteGrabStatus.self, from: Data(missing.utf8))
+        XCTAssertTrue(decoded.log.isEmpty)
+        XCTAssertEqual(decoded.rounds, 0)
+        XCTAssertEqual(decoded.targets.first?.classIds, [])
+    }
+
     func testDecodesServerStatus() throws {
         let body = """
         {"running":true,"interval":1,"phase":"backoff","phase_text":"教务提示「请勿频繁刷新」","backoff_seconds":4,

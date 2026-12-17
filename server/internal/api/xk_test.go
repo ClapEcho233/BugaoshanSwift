@@ -29,6 +29,21 @@ func decodeXK(t *testing.T, body []byte) xkguard.Status {
 	return s
 }
 
+// assertEmptyArrays 队列与日志为空时必须编码成 []：App 把这两个字段当数组解码，Go 的 nil 切片会编码成 null。
+// 只用 Go 解码检查不出来（null 与 [] 解出来都是长度 0）
+func assertEmptyArrays(t *testing.T, body []byte) {
+	t.Helper()
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(body, &raw); err != nil {
+		t.Fatalf("抢课状态解析失败: %v %s", err, body)
+	}
+	for _, key := range []string{"targets", "log"} {
+		if string(raw[key]) != "[]" {
+			t.Fatalf("%s 应为 []，实际 %s（%s）", key, raw[key], body)
+		}
+	}
+}
+
 func TestXKEndpoints(t *testing.T) {
 	s, key, _ := notifyServer(t)
 	if w := authRequest(s, "GET", "/v1/xk", key, nil); w.Code != 503 {
@@ -43,6 +58,7 @@ func TestXKEndpoints(t *testing.T) {
 	if st := decodeXK(t, w.Body.Bytes()); st.Running || st.Interval != 1 || st.Phase != "idle" || len(st.Targets) != 0 {
 		t.Fatalf("默认状态不符: %+v", st)
 	}
+	assertEmptyArrays(t, w.Body.Bytes())
 
 	body := map[string]any{
 		"interval": 2,
@@ -60,6 +76,13 @@ func TestXKEndpoints(t *testing.T) {
 	if st.Interval != 2 || len(st.Targets) != 1 || st.Targets[0].Status != "active" || st.Targets[0].DropFirst.ClassID != "02" {
 		t.Fatalf("保存后应返回规范化的队列: %+v", st)
 	}
+
+	// 清空队列后同样是 []
+	w = authRequest(s, "PUT", "/v1/xk", key, map[string]any{"interval": 2, "running": false, "targets": []any{}})
+	if w.Code != 200 {
+		t.Fatalf("清空队列: %d %s", w.Code, w.Body)
+	}
+	assertEmptyArrays(t, w.Body.Bytes())
 
 	body["targets"] = []map[string]any{{"course_id": "304010030", "term": "2026-2027-2-1", "name": "x", "class_ids": []string{}}}
 	if w := authRequest(s, "PUT", "/v1/xk", key, body); w.Code != 400 || !strings.Contains(w.Body.String(), "课序号") {

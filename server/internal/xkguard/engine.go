@@ -245,7 +245,8 @@ func (e *Engine) Status() (Status, error) {
 	out := Status{
 		State: e.state, Phase: e.phase, PhaseText: e.phaseText, Rounds: e.rounds, Selected: e.selected,
 	}
-	out.Targets = append([]Target(nil), e.state.Targets...)
+	// 从非 nil 的空切片拷贝：队列为空时也要编码成 []，nil 会编码成 null，App 解不了（2026-12-17 线上「守护服务响应异常」）
+	out.Targets = append([]Target{}, e.state.Targets...)
 	if e.phase == PhaseBackoff {
 		out.BackoffSeconds = e.backoff
 	}

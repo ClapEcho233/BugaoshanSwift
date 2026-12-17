@@ -37,6 +37,25 @@ struct RemoteGrabStatus: Decodable, Sendable {
     static func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: TimeInterval(ms) / 1000) }
 }
 
+// 解码放在扩展里：留着成员逐一构造器（模拟数据与单测用）
+extension RemoteGrabStatus {
+    /// 数组字段缺省或为 null 时按空数组：1.10 镜像队列为空时回 `"targets":null`（Go 的 nil 切片），
+    /// 严格解码会让整个状态解析失败，页面只剩「守护服务响应异常」（2026-12-17 线上）
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        running = try c.decode(Bool.self, forKey: .running)
+        interval = try c.decode(Double.self, forKey: .interval)
+        targets = try c.decodeIfPresent([RemoteGrabTarget].self, forKey: .targets) ?? []
+        phase = try c.decode(String.self, forKey: .phase)
+        phaseText = try c.decodeIfPresent(String.self, forKey: .phaseText)
+        backoffSeconds = try c.decodeIfPresent(Double.self, forKey: .backoffSeconds)
+        rounds = try c.decodeIfPresent(Int.self, forKey: .rounds) ?? 0
+        lastRoundAt = try c.decodeIfPresent(Int64.self, forKey: .lastRoundAt)
+        selected = try c.decodeIfPresent([RemoteSelectedCourse].self, forKey: .selected)
+        log = try c.decodeIfPresent([RemoteGrabLog].self, forKey: .log) ?? []
+    }
+}
+
 struct RemoteClassRef: Codable, Sendable {
     var courseId: String
     var classId: String
@@ -103,6 +122,22 @@ struct RemoteGrabTarget: Codable, Sendable {
             attention = message
         }
         // 余量与查询时刻由服务器写，不上传
+    }
+
+    /// class_ids 缺省或为 null 时按空数组（同 RemoteGrabStatus：Go 的 nil 切片编码成 null）
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        courseId = try c.decode(String.self, forKey: .courseId)
+        term = try c.decode(String.self, forKey: .term)
+        name = try c.decode(String.self, forKey: .name)
+        classIds = try c.decodeIfPresent([String].self, forKey: .classIds) ?? []
+        dropFirst = try c.decodeIfPresent(RemoteClassRef.self, forKey: .dropFirst)
+        status = try c.decode(String.self, forKey: .status)
+        succeededClassId = try c.decodeIfPresent(String.self, forKey: .succeededClassId)
+        succeededAt = try c.decodeIfPresent(Int64.self, forKey: .succeededAt)
+        attention = try c.decodeIfPresent(String.self, forKey: .attention)
+        remaining = try c.decodeIfPresent([String: Int].self, forKey: .remaining)
+        checkedAt = try c.decodeIfPresent(Int64.self, forKey: .checkedAt)
     }
 
     var grabStatus: GrabTarget.Status {
