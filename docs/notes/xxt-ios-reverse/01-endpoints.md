@@ -477,7 +477,7 @@ path-only：`/upload/v2/uploadfile`、`/upload/v2/saveUrlResource`、`/upload/v2
 | appIsDistributionVersion | true | 发行版（App Store） |
 | orderFacilityInfo | facilityID=0、productID=3（"客户端"）、shareID=1 | 设施/产品标识（超星体系内产品线：27=泛雅课程、3=客户端） |
 | payMoneyOption | myMoneyWallet=true、redPacket=true、specialTopics=false | 钱包/红包/专题开关（对应 money 域） |
-| thirdPartyApiKey | baiduMapApiKey=g9SbbVFWC7NzLBiIXGzzGR1h2O7NWn8o（另有 Develope/Inhouse 两套）、weixinApiKey=wxe97c1b3121865251 | 第三方 key（百度地图正式/开发/内部三环境；此微信 key 与 Info.plist 的 wx8b5220847f7bb64f 不同——一个是分享 SDK、一个是支付/开放平台） |
+| thirdPartyApiKey | baiduMapApiKey=（已脱敏，另有 Develope/Inhouse 两套）、weixinApiKey=wxe97c1b3121865251 | 第三方 key（百度地图正式/开发/内部三环境；此微信 key 与 Info.plist 的 wx8b5220847f7bb64f 不同——一个是分享 SDK、一个是支付/开放平台） |
 | vcLoginPlaceholder | "请用图书馆借阅证帐号密码登录" | 图书馆账号登录占位（移动图书馆血统） |
 | scanViewOption / commonOption / userCenterSettingOption | 各 UI 开关 | 扫码 ISBN、主页按钮、设置页显隐 |
 

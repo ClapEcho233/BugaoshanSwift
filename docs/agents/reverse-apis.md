@@ -5,6 +5,7 @@
 ## 逆向接口与业务口径
 
 - **先核对真实响应再改 UI**：逆向接口的测试 fixture 常是按猜测字段写的，测试全绿不代表解析对。用户说「UI 有问题」时，空白/错值往往是解析错（综测曾出现：报告列表 `PageData` 实为数组、成绩在 `ZKScore` 不在 `Score`、`IsReportConfirm` 语义猜反、`*RankBL` 恒为 5）。做法：模拟器已登录态临时 `print` 响应体（去掉大数组）核对字段 → 把真实形态补进 fixture → 再改 UI → 删掉调试 print
+- **逆向报告里不写第三方 SDK 的 key / secret**（2026-12-20：本仓库公开，GitGuardian 报 `docs/notes/chingao-ios-reverse/04-resources.md` 泄露微信 AppSecret，那张表是创高 IPA 里各品牌 config plist 的原值）：微信/QQ AppSecret、高德/百度地图、JPush、友盟、Bugly、融云等本项目不接的 SDK 凭据一律写「（已脱敏）」，要原值回 IPA 里查；微信/QQ 的 AppID 写在 URL scheme 里本来公开，可以留。**协议签名常量不在此列**：创高 `app_key`/`loginSecret`/`mainSecret` 服务端 `server/internal/chingao/sign.go` 要用，学习通固定 token 也是协议的一部分，照常记。脱敏只改当前版本，Git 历史里仍有原值（这些值本来就在公开发行的 App 包里，没有为此改写历史）
 - 字段语义拿不准时去 H5 前端源码查判定逻辑：移动 UA 可直接下载 JS（如 `xsc.scu.edu.cn/QEPhone/Phone/static/js/`，manifest 里有 chunk 表），grep 端点名即可；查不到宁可不展示
 - H5 里 `this.$qs.stringify({model: obj})` 是 qs 方括号嵌套表单（`model[Id]=…&model[FileList][0][Address]=…`），**不是** JSON 字符串：照抄成 `model=<JSON>` 服务端绑定不到字段（综测签到曾因此对所有签到方式都报「没有活动信息」）。移植这类提交用 `QsFormEncoding`（复刻 qs 默认选项，单测期望值已用真实 qs 6.x 核对）；同理，H5 axios 发 FormData 时会删掉手设的 Content-Type，实际是 multipart
 - 综测五育活动数**自算，不用** `GetIndex.FiveEduColumn`（服务端统计与实际签到对不上）：已报名，且需要签到的已签到、需要签退的已签退才计入，实现为 `QeFiveEduTally.byAcademicYear(getAllParticipatedActivities())`；活动列表 status 1=可参与、2=已参与。将来若发现能直接标明「已计入」的字段，改用它并告知用户

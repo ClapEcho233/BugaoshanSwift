@@ -204,7 +204,7 @@ template.html（App 包根目录，读书笔记预览模板）实测 H5→原生
 
 | 常量 | 含义 | 证据 |
 |---|---|---|
-| appId `10008360`、appKey `4a1e131bd4f6b1f779efed0134c34ef9`、robotId `cedc415f1a59454081f19cb09620c97d` | AI 迎新助手机器人配置（testJsBridge.html 示例 deep link `cxfirefly://xuexitog.com/openrobotconfig?robotType=0&robotName=AI迎新助手&robotId=..&appId=..&appKey=..`） | testJsBridge.html |
+| appId `10008360`、appKey（已脱敏）、robotId `cedc415f1a59454081f19cb09620c97d` | AI 迎新助手机器人配置（testJsBridge.html 示例 deep link `cxfirefly://xuexitog.com/openrobotconfig?robotType=0&robotName=AI迎新助手&robotId=..&appId=..&appKey=..`） | testJsBridge.html |
 | clientid `1000500` | cxstudy://cxstudy/login 一键登录 client | str:3e54e6e |
 | 通用版 appId `3`、移动图书馆 2.0 `1000057`、国科大定制 `1000311` | H5 端 appId 语义（tools.js 注释实测；国科大把"超星"替换为"在线"） | curriculum.bundle/js/tools.js |
 | QQ 互联 id：tencent1105329081/tencent102006183/tencent1105393464/tencent102818790 | 多套 QQ 分享/登录 | str:3e2f9ed–3e2fa37 |

@@ -33,16 +33,18 @@
 
 ### 1.2 五个 config plist 完整内容（plutil -p 实测）
 
+> 第三方 SDK 的 key 与 secret 已脱敏（2026-12-20：GitGuardian 报本公开仓库泄露微信 AppSecret）。本项目不接这些 SDK，留原值只有风险；微信、QQ 的 AppID 本来就写在 App 的 URL scheme 里，保留。要原值回 IPA 里 `plutil -p` 各 config plist。
+
 | 键 | Chingo（0，本包生效） | ZDTY（1） | XJTY（2） | HKTY（3） | XGDTY（4） |
 |---|---|---|---|---|---|
-| BuglyApiKey | 74728ec872 | 05bb9f24b3 | 97baa0ddc5 | （空） | 05bb9f24b3 |
-| mapApiKey（高德） | eea5f063041eda78a6ce048970cecc66 | 0e164003e7d268dc2a7bb2ebc38c763b | ff4ba63d0d5d24a536e4692db5574fd2 | 3553d66ccb1557f3c25397473274c906 | f02e0f7582cf76438176a1b258dcf4fc |
-| pushKey（JPush） | 57ee21a767e58e410f0014e1 | 579965fde0f55a3aad0006c1 | 5b4ed69cf29d98234a0000a9 | 5d424fb20cafb23729000268 | 579965fde0f55a3aad0006c1 |
-| shareKey | 57ee21a767e58e410f0014e1 | 579965fde0f55a3aad0006c1 | 5b6d057da40fa31cab000260 | 5d424fb20cafb23729000268 | 5f0c0858978eea0850b00f32 |
-| TJKey（友盟） | 57ee21a767e58e410f0014e1 | 579965fde0f55a3aad0006c1 | 5b6d057da40fa31cab000260 | 5d424fb20cafb23729000268 | 579965fde0f55a3aad0006c1 |
-| RCIMApiKey（融云，未随包链接融云 SDK） | lmxuhwagl53bd | x18ywvqfxlj8c | n19jmcy5n8b89 | （空） | x18ywvqfxlj8c |
-| qq_appKey / qq_appSecret | 1106598344 / CW2LGc2BaV0vMNox | 1107687359 / lIHmvBdiSVOQQtbm | 1107684651 / YE0gIDbm98iiXngz | 1109734016 / dD5uHd52v5uEZNlt | 1107687359 / lIHmvBdiSVOQQtbm |
-| wechat_appKey / Secret | wx3dacd26925b18b42 / 0e2722654707b7aaeb46e43785fa0a9e | wx5d03b600e22ab45a / 5295549ae675611cc8bd7120d107abd9 | wxd2a9c608eb2f5b19 / ceb7c0d19e3c76919499379f3ba41194 | wx222d6d7990cdef0d / 255e21aa7b2771c990b533e8c0909688 | wxedd22233d23553fc / ffc36af5031e860b2cc85f3526eb382 |
+| BuglyApiKey | （已脱敏） | （已脱敏） | （已脱敏） | （空） | （已脱敏） |
+| mapApiKey（高德） | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） |
+| pushKey（JPush） | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） |
+| shareKey | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） |
+| TJKey（友盟） | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） | （已脱敏） |
+| RCIMApiKey（融云，未随包链接融云 SDK） | （已脱敏） | （已脱敏） | （已脱敏） | （空） | （已脱敏） |
+| qq_appKey / qq_appSecret | 1106598344 / （已脱敏） | 1107687359 / （已脱敏） | 1107684651 / （已脱敏） | 1109734016 / （已脱敏） | 1107687359 / （已脱敏） |
+| wechat_appKey / Secret | wx3dacd26925b18b42 / （已脱敏） | wx5d03b600e22ab45a / （已脱敏） | wxd2a9c608eb2f5b19 / （已脱敏） | wx222d6d7990cdef0d / （已脱敏） | wxedd22233d23553fc / （已脱敏） |
 | sina_appkey / Secret | （无 sina_appkey 键）/ 空 | 空 / 空 | （无 sina_appSecret 键） | 空 / 空 | 空 / 空 |
 | universal_link | https://tyapp.chingo.cn/cgty/ | https://tyapp.chingo.cn/zdty/ | https://tyapp.chingo.cn/xjty/ | https://tyapp.chingo.cn/hkty/ | https://tyapp.chingo.cn/xgdty/ |
 
