@@ -510,3 +510,24 @@ func TestClientLoginPageAndRateLimit(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestUnreachableAndCampusOnlyHours(t *testing.T) {
+	client := withServer(t, func(http.ResponseWriter, *http.Request) {})
+	if err := CheckReachable(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	down := httptest.NewServer(http.NotFoundHandler())
+	down.Close()
+	Base = down.URL
+	if err := CheckReachable(context.Background()); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := client.FetchPhase(context.Background()); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("err = %v", err)
+	}
+	for hour, want := range map[int]bool{0: true, 5: true, 6: false, 9: false, 22: false, 23: true} {
+		if got := CampusOnlyAt(time.Date(2026, 12, 29, hour, 0, 0, 0, beijing).UTC()); got != want {
+			t.Fatalf("%d 点：%v", hour, got)
+		}
+	}
+}

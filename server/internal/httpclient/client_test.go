@@ -4,6 +4,8 @@ package httpclient
 // per-host jar、父域匹配、Set-Cookie 切分、手动重定向、跨源敏感头剥离、重定向上限。
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -236,3 +238,35 @@ func TestMaxRedirectsExceeded(t *testing.T) {
 		t.Errorf("应抛出重定向上限错误, got %v", err)
 	}
 }
+
+// SSO 跳转地址里有 id_token / access_token：传输错误的文案和日志都不能带出来
+func TestTransportErrorRedactsQuery(t *testing.T) {
+	down := httptest.NewServer(http.NotFoundHandler())
+	down.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, down.URL+"/sigin?id_token=SECRET&access_token=SECRET", http.StatusSeeOther)
+	}))
+	defer srv.Close()
+	log := &captureLogger{}
+	_, err := New(log).FollowRedirects(mustURL(t, srv.URL+"/sso?ticket=SECRET"), nil, nil)
+	var urlErr *url.Error
+	if err == nil || !errors.As(err, &urlErr) {
+		t.Fatalf("err = %v", err)
+	}
+	if strings.Contains(err.Error(), "SECRET") || !strings.Contains(err.Error(), "/sigin?access_token=***&id_token=***") {
+		t.Fatal(err)
+	}
+	if joined := strings.Join(log.lines, "\n"); strings.Contains(joined, "SECRET") {
+		t.Fatal(joined)
+	}
+}
+
+type captureLogger struct{ lines []string }
+
+func (l *captureLogger) add(format string, args ...any) {
+	l.lines = append(l.lines, fmt.Sprintf(format, args...))
+}
+func (l *captureLogger) Debug(format string, args ...any) { l.add(format, args...) }
+func (l *captureLogger) Info(format string, args ...any)  { l.add(format, args...) }
+func (l *captureLogger) Warn(format string, args ...any)  { l.add(format, args...) }
+func (l *captureLogger) Error(format string, args ...any) { l.add(format, args...) }

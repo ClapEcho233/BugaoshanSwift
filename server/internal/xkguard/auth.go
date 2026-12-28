@@ -16,7 +16,8 @@ import (
 
 // SCUAuthenticator 生产实现：解密握手时保存的统一认证密码登录（必要时 OCR 识别验证码）→
 // 建立 SSO 会话 → 教务 SSO 中继。教务会话失效时先用缓存的统一认证会话重新中继，失败再完整登录，
-// 尽量少登录统一认证（与 qeguard.SCUAuthenticator 同一思路）
+// 尽量少登录统一认证（与 qeguard.SCUAuthenticator 同一思路）。教务夜里只对校园网开放，服务器在校外会整夜连不上：
+// 要登录前先看教务连不连得上，连不上就直接报错；登录成功而中继断线时留着统一认证会话，恢复后只重新中继
 type SCUAuthenticator struct {
 	mu     sync.Mutex
 	store  *store.Store
@@ -40,10 +41,17 @@ func (a *SCUAuthenticator) Client(ctx context.Context, fresh bool) (*httpclient.
 		return a.shared, nil
 	}
 	a.ready = false
+	if err := zhjw.CheckReachable(ctx); err != nil {
+		return nil, err
+	}
 	if a.shared != nil {
-		if err := zhjw.Relay(a.shared, a.access); err == nil {
+		err := zhjw.Relay(a.shared, a.access)
+		if err == nil {
 			a.ready = true
 			return a.shared, nil
+		}
+		if errors.Is(err, zhjw.ErrUnreachable) {
+			return nil, err
 		}
 		a.shared, a.access = nil, ""
 	}
@@ -68,10 +76,11 @@ func (a *SCUAuthenticator) Client(ctx context.Context, fresh bool) (*httpclient.
 	if err != nil {
 		return nil, err
 	}
+	a.shared, a.access = shared, access
 	if err := zhjw.Relay(shared, access); err != nil {
 		return nil, err
 	}
-	a.shared, a.access, a.ready = shared, access, true
+	a.ready = true
 	a.log.Info("抢课：已登录教务")
 	return shared, nil
 }

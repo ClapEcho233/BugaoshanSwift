@@ -5,6 +5,7 @@ package xkguard
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"path/filepath"
 	"reflect"
@@ -29,6 +30,7 @@ type fakeServer struct {
 	classes       []zhjw.OfferedClass
 	selected      []zhjw.SelectedCourse
 	phases        []zhjw.Phase // 依次返回的首页状态（用完后为开放）
+	phaseErrors   []error      // 依次抛出的首页错误（用完后正常）
 	rejectSubmit  map[string]string
 	rejectDrop    string
 	queryErrors   map[string]error
@@ -65,6 +67,11 @@ func swap(t Target, courseID, classID string) Target {
 func (f *fakeServer) FetchPhase(context.Context) (zhjw.Phase, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if len(f.phaseErrors) > 0 {
+		err := f.phaseErrors[0]
+		f.phaseErrors = f.phaseErrors[1:]
+		return zhjw.Phase{}, err
+	}
 	if len(f.phases) == 0 {
 		return zhjw.Phase{Token: "tok"}, nil
 	}
@@ -567,6 +574,63 @@ func TestLoopWaitsWhileClosedThenContinues(t *testing.T) {
 	joined := strings.Join(texts, "\n")
 	if !strings.Contains(joined, "选课已开放，继续抢课") || strings.Count(joined, "选课未开放") != 1 {
 		t.Fatal(joined)
+	}
+}
+
+// 等开放的一夜里登录态会过期几次，每次都重新登录成功：不算「连续」失效，不能停
+func TestClosedWaitResetsAuthFailures(t *testing.T) {
+	f := newServer()
+	f.classes = []zhjw.OfferedClass{offered("A1", "01", 1)}
+	closed := zhjw.Phase{Notice: "对不起，当前为非选课阶段！"}
+	f.phases = []zhjw.Phase{closed}
+	e, rec, _ := newEngine(t, f)
+	_ = e.Update([]Target{target("A1", "01")}, 1, true)
+	e.Step(context.Background())
+	for range MaxAuthFailures + 1 {
+		f.phaseErrors = []error{zhjw.ErrUnauthenticated}
+		f.phases = []zhjw.Phase{closed}
+		e.Step(context.Background()) // 登录失效
+		e.Step(context.Background()) // 重新登录后看到仍未开放
+	}
+	if s, _ := e.Status(); !s.Running || s.Phase != PhaseWaiting {
+		t.Fatalf("不应停止：%+v", s)
+	}
+	steps(t, e, 5)
+	if s, _ := e.Status(); s.Targets[0].Status != StatusSucceeded || len(rec.titles()) != 1 {
+		t.Fatalf("%+v %v", s.Targets[0], rec.titles())
+	}
+}
+
+// 夜里（23:00–6:00）教务只对校园网开放：整夜连不上也不能停，早上恢复后接着抢
+func TestLoopSurvivesNightWhenZhjwIsUnreachable(t *testing.T) {
+	f := newServer()
+	f.classes = []zhjw.OfferedClass{offered("A1", "01", 1)}
+	e, rec, _ := newEngine(t, f)
+	beijing := time.FixedZone("Asia/Shanghai", 8*60*60)
+	e.now = func() time.Time { return time.Date(2026, 12, 29, 1, 0, 0, 0, beijing) }
+	_ = e.Update([]Target{target("A1", "01")}, 1, true)
+	for range 500 {
+		f.errorSequence = []error{fmt.Errorf("%w: timeout", zhjw.ErrUnreachable)}
+		if wait := e.Step(context.Background()); wait > 30*time.Second {
+			t.Fatalf("退避最多 30 秒，恢复后才能及时接上：%v", wait)
+		}
+	}
+	s, _ := e.Status()
+	if !s.Running || s.Phase != PhaseBackoff || !strings.Contains(s.PhaseText, "校园网") || len(rec.titles()) != 0 {
+		t.Fatalf("%+v %v", s, rec.titles())
+	}
+	if len(s.Log) != 2 || s.Log[0].Count != 500 {
+		t.Fatalf("同一个原因应合并成一条日志：%+v", s.Log)
+	}
+	e.now = func() time.Time { return time.Date(2026, 12, 29, 12, 0, 0, 0, beijing) }
+	f.errorSequence = []error{zhjw.ErrUnreachable}
+	e.Step(context.Background())
+	if s, _ := e.Status(); s.PhaseText != "连不上教务" {
+		t.Fatal(s.PhaseText)
+	}
+	steps(t, e, 5)
+	if s, _ := e.Status(); s.Targets[0].Status != StatusSucceeded {
+		t.Fatalf("%+v", s.Targets[0])
 	}
 }
 

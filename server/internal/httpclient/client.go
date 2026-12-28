@@ -11,6 +11,7 @@ package httpclient
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -123,7 +124,7 @@ func (c *CookieClient) FollowRedirects(
 	current := to
 	var lastResponse *Response
 
-	c.log.Debug("followRedirects: start url=%s", to)
+	c.log.Debug("followRedirects: start url=%s", RedactURL(to))
 	for i := 0; i <= MaxRedirects; i++ {
 		hopHeaders := c.redirectHeaders(to, current, headers, allowedOrigins)
 		if cookies := c.cookiesFor(current); len(cookies) > 0 {
@@ -143,22 +144,56 @@ func (c *CookieClient) FollowRedirects(
 			}
 			next, err := current.Parse(location)
 			if err != nil {
-				return nil, fmt.Errorf("SSO 重定向地址无法解析: %s", location)
+				return nil, fmt.Errorf("SSO 重定向地址无法解析（来自 %s）", RedactURL(current))
 			}
-			c.log.Debug("redirect hop=%d %d %s -> %s", i, resp.StatusCode, current.Host, location)
+			c.log.Debug("redirect hop=%d %d %s -> %s", i, resp.StatusCode, current.Host, RedactURL(next))
 			current = next
 			lastResponse = resp
 			continue
 		}
-		c.log.Debug("followRedirects: end hop=%d status=%d url=%s", i, resp.StatusCode, current)
+		c.log.Debug("followRedirects: end hop=%d status=%d url=%s", i, resp.StatusCode, RedactURL(current))
 		return resp, nil
 	}
-	c.log.Error("followRedirects: max redirects exceeded, last url=%s", current)
+	c.log.Error("followRedirects: max redirects exceeded, last url=%s", RedactURL(current))
 	status := 0
 	if lastResponse != nil {
 		status = lastResponse.StatusCode
 	}
 	return nil, fmt.Errorf("SSO 重定向链超过上限 (last %d)", status)
+}
+
+// MARK: - 脱敏
+
+// RedactURL 写日志与错误文案前先过这里：查询参数只留名字、不留值（SSO 跳转地址里有 id_token / access_token）
+func RedactURL(u *url.URL) string {
+	out := *u
+	out.User, out.Fragment, out.RawFragment = nil, "", ""
+	query := out.Query()
+	out.RawQuery = ""
+	if len(query) == 0 {
+		return out.String()
+	}
+	names := make([]string, 0, len(query))
+	for name := range query {
+		names = append(names, name+"=***")
+	}
+	sort.Strings(names)
+	return out.String() + "?" + strings.Join(names, "&")
+}
+
+// redactURLError net/http 的 *url.Error 文案带完整地址，换成脱敏后的（类型不变，调用方仍可 errors.As）
+func redactURLError(err error) error {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err
+	}
+	redacted := *urlErr
+	if u, parseErr := url.Parse(urlErr.URL); parseErr == nil {
+		redacted.URL = RedactURL(u)
+	} else {
+		redacted.URL = ""
+	}
+	return &redacted
 }
 
 // MARK: - Cookie jar
@@ -360,7 +395,7 @@ func (c *CookieClient) performOnce(
 	}
 	resp, err := c.hc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("网络请求失败: %w", err)
+		return nil, fmt.Errorf("网络请求失败: %w", redactURLError(err))
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(resp.Body)

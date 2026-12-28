@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/httpclient"
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/scu"
@@ -26,7 +27,57 @@ var (
 	ErrUnauthenticated = errors.New("教务登录已失效")
 	// ErrRateLimited 教务「请勿频繁刷新」：由调用方退避，不自动重试
 	ErrRateLimited = errors.New("教务提示请勿频繁刷新")
+	// ErrUnreachable 连不上教务（超时、拒绝连接、断线）。教务夜里只对校园网开放，见 CampusOnlyAt
+	ErrUnreachable = errors.New("连不上教务")
 )
+
+// reachTimeout CheckReachable 的超时：够 TCP 重传几次，又比正常请求（15 秒、重试一次）快得多
+const reachTimeout = 8 * time.Second
+
+var beijing = time.FixedZone("Asia/Shanghai", 8*60*60)
+
+// CampusOnlyAt 教务 23:00–次日 6:00 只对校园网开放，校外（守护服务器多半在校外）这段时间连不上。
+// 选课每天 9:30–22:00，不在这段时间里
+func CampusOnlyAt(t time.Time) bool {
+	hour := t.In(beijing).Hour()
+	return hour >= 23 || hour < 6
+}
+
+// CheckReachable 教务能不能连上：拿到任何 HTTP 响应都算能。
+// 登录统一认证之前先看一眼，免得教务连不上时每次重试都白登录一次
+func CheckReachable(ctx context.Context) error {
+	reqCtx, cancel := context.WithTimeout(ctx, reachTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, Base+"/", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", scu.UserAgent)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("%w: %w", ErrUnreachable, err)
+	}
+	resp.Body.Close()
+	return nil
+}
+
+// classifyTransport 对教务主机的传输错误归为 ErrUnreachable；SSO 链上统一认证那一跳的错误原样返回
+func classifyTransport(err error) error {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err
+	}
+	failed, err1 := url.Parse(urlErr.URL)
+	base, err2 := url.Parse(Base)
+	if err1 != nil || err2 != nil || failed.Host != base.Host {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrUnreachable, err)
+}
 
 // Relay 在已建立 SSO 会话的统一认证客户端（scu.BindSession 的结果）上跟随教务 SSO 入口，
 // 教务 cookie 落进同一个 jar。对应 Swift SsoRelayAuth.doLogin（zhjw 实例）
@@ -41,7 +92,7 @@ func Relay(client *httpclient.CookieClient, accessToken string) error {
 		"Authorization": "Bearer " + accessToken,
 	}, nil)
 	if err != nil {
-		return fmt.Errorf("教务 SSO 请求失败: %w", err)
+		return fmt.Errorf("教务 SSO 请求失败: %w", classifyTransport(err))
 	}
 	switch {
 	case resp.StatusCode == 401 || resp.StatusCode == 403:
@@ -112,7 +163,7 @@ func (c *Client) run(ctx context.Context, req func() httpclient.Request, check f
 		}
 		resp, err := client.Send(req())
 		if err != nil {
-			return nil, err
+			return nil, classifyTransport(err)
 		}
 		if err := check(resp); err != nil {
 			if errors.Is(err, ErrUnauthenticated) {

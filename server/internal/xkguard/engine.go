@@ -336,6 +336,7 @@ func (e *Engine) Step(ctx context.Context) time.Duration {
 		}
 		if !phase.Open() {
 			e.mu.Lock()
+			e.authFailures, e.backoff = 0, 0 // 看到首页说明登录态是好的：等开放的一夜里过期几次不算「连续」失效
 			e.closedNotice, e.phase, e.phaseText = phase.Notice, PhaseWaiting, phase.Notice
 			e.mu.Unlock()
 			return seconds(ClosedCheckInterval)
@@ -454,7 +455,7 @@ func (e *Engine) failed(ctx context.Context, err error, interval float64) time.D
 	if ctx.Err() != nil {
 		return idleWait
 	}
-	reason := describe(err)
+	reason := describe(err, e.now())
 	if isAuthFailure(err) {
 		e.auth.Reset()
 	}
@@ -482,12 +483,17 @@ func (e *Engine) failed(ctx context.Context, err error, interval float64) time.D
 	return seconds(e.backoff)
 }
 
-func describe(err error) string {
+func describe(err error, now time.Time) string {
 	switch {
 	case errors.Is(err, zhjw.ErrRateLimited):
 		return "教务提示「请勿频繁刷新」"
 	case errors.Is(err, zhjw.ErrUnauthenticated):
 		return "教务登录已失效"
+	case errors.Is(err, zhjw.ErrUnreachable):
+		if zhjw.CampusOnlyAt(now) {
+			return "教务 23:00–6:00 只能从校园网访问，守护服务器连不上"
+		}
+		return "连不上教务"
 	}
 	return err.Error()
 }
