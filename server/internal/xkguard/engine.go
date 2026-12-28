@@ -450,7 +450,7 @@ func isAuthFailure(err error) bool {
 	return errors.Is(err, zhjw.ErrUnauthenticated) || errors.Is(err, scu.ErrUnauthenticated) || errors.As(err, &login)
 }
 
-// failed 一轮中途出错：登录失效累计 3 次就停止并推送；其余按间隔翻倍退避
+// failed 一轮中途出错：连续 3 次登录失效就停止并推送；其余按间隔翻倍退避（高峰期封顶更低）
 func (e *Engine) failed(ctx context.Context, err error, interval float64) time.Duration {
 	if ctx.Err() != nil {
 		return idleWait
@@ -477,6 +477,10 @@ func (e *Engine) failed(ctx context.Context, err error, interval float64) time.D
 	}
 	defer e.mu.Unlock()
 	e.backoff = Backoff(e.backoff, interval)
+	// 高峰期教务卡顿报错很常见，退避拉到 30 秒会错过名额。限流与登录失效照旧退避：再快只会被限得更久、反复登录
+	if InRush(e.now()) && !isAuthFailure(err) && !errors.Is(err, zhjw.ErrRateLimited) {
+		e.backoff = min(e.backoff, RushMaxBackoff)
+	}
 	e.phase, e.phaseText = PhaseBackoff, reason
 	// 等待时长只放在状态里：日志里同一个错连着出现时合并成一条
 	e.append(LogWarning, reason+"，自动退避重试")

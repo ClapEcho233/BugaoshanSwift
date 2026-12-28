@@ -8,7 +8,7 @@
 //   - 换课：提交前先退掉指定的已选课程（仍在已选课程里才退）；没选上立刻选回，选不回就停下这门课并提醒
 //   - 被教务明确拒绝（冲突、限选、学分上限…）停下这门课；余量不足等下一轮再试
 //   - 选课未开放（每天 22:00 后等）时停下这一轮，之后每 15 秒看一次选课首页；临近 9:30 开放时每秒看一次（ClosedCheckDelay）
-//   - 限流、网络错误按间隔翻倍退避（封顶 30 秒）；连续 3 次登录失效就停止抢课
+//   - 限流、网络错误按间隔翻倍退避（封顶 30 秒；刚开放那阵除限流与登录失效外封顶 2 秒，见 InRush）；连续 3 次登录失效就停止抢课
 //   - 教务 23:00–6:00 只对校园网开放：服务器在校外时整夜连不上，按网络错误退避，不停止、不登录统一认证，恢复后接着抢
 package xkguard
 
@@ -281,14 +281,29 @@ const (
 	openLead             = 30 * time.Second
 	openGrace            = 5 * time.Minute
 	openCheckInterval    = time.Second
+	// rushGrace 开放后多久算高峰：教务卡、常报错，但名额也在这时抢完
+	rushGrace = 15 * time.Minute
+	// RushMaxBackoff 高峰期出错退避的上限（秒）
+	RushMaxBackoff = 2.0
 )
 
 var beijing = time.FixedZone("Asia/Shanghai", 8*60*60)
 
+// openingOn now 当天（北京时间）的开放时刻
+func openingOn(now time.Time) time.Time {
+	now = now.In(beijing)
+	return time.Date(now.Year(), now.Month(), now.Day(), openHour, openMinute, 0, 0, beijing)
+}
+
+// InRush 是否在开放前后的高峰（9:29:30–9:45）
+func InRush(now time.Time) bool {
+	open := openingOn(now)
+	return !now.Before(open.Add(-openLead)) && now.Before(open.Add(rushGrace))
+}
+
 // ClosedCheckDelay 选课未开放时，过多久再看一次选课首页
 func ClosedCheckDelay(now time.Time) time.Duration {
-	now = now.In(beijing)
-	open := time.Date(now.Year(), now.Month(), now.Day(), openHour, openMinute, 0, 0, beijing)
+	open := openingOn(now)
 	from, until := open.Add(-openLead), open.Add(openGrace)
 	switch {
 	case now.Before(from):

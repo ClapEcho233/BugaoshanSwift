@@ -628,6 +628,67 @@ func TestStartsWithinASecondOfOpening(t *testing.T) {
 	}
 }
 
+func TestBackoffIsCappedDuringRush(t *testing.T) {
+	last := func(at time.Time, err error, n int) time.Duration {
+		f := newServer()
+		for range n {
+			f.errorSequence = append(f.errorSequence, err)
+		}
+		e, _, _ := newEngine(t, f)
+		e.now = func() time.Time { return at }
+		_ = e.Update([]Target{target("A1", "01")}, 1, true)
+		var wait time.Duration
+		for range n {
+			wait = e.Step(context.Background())
+		}
+		return wait
+	}
+	rush := time.Date(2026, 12, 29, 9, 30, 20, 0, beijing)
+	before, after := rush.Add(-time.Hour), time.Date(2026, 12, 29, 9, 45, 0, 0, beijing)
+	busy := errors.New("教务请求失败（HTTP 502）")
+	for _, c := range []struct {
+		name string
+		at   time.Time
+		err  error
+		n    int
+		want time.Duration
+	}{
+		{"高峰期教务报错", rush, busy, 8, 2 * time.Second},
+		{"高峰期连不上", rush, zhjw.ErrUnreachable, 8, 2 * time.Second},
+		{"高峰期限流照旧退避", rush, zhjw.ErrRateLimited, 4, 16 * time.Second},
+		{"高峰期登录失效照旧退避", rush, zhjw.ErrUnauthenticated, 2, 4 * time.Second},
+		{"高峰前", before, busy, 8, 30 * time.Second},
+		{"高峰后", after, busy, 8, 30 * time.Second},
+	} {
+		if got := last(c.at, c.err, c.n); got != c.want {
+			t.Fatalf("%s：%v，应为 %v", c.name, got, c.want)
+		}
+	}
+}
+
+// 开放后教务瘫 1 分钟：恢复后 2 秒内提交
+func TestRecoversQuicklyFromOutageAtOpening(t *testing.T) {
+	f := newServer()
+	f.classes = []zhjw.OfferedClass{offered("A1", "01", 1)}
+	e, _, _ := newEngine(t, f)
+	clock := time.Date(2026, 12, 29, 9, 30, 0, 0, beijing)
+	recovered := clock.Add(time.Minute)
+	e.now = func() time.Time { return clock }
+	_ = e.Update([]Target{target("A1", "01")}, 1, true)
+	for len(f.submitted) == 0 {
+		f.errorSequence = nil
+		if clock.Before(recovered) {
+			f.errorSequence = []error{errors.New("教务请求失败（HTTP 502）")}
+		}
+		if wait := e.Step(context.Background()); len(f.submitted) == 0 {
+			clock = clock.Add(wait)
+		}
+	}
+	if late := clock.Sub(recovered); late < 0 || late > 2*time.Second {
+		t.Fatalf("恢复后 %v 才提交", late)
+	}
+}
+
 // 等开放的一夜里登录态会过期几次，每次都重新登录成功：不算「连续」失效，不能停
 func TestClosedWaitResetsAuthFailures(t *testing.T) {
 	f := newServer()
