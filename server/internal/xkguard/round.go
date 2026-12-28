@@ -7,7 +7,7 @@
 //     否则按优先级取第一个有余量的课序号提交
 //   - 换课：提交前先退掉指定的已选课程（仍在已选课程里才退）；没选上立刻选回，选不回就停下这门课并提醒
 //   - 被教务明确拒绝（冲突、限选、学分上限…）停下这门课；余量不足等下一轮再试
-//   - 选课未开放（每天 22:00 后等）时停下这一轮，之后每 15 秒看一次选课首页
+//   - 选课未开放（每天 22:00 后等）时停下这一轮，之后每 15 秒看一次选课首页；临近 9:30 开放时每秒看一次（ClosedCheckDelay）
 //   - 限流、网络错误按间隔翻倍退避（封顶 30 秒）；连续 3 次登录失效就停止抢课
 //   - 教务 23:00–6:00 只对校园网开放：服务器在校外时整夜连不上，按网络错误退避，不停止、不登录统一认证，恢复后接着抢
 package xkguard
@@ -273,6 +273,30 @@ const (
 // ClampInterval 限制在 0.5–10 秒
 func ClampInterval(interval float64) float64 {
 	return min(max(interval, Intervals[0]), Intervals[len(Intervals)-1])
+}
+
+// 选课每天北京时间 9:30 开放、先到先得：开放前 30 秒到开放后 5 分钟之间每秒看一次，免得晚一个 ClosedCheckInterval 才开抢
+const (
+	openHour, openMinute = 9, 30
+	openLead             = 30 * time.Second
+	openGrace            = 5 * time.Minute
+	openCheckInterval    = time.Second
+)
+
+var beijing = time.FixedZone("Asia/Shanghai", 8*60*60)
+
+// ClosedCheckDelay 选课未开放时，过多久再看一次选课首页
+func ClosedCheckDelay(now time.Time) time.Duration {
+	now = now.In(beijing)
+	open := time.Date(now.Year(), now.Month(), now.Day(), openHour, openMinute, 0, 0, beijing)
+	from, until := open.Add(-openLead), open.Add(openGrace)
+	switch {
+	case now.Before(from):
+		return min(seconds(ClosedCheckInterval), from.Sub(now)) // 不要一觉睡过密集检查的起点
+	case now.Before(until):
+		return openCheckInterval
+	}
+	return seconds(ClosedCheckInterval)
 }
 
 // Backoff 出错后的下一次等待：在上一次退避（或设定间隔）基础上翻倍，至少 2 秒、封顶 30 秒

@@ -339,7 +339,7 @@ func (e *Engine) Step(ctx context.Context) time.Duration {
 			e.authFailures, e.backoff = 0, 0 // 看到首页说明登录态是好的：等开放的一夜里过期几次不算「连续」失效
 			e.closedNotice, e.phase, e.phaseText = phase.Notice, PhaseWaiting, phase.Notice
 			e.mu.Unlock()
-			return seconds(ClosedCheckInterval)
+			return ClosedCheckDelay(e.now())
 		}
 		e.mu.Lock()
 		e.closedNotice = ""
@@ -366,10 +366,10 @@ func (e *Engine) Step(ctx context.Context) time.Duration {
 	delay := seconds(interval)
 	if out.closedNotice != "" {
 		if e.closedNotice == "" {
-			e.append(LogWarning, fmt.Sprintf("选课未开放：%s，每 %d 秒检查一次", out.closedNotice, int(ClosedCheckInterval)))
+			e.append(LogWarning, fmt.Sprintf("选课未开放：%s，每 %d 秒检查一次（9:30 前后每秒检查）", out.closedNotice, int(ClosedCheckInterval)))
 		}
 		e.closedNotice, e.phase, e.phaseText = out.closedNotice, PhaseWaiting, out.closedNotice
-		delay = seconds(ClosedCheckInterval)
+		delay = ClosedCheckDelay(e.now())
 	}
 	if e.state.Running && e.activeCountLocked() == 0 {
 		e.stopLocked("队列里的课都处理完了，已停止")

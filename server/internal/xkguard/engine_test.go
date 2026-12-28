@@ -577,6 +577,57 @@ func TestLoopWaitsWhileClosedThenContinues(t *testing.T) {
 	}
 }
 
+func TestClosedCheckDelayTightensAroundOpening(t *testing.T) {
+	at := func(h, m, s int) time.Time { return time.Date(2026, 12, 29, h, m, s, 0, beijing).UTC() }
+	for _, c := range []struct {
+		now  time.Time
+		want time.Duration
+	}{
+		{at(1, 0, 0), 15 * time.Second},
+		{at(9, 29, 10), 15 * time.Second},
+		{at(9, 29, 20), 10 * time.Second}, // 只睡到 9:29:30
+		{at(9, 29, 30), time.Second},
+		{at(9, 30, 0), time.Second},
+		{at(9, 34, 59), time.Second},
+		{at(9, 35, 0), 15 * time.Second},
+		{at(22, 0, 5), 15 * time.Second},
+	} {
+		if got := ClosedCheckDelay(c.now); got != c.want {
+			t.Fatalf("%v：%v，应为 %v", c.now.In(beijing), got, c.want)
+		}
+	}
+}
+
+// 9:30 开放：按真实等待推进时钟，开放后 1 秒内就提交
+func TestStartsWithinASecondOfOpening(t *testing.T) {
+	f := newServer()
+	f.classes = []zhjw.OfferedClass{offered("A1", "01", 1), offered("B1", "01", 1)}
+	e, _, _ := newEngine(t, f)
+	clock := time.Date(2026, 12, 29, 9, 28, 3, 0, beijing)
+	open := time.Date(2026, 12, 29, 9, 30, 0, 0, beijing)
+	e.now = func() time.Time { return clock }
+	_ = e.Update([]Target{target("A1", "01"), target("B1", "01")}, 1, true)
+	for len(f.submitted) == 0 {
+		f.phases = nil
+		if clock.Before(open) {
+			f.phases = []zhjw.Phase{{Notice: "对不起，当前为非选课阶段！"}}
+		}
+		wait := e.Step(context.Background())
+		if len(f.submitted) == 0 {
+			clock = clock.Add(wait)
+		}
+		if clock.After(open.Add(time.Minute)) {
+			t.Fatal("开放后一直没提交")
+		}
+	}
+	if late := clock.Sub(open); late < 0 || late > time.Second {
+		t.Fatalf("开放后 %v 才提交", late)
+	}
+	if len(f.submitted) != 2 {
+		t.Fatalf("有余量的课都要提交：%v", f.submitted)
+	}
+}
+
 // 等开放的一夜里登录态会过期几次，每次都重新登录成功：不算「连续」失效，不能停
 func TestClosedWaitResetsAuthFailures(t *testing.T) {
 	f := newServer()
@@ -606,7 +657,6 @@ func TestLoopSurvivesNightWhenZhjwIsUnreachable(t *testing.T) {
 	f := newServer()
 	f.classes = []zhjw.OfferedClass{offered("A1", "01", 1)}
 	e, rec, _ := newEngine(t, f)
-	beijing := time.FixedZone("Asia/Shanghai", 8*60*60)
 	e.now = func() time.Time { return time.Date(2026, 12, 29, 1, 0, 0, 0, beijing) }
 	_ = e.Update([]Target{target("A1", "01")}, 1, true)
 	for range 500 {
