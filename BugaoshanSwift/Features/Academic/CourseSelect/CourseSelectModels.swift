@@ -206,7 +206,8 @@ enum SelectFailureKind: Equatable, Sendable {
             || message.contains("选课已结束") {
             return .closed
         }
-        let retryWords = ["余量", "已满", "人数", "容量", "繁忙", "稍后", "频繁"]
+        // 「处理中」「重复提交」：上一次提交还在教务的队列里（「该课堂已提交，正在处理中，请勿重复提交！」），等它出结果，不是拒绝
+        let retryWords = ["处理中", "重复提交", "余量", "已满", "选满", "名额", "人数", "容量", "繁忙", "稍后", "频繁"]
         if retryWords.contains(where: message.contains) { return .retry }
         let permanentWords = ["已选", "已经选", "冲突", "学分", "上限", "不允许", "不能选", "不可选", "限选",
                               "重复", "超出", "不符合", "不满足", "没有权限", "无权"]

@@ -345,6 +345,8 @@ final class CourseSelectTests: XCTestCase {
         XCTAssertEqual(SelectFailureKind.classify("验证码错误！"), .captcha)
         XCTAssertEqual(SelectFailureKind.classify("对不起，当前为非选课阶段！"), .closed)
         XCTAssertEqual(SelectFailureKind.classify("课余量不足"), .retry)
+        XCTAssertEqual(SelectFailureKind.classify("该课堂已选满"), .retry)
+        XCTAssertEqual(SelectFailureKind.classify("该课堂已提交，正在处理中，请勿重复提交！"), .retry)  // 2026-12-29 正选实测
         XCTAssertEqual(SelectFailureKind.classify("该课程已选"), .permanent)
         XCTAssertEqual(SelectFailureKind.classify("与已选课程上课时间冲突"), .permanent)
         XCTAssertEqual(SelectFailureKind.classify("超出学分上限"), .permanent)

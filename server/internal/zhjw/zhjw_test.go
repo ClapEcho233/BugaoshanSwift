@@ -238,9 +238,11 @@ func TestResponses(t *testing.T) {
 
 func TestClassifyAndCaptcha(t *testing.T) {
 	for message, want := range map[string]FailureKind{
-		"验证码错误！":             FailureCaptcha,
-		"对不起，当前为非选课阶段！":      FailureClosed,
-		"课余量不足":              FailureRetry,
+		"验证码错误！":        FailureCaptcha,
+		"对不起，当前为非选课阶段！": FailureClosed,
+		"课余量不足":         FailureRetry,
+		"该课堂已选满":        FailureRetry,
+		"该课堂已提交，正在处理中，请勿重复提交！": FailureRetry, // 2026-12-29 正选实测
 		"该课程已选":              FailurePermanent,
 		"与已选课程上课时间冲突":        FailurePermanent,
 		"超出学分上限":             FailurePermanent,
@@ -404,6 +406,15 @@ func TestSelectClosedPermanentUnconfirmed(t *testing.T) {
 	restricted, _ := testSelector(restrictedAPI, "an83").Select(context.Background(), target, "")
 	if restricted.Outcome != (SelectOutcome{Kind: Failed, Message: "对不起，您不满足课程学生院系的要求！", Failure: FailurePermanent}) {
 		t.Fatalf("%+v", restricted.Outcome)
+	}
+
+	// 上一次提交还在排队时再提交：等它出结果，不能当成拒绝停掉这门课
+	pendingAPI := newFakeAPI()
+	pendingAPI.submitResponses = []SubmitResponse{{RedisKey: "rk"}}
+	pendingAPI.results = []ResultStatus{{Finished: true, Messages: []string{"该课堂已提交，正在处理中，请勿重复提交！"}}}
+	pending, _ := testSelector(pendingAPI, "an83").Select(context.Background(), target, "")
+	if pending.Outcome != (SelectOutcome{Kind: Failed, Message: "该课堂已提交，正在处理中，请勿重复提交！", Failure: FailureRetry}) {
+		t.Fatalf("%+v", pending.Outcome)
 	}
 
 	fullAPI := newFakeAPI()
