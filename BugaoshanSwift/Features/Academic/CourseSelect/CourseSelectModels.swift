@@ -201,7 +201,8 @@ enum SelectFailureKind: Equatable, Sendable {
 
     /// 按关键字分类（2026-12-16 实测到的拒绝原文：「对不起，您不满足课程学生院系的要求！」；其余按常见措辞，未知一律下一轮再试）
     static func classify(_ message: String) -> SelectFailureKind {
-        if message.contains("验证码") { return .captcha }
+        // 「校验失败！」：2026-12-29 选课页临时打开验证码框之后才出现，换一张再交就受理
+        if message.contains("验证码") || message.contains("校验失败") { return .captcha }
         if message.contains("非选课阶段") || message.contains("选课时间") || message.contains("选课未开始")
             || message.contains("选课已结束") {
             return .closed
@@ -231,7 +232,7 @@ enum CourseSelectCodec {
         "\(name)_\(classId)".utf16.map { "\($0)," }.joined()
     }
 
-    /// 提交选课的表单（字段与参考脚本一致；fajhh 取培养方案号，取不到时留空）
+    /// 提交选课的表单（参考脚本的字段 + 自由选课页表单里的 fj=0；fajhh 取培养方案号，取不到时留空）
     static func submitForm(
         courseId: String, classId: String, term: String, name: String,
         planNumber: String, captcha: String, token: String
@@ -239,6 +240,7 @@ enum CourseSelectCodec {
         let fields: [(String, String)] = [
             ("dealType", "5"),
             ("fajhh", planNumber),
+            ("fj", "0"),
             ("kcIds", kcIds(courseId: courseId, classId: classId, term: term)),
             ("kcms", kcms(name: name, classId: classId)),
             ("sj", "0_0"),

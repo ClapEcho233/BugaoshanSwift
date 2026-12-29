@@ -166,7 +166,7 @@ func TestCodec(t *testing.T) {
 	}
 	form := SubmitForm(ClassRef{CourseID: "314003030", ClassID: "01", Term: "2026-2027-2-1", Name: "应用密码学"},
 		"202503250895", "an83", "tok")
-	want := "dealType=5&fajhh=202503250895&kcIds=314003030_01_2026-2027-2-1" +
+	want := "dealType=5&fajhh=202503250895&fj=0&kcIds=314003030_01_2026-2027-2-1" +
 		"&kcms=24212%2C29992%2C23494%2C30721%2C23398%2C95%2C48%2C49%2C" +
 		"&sj=0_0&kclbdm=&kzh=&xqh=&kclbdm2=&inputCode=an83&tokenValue=tok"
 	if form != want {
@@ -239,6 +239,7 @@ func TestResponses(t *testing.T) {
 func TestClassifyAndCaptcha(t *testing.T) {
 	for message, want := range map[string]FailureKind{
 		"验证码错误！":        FailureCaptcha,
+		"校验失败！":         FailureCaptcha,
 		"对不起，当前为非选课阶段！": FailureClosed,
 		"课余量不足":         FailureRetry,
 		"该课堂已选满":        FailureRetry,
@@ -519,6 +520,34 @@ func TestClientLoginPageAndRateLimit(t *testing.T) {
 	})
 	if _, err := limited.QueryCourses(context.Background(), "1"); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// 选课首页回 5xx：换会话重试一次；还是 5xx 就报错退避，不能当成「不在选课时间」
+func TestBrokenPageRefreshesSessionInsteadOfClosed(t *testing.T) {
+	hits, broken := 0, 1
+	client := withServer(t, func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		if hits <= broken {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`<html><body>500 Servlet Exception</body></html>`))
+			return
+		}
+		_, _ = w.Write([]byte(`<html><input type="hidden" id="tokenValue" name="tokenValue" value="tk"></html>`))
+	})
+	phase, err := client.FetchPhase(context.Background())
+	if err != nil || !phase.Open() || hits != 2 || client.session.(*fixedSession).fresh != 1 {
+		t.Fatalf("%+v %v hits=%d", phase, err, hits)
+	}
+
+	// 刚换过会话还是 5xx：是教务整体出错，不反复重新登录
+	hits, broken = 0, 100
+	_, err = client.FetchPhase(context.Background())
+	if err == nil || errors.Is(err, ErrUnauthenticated) || !strings.Contains(err.Error(), "HTTP 500") {
+		t.Fatalf("err = %v", err)
+	}
+	if hits != 1 || client.session.(*fixedSession).fresh != 1 {
+		t.Fatalf("hits=%d fresh=%d", hits, client.session.(*fixedSession).fresh)
 	}
 }
 

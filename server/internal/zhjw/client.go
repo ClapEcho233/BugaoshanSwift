@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ClapEcho233/BugaoshanSwift/server/internal/httpclient"
@@ -128,6 +129,10 @@ type Session interface {
 type Client struct {
 	session Session
 	log     httpclient.Logger
+
+	mu          sync.Mutex
+	refreshedAt time.Time // 上次因页面 5xx 换会话的时刻
+	lastPending string    // 上次记进日志的排队回包
 }
 
 func NewClient(session Session, log httpclient.Logger) *Client {
@@ -166,7 +171,7 @@ func (c *Client) run(ctx context.Context, req func() httpclient.Request, check f
 			return nil, classifyTransport(err)
 		}
 		if err := check(resp); err != nil {
-			if errors.Is(err, ErrUnauthenticated) {
+			if errors.Is(err, ErrUnauthenticated) || (errors.Is(err, errPageBroken) && attempt == 0 && c.mayRefresh()) {
 				lastErr = err
 				continue
 			}
@@ -175,6 +180,17 @@ func (c *Client) run(ctx context.Context, req func() httpclient.Request, check f
 		return resp, nil
 	}
 	return nil, lastErr
+}
+
+// mayRefresh 页面 5xx 时能不能换会话重试：教务整体出错时换会话没用，限制频率免得反复中继
+func (c *Client) mayRefresh() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if time.Since(c.refreshedAt) < pageRefreshInterval {
+		return false
+	}
+	c.refreshedAt = time.Now()
+	return true
 }
 
 func mustURL(path string) *url.URL {
@@ -196,6 +212,20 @@ func checkPage(resp *httpclient.Response) error {
 	return nil
 }
 
+// errPageBroken 选课首页 / 退课页返回 5xx
+var errPageBroken = errors.New("教务页面出错")
+
+const pageRefreshInterval = time.Minute
+
+// checkHTML 页面请求的检查。5xx 不能交给 ParsePhase：错误页里没有 tokenValue，会被当成「不在选课时间」
+// （2026-12-29 实测：开放时段里旧会话的选课首页一直回 500，重新登录就好，课程列表接口不受影响）
+func checkHTML(resp *httpclient.Response) error {
+	if resp.StatusCode >= http.StatusInternalServerError {
+		return fmt.Errorf("%w（HTTP %d）", errPageBroken, resp.StatusCode)
+	}
+	return checkPage(resp)
+}
+
 func checkAjax(resp *httpclient.Response) error {
 	if err := checkPage(resp); err != nil {
 		return err
@@ -209,7 +239,7 @@ func checkAjax(resp *httpclient.Response) error {
 func (c *Client) getPage(ctx context.Context, path string) (string, error) {
 	resp, err := c.run(ctx, func() httpclient.Request {
 		return httpclient.Request{Method: http.MethodGet, URL: mustURL(path), Headers: c.htmlHeaders()}
-	}, checkPage)
+	}, checkHTML)
 	if err != nil {
 		return "", err
 	}
@@ -290,8 +320,26 @@ func (c *Client) QueryResult(ctx context.Context, redisKey string, courseCount i
 	if err != nil {
 		return ResultStatus{}, err
 	}
-	return ParseResult(body), nil
+	status := ParseResult(body)
+	if !status.Finished {
+		c.logPending(body)
+	}
+	return status, nil
 }
+
+// logPending 排队中的原始回包，内容变了才记一条（学号、redisKey 去掉）
+func (c *Client) logPending(body string) {
+	text := reLongDigits.ReplaceAllString(prefix(body, 300), "<…>")
+	c.mu.Lock()
+	changed := text != c.lastPending
+	c.lastPending = text
+	c.mu.Unlock()
+	if changed {
+		c.log.Info("选课：还在排队 %s", text)
+	}
+}
+
+var reLongDigits = regexp.MustCompile(`\d{10,}`)
 
 func (c *Client) Drop(ctx context.Context, form string) (DropResponse, error) {
 	body, err := c.post(ctx, "/student/courseSelect/delCourse/deleteOne", form)

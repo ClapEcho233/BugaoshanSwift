@@ -171,9 +171,15 @@ var (
 		"重复", "超出", "不符合", "不满足", "没有权限", "无权"}
 )
 
+// IsPending 上一次提交还在教务的队列里
+func IsPending(message string) bool {
+	return strings.Contains(message, "处理中") || strings.Contains(message, "重复提交")
+}
+
 // Classify 按关键字分类（2026-12-16 实测到的拒绝原文：「对不起，您不满足课程学生院系的要求！」；其余按常见措辞，未知一律下一轮再试）
 func Classify(message string) FailureKind {
-	if strings.Contains(message, "验证码") {
+	// 「校验失败！」：2026-12-29 选课页临时打开验证码框之后才出现，换一张再交就受理
+	if strings.Contains(message, "验证码") || strings.Contains(message, "校验失败") {
 		return FailureCaptcha
 	}
 	for _, word := range []string{"非选课阶段", "选课时间", "选课未开始", "选课已结束"} {
@@ -222,11 +228,12 @@ func encode(fields []field) string {
 	return strings.Join(parts, "&")
 }
 
-// SubmitForm 提交选课的表单（字段与参考脚本一致；fajhh 取培养方案号，取不到时留空）
+// SubmitForm 提交选课的表单（参考脚本的字段 + 自由选课页表单里的 fj=0；fajhh 取培养方案号，取不到时留空）
 func SubmitForm(target ClassRef, planNumber, captcha, token string) string {
 	return encode([]field{
 		{"dealType", "5"},
 		{"fajhh", planNumber},
+		{"fj", "0"},
 		{"kcIds", KcIds(target.CourseID, target.ClassID, target.Term)},
 		{"kcms", Kcms(target.Name, target.ClassID)},
 		{"sj", "0_0"},

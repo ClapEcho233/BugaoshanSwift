@@ -97,6 +97,9 @@ func New(st *store.Store, api zhjw.API, ocr func(context.Context, []byte) (strin
 	e.rounder = rounder{
 		selector: zhjw.Selector{API: api, OCR: ocr, Sleep: zhjw.SleepContext},
 		now:      func() time.Time { return e.now() },
+		pending:  map[string]pendingSubmit{},
+		backlog:  &backlog{queued: map[string]time.Time{}},
+		ready:    &ready{},
 	}
 	e.state = e.loadState()
 	return e
@@ -363,7 +366,7 @@ func (e *Engine) Step(ctx context.Context) time.Duration {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.authFailures, e.backoff = 0, 0
-	delay := seconds(interval)
+	delay := PollDelay(e.now(), interval)
 	if out.closedNotice != "" {
 		if e.closedNotice == "" {
 			e.append(LogWarning, fmt.Sprintf("选课未开放：%s，每 %d 秒检查一次（9:30 前后每秒检查）", out.closedNotice, int(ClosedCheckInterval)))
@@ -459,6 +462,10 @@ func (e *Engine) failed(ctx context.Context, err error, interval float64) time.D
 	if isAuthFailure(err) {
 		e.auth.Reset()
 	}
+	if errors.Is(err, zhjw.ErrUnreachable) {
+		clear(e.rounder.pending) // 教务断线重启后占位没了、旧的 redisKey 也等不到结果：恢复后重新提交
+		clear(e.rounder.backlog.queued)
+	}
 	e.mu.Lock()
 	if !e.state.Running {
 		e.mu.Unlock()
@@ -480,6 +487,9 @@ func (e *Engine) failed(ctx context.Context, err error, interval float64) time.D
 	// 高峰期教务卡顿报错很常见，退避拉到 30 秒会错过名额。限流与登录失效照旧退避：再快只会被限得更久、反复登录
 	if InRush(e.now()) && !isAuthFailure(err) && !errors.Is(err, zhjw.ErrRateLimited) {
 		e.backoff = min(e.backoff, RushMaxBackoff)
+	} else if errors.Is(err, zhjw.ErrUnreachable) && InOpenHours(e.now()) {
+		// 开放时段里教务断线重启（2026-12-29 当天两次）：恢复那一刻常有空位，等太久会错过
+		e.backoff = min(e.backoff, OutageMaxBackoff)
 	}
 	e.phase, e.phaseText = PhaseBackoff, reason
 	// 等待时长只放在状态里：日志里同一个错连着出现时合并成一条

@@ -47,6 +47,8 @@ type DropOutcome struct {
 type Report[T any] struct {
 	Outcome  T
 	Selected []SelectedCourse
+	// Pending 提交已受理、轮询完了还没处理好时的 redisKey：之后接着查它，不要重复提交
+	Pending string
 }
 
 // Selector 选课与退课的完整步骤；OCR 返回原样识别结果（取末 4 位在这里做）
@@ -54,6 +56,29 @@ type Selector struct {
 	API   API
 	OCR   func(ctx context.Context, image []byte) (string, error)
 	Sleep func(ctx context.Context, d time.Duration) error
+	// NoWait 提交受理后不等结果，直接返回 Unconfirmed + Report.Pending，由调用方接着查
+	NoWait bool
+	// Ready 提前备好的 token 与验证码：第一次提交用它，没通过再现取
+	Ready *Prepared
+}
+
+// Prepared 提前取好的选课首页与识别好的验证码（验证码绑会话、只能用一次）
+type Prepared struct {
+	Phase Phase
+	Code  string
+}
+
+// Prepare 备好下一次提交要用的 token 与验证码；选课未开放或没认出来时返回 nil
+func (s Selector) Prepare(ctx context.Context) (*Prepared, error) {
+	phase, err := s.API.FetchPhase(ctx)
+	if err != nil || !phase.Open() {
+		return nil, err
+	}
+	code, err := s.recognizeCaptcha(ctx)
+	if err != nil || code == "" {
+		return nil, err
+	}
+	return &Prepared{Phase: phase, Code: code}, nil
 }
 
 const (
@@ -110,6 +135,15 @@ func (s Selector) recognizeCaptcha(ctx context.Context) (string, error) {
 // Select 取 token → 识别验证码 → 提交（验证码错换一张，共 3 次）→ 轮询结果 → 查已选课程确认
 func (s Selector) Select(ctx context.Context, target ClassRef, planNumber string) (Report[SelectOutcome], error) {
 	lastCaptchaMessage := "验证码识别失败"
+	if s.Ready != nil {
+		response, err := s.API.Submit(ctx, SubmitForm(target, firstNonEmpty(planNumber, s.Ready.Phase.PlanNumber), s.Ready.Code, s.Ready.Phase.Token))
+		if err != nil {
+			return Report[SelectOutcome]{}, err
+		}
+		if response.RedisKey != "" {
+			return s.confirm(ctx, target, response)
+		}
+	}
 	for attempt := 1; attempt <= CaptchaAttempts; attempt++ {
 		phase, err := s.API.FetchPhase(ctx)
 		if err != nil {
@@ -141,46 +175,55 @@ func (s Selector) Select(ctx context.Context, target ClassRef, planNumber string
 			}
 			return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Failed, Message: response.Message, Failure: kind}}, nil
 		}
-		var messages []string
-		rejection := ""
-		for range ResultPolls {
-			if err := s.Sleep(ctx, time.Second); err != nil {
-				return Report[SelectOutcome]{}, err
-			}
-			status, err := s.API.QueryResult(ctx, response.RedisKey, 1)
-			if err != nil {
-				return Report[SelectOutcome]{}, err
-			}
-			if len(status.Messages) > 0 {
-				messages = status.Messages
-			}
-			if status.Finished {
-				rejection = status.Rejection()
-				break
-			}
+		return s.confirm(ctx, target, response)
+	}
+	return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Failed, Message: lastCaptchaMessage, Failure: FailureCaptcha}}, nil
+}
+
+// confirm 提交受理后：轮询结果 → 查已选课程确认
+func (s Selector) confirm(ctx context.Context, target ClassRef, response SubmitResponse) (Report[SelectOutcome], error) {
+	var messages []string
+	rejection, pending := "", response.RedisKey
+	polls := ResultPolls
+	if s.NoWait {
+		polls = 0
+	}
+	for range polls {
+		if err := s.Sleep(ctx, time.Second); err != nil {
+			return Report[SelectOutcome]{}, err
 		}
-		list, err := s.API.QueryCourses(ctx, target.CourseID)
+		status, err := s.API.QueryResult(ctx, response.RedisKey, 1)
 		if err != nil {
 			return Report[SelectOutcome]{}, err
 		}
-		if hit, ok := list.FindSelected(target.CourseID, target.ClassID); ok {
-			return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Selected, Hit: hit}, Selected: list.Selected}, nil
+		if len(status.Messages) > 0 {
+			messages = status.Messages
 		}
-		// 教务处理完并给了拒绝原话：按原话分类（院系限制等不再重试，余量不足下一轮再试）
-		if rejection != "" {
-			kind := Classify(rejection)
-			if kind == FailureClosed {
-				return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Closed, Message: rejection}, Selected: list.Selected}, nil
-			}
-			return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Failed, Message: rejection, Failure: kind}, Selected: list.Selected}, nil
+		if status.Finished {
+			rejection, pending = status.Rejection(), ""
+			break
 		}
-		note := strings.Join(messages, "；")
-		if note == "" {
-			note = "提交后没有在已选课程里找到"
-		}
-		return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Unconfirmed, Message: note}, Selected: list.Selected}, nil
 	}
-	return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Failed, Message: lastCaptchaMessage, Failure: FailureCaptcha}}, nil
+	list, err := s.API.QueryCourses(ctx, target.CourseID)
+	if err != nil {
+		return Report[SelectOutcome]{}, err
+	}
+	if hit, ok := list.FindSelected(target.CourseID, target.ClassID); ok {
+		return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Selected, Hit: hit}, Selected: list.Selected}, nil
+	}
+	// 教务处理完并给了拒绝原话：按原话分类（院系限制等不再重试，余量不足下一轮再试）
+	if rejection != "" {
+		kind := Classify(rejection)
+		if kind == FailureClosed {
+			return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Closed, Message: rejection}, Selected: list.Selected}, nil
+		}
+		return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Failed, Message: rejection, Failure: kind}, Selected: list.Selected}, nil
+	}
+	note := strings.Join(messages, "；")
+	if note == "" {
+		note = "提交后没有在已选课程里找到"
+	}
+	return Report[SelectOutcome]{Outcome: SelectOutcome{Kind: Unconfirmed, Message: note}, Selected: list.Selected, Pending: pending}, nil
 }
 
 // Drop 取退课页 token → 退课 → 查已选课程确认已不在

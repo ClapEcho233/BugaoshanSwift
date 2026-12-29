@@ -22,7 +22,8 @@ import (
 
 const term = "2026-2027-2-1"
 
-var now = time.UnixMilli(1_800_000_000_000)
+// 选课开放时段内、不在每分钟放出名额前后（PollDelay）的一刻
+var now = time.UnixMilli(1_800_000_030_000)
 
 // fakeServer 有状态的假教务
 type fakeServer struct {
@@ -39,6 +40,8 @@ type fakeServer struct {
 	events        []string
 	submitted     []string
 	queryCount    int
+	queueOnly     bool                // 提交只排队、不立即选上
+	results       []zhjw.ResultStatus // 依次返回的提交结果（用完后为已处理完）
 }
 
 func newServer() *fakeServer {
@@ -129,6 +132,9 @@ func (f *fakeServer) Submit(_ context.Context, form string) (zhjw.SubmitResponse
 	if msg, ok := f.rejectSubmit[id]; ok {
 		return zhjw.SubmitResponse{Message: msg}, nil
 	}
+	if f.queueOnly {
+		return zhjw.SubmitResponse{RedisKey: "k"}, nil
+	}
 	f.selected = append(f.selected, chosen(parts[0], parts[1]))
 	for i := range f.classes {
 		if f.classes[i].CourseID+"_"+f.classes[i].ClassID == id {
@@ -139,7 +145,14 @@ func (f *fakeServer) Submit(_ context.Context, form string) (zhjw.SubmitResponse
 }
 
 func (f *fakeServer) QueryResult(context.Context, string, int) (zhjw.ResultStatus, error) {
-	return zhjw.ResultStatus{Finished: true}, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.results) == 0 {
+		return zhjw.ResultStatus{Finished: true}, nil
+	}
+	r := f.results[0]
+	f.results = f.results[1:]
+	return r, nil
 }
 
 func (f *fakeServer) Drop(_ context.Context, form string) (zhjw.DropResponse, error) {
@@ -177,7 +190,10 @@ func testRounder(api zhjw.API) rounder {
 			OCR:   func(context.Context, []byte) (string, error) { return "ab12", nil },
 			Sleep: func(context.Context, time.Duration) error { return nil },
 		},
-		now: func() time.Time { return now },
+		now:     func() time.Time { return now },
+		pending: map[string]pendingSubmit{},
+		backlog: &backlog{queued: map[string]time.Time{}},
+		ready:   &ready{},
 	}
 }
 
@@ -352,6 +368,171 @@ func TestPermanentAndRetryableRejections(t *testing.T) {
 	out = round(g, []Target{target("A", "01")}, "")
 	if !out.targets[0].Active() || lastLog(out).kind != LogWarning {
 		t.Fatalf("%+v %v", out.targets[0], out.logs)
+	}
+}
+
+// 提交后教务一直在排队：接着查那次提交的结果，不重复提交；被拒了下一轮再提交
+func TestQueuedSubmissionIsPolledNotResubmitted(t *testing.T) {
+	f := newServer()
+	f.queueOnly = true
+	f.classes = []zhjw.OfferedClass{offered("101", "01", 1)}
+	f.results = make([]zhjw.ResultStatus, 1) // 第二轮还没处理好
+	f.results = append(f.results, zhjw.ResultStatus{Finished: true, Messages: []string{"课余量不足"}})
+	r, targets := testRounder(f), []Target{target("101", "01")}
+	for i, want := range []int{1, 1, 1, 2} {
+		out := r.round(context.Background(), targets, "")
+		if out.err != nil || len(f.submitted) != want || !targets[0].Active() {
+			t.Fatalf("第 %d 轮：err=%v 提交 %d 次 %+v", i+1, out.err, len(f.submitted), targets[0])
+		}
+	}
+
+	// 排队期间选上了：查已选课程时直接算成功
+	r = testRounder(f)
+	r.round(context.Background(), targets, "")
+	f.selected = append(f.selected, chosen("101", "01"))
+	r.round(context.Background(), targets, "")
+	if targets[0].Status != StatusSucceeded || len(f.submitted) != 3 {
+		t.Fatalf("%+v 提交 %d 次", targets[0], len(f.submitted))
+	}
+}
+
+// 教务说「请勿重复提交」、手里没有那次提交的 redisKey（重启过）：隔一分钟再提交，不误停
+func TestDuplicateSubmissionHoldsBeforeRetry(t *testing.T) {
+	f := newServer()
+	f.queueOnly = true
+	f.classes = []zhjw.OfferedClass{offered("101", "01", 1)}
+	f.results = []zhjw.ResultStatus{{Finished: true, Messages: []string{"该课堂已提交，正在处理中，请勿重复提交！"}}}
+	r, targets, clock := testRounder(f), []Target{target("101", "01")}, now
+	r.now = func() time.Time { return clock }
+	for i, step := range []struct {
+		wait time.Duration
+		want int
+	}{{0, 1}, {time.Second, 1}, {PendingHold - time.Second, 1}, {time.Second, 2}} {
+		clock = clock.Add(step.wait)
+		r.round(context.Background(), targets, "")
+		if len(f.submitted) != step.want || !targets[0].Active() {
+			t.Fatalf("第 %d 步：提交 %d 次 %+v", i+1, len(f.submitted), targets[0])
+		}
+	}
+}
+
+// 教务队列积压（有一次提交迟迟没有结果）：余量 0 的课也先排队，每 5 分钟一次；要先退课的不排；不积压了就不排
+func TestBacklogQueuesFullClassesAhead(t *testing.T) {
+	f := newServer()
+	f.queueOnly = true
+	f.classes = []zhjw.OfferedClass{offered("A", "01", 1), offered("B", "02", 0), offered("C", "01", 0)}
+	f.selected = []zhjw.SelectedCourse{chosen("D", "01")}
+	clock := time.Date(2026, 12, 29, 11, 0, 0, 0, beijing)
+	r, targets := testRounder(f), []Target{target("A", "01"), target("B", "02"), swap(target("C", "01"), "D", "01")}
+	r.now = func() time.Time { return clock }
+	count := func(id string) (n int) {
+		for _, e := range f.events {
+			if e == "submit:"+id {
+				n++
+			}
+		}
+		return n
+	}
+
+	r.round(context.Background(), targets[1:], "") // 还不知道积压：不提交
+	if count("B_02") != 0 {
+		t.Fatal(f.events)
+	}
+	stuck := make([]zhjw.ResultStatus, 100)
+	f.results = stuck
+	r.round(context.Background(), targets, "") // 有余量的照常提交；刚提交、还没满一分钟，不算积压
+	if count("A_01") != 1 || count("B_02") != 0 {
+		t.Fatal(f.events)
+	}
+	clock = clock.Add(PendingWait)
+	f.results = stuck
+	r.round(context.Background(), targets, "")
+	if count("B_02") != 1 || count("C_01") != 0 {
+		t.Fatal(f.events)
+	}
+	for _, step := range []struct {
+		wait time.Duration
+		want int
+	}{{2 * time.Minute, 1}, {3 * time.Minute, 2}} {
+		clock = clock.Add(step.wait)
+		f.results = stuck
+		r.round(context.Background(), targets[1:], "")
+		if count("B_02") != step.want {
+			t.Fatalf("%v 后：%v", step.wait, f.events)
+		}
+	}
+
+	// 很快有了结果：不积压了
+	clock = clock.Add(QueueAheadEvery)
+	f.results = []zhjw.ResultStatus{{Finished: true, Messages: []string{"课余量不足"}}}
+	r.round(context.Background(), targets[1:], "")
+	r.round(context.Background(), targets[1:], "")
+	clock = clock.Add(QueueAheadEvery)
+	r.round(context.Background(), targets[1:], "")
+	if count("B_02") != 3 || count("C_01") != 0 || !targets[1].Active() || len(f.ids()) != 1 {
+		t.Fatal(f.events)
+	}
+}
+
+// 放出名额前备好 token 与验证码，看到余量时直接提交，不再现取；用过或放太久就现取
+func TestPreparedCaptchaIsUsedAtRelease(t *testing.T) {
+	f := newServer()
+	f.classes = []zhjw.OfferedClass{offered("A", "01", 0), offered("B", "01", 0)}
+	ocrCalls := 0
+	r, targets := testRounder(f), []Target{target("A", "01"), target("B", "01")}
+	r.selector.OCR = func(context.Context, []byte) (string, error) { ocrCalls++; return "ab12", nil }
+	clock := time.Date(2026, 12, 29, 11, 0, 55, 0, beijing)
+	r.now = func() time.Time { return clock }
+	for range 2 {
+		r.round(context.Background(), targets, "")
+		clock = clock.Add(time.Second)
+	}
+	if ocrCalls != 1 || len(f.submitted) != 0 {
+		t.Fatalf("只备一次：%d %v", ocrCalls, f.events)
+	}
+	f.classes[0].Remaining, f.classes[1].Remaining = 1, 1
+	clock = time.Date(2026, 12, 29, 11, 1, 2, 0, beijing)
+	r.round(context.Background(), targets, "")
+	if ocrCalls != 2 || targets[0].Status != StatusSucceeded || targets[1].Status != StatusSucceeded {
+		t.Fatalf("第一门用备好的、第二门现取：%d %+v", ocrCalls, targets)
+	}
+
+	// 放太久的不用
+	f.classes = append(f.classes, offered("C", "01", 0))
+	more := []Target{target("C", "01")}
+	clock = time.Date(2026, 12, 29, 11, 1, 56, 0, beijing)
+	r.round(context.Background(), more, "")
+	f.classes[2].Remaining = 1
+	clock = clock.Add(readyLife)
+	r.round(context.Background(), more, "")
+	if ocrCalls != 4 || more[0].Status != StatusSucceeded {
+		t.Fatalf("%d %+v", ocrCalls, more)
+	}
+}
+
+// 教务每分钟整分后几秒统一放出退掉的名额：这几秒密集查，平时按间隔、但不睡过起点；不在选课时段照旧
+func TestPollDelayAlignsWithMinuteRelease(t *testing.T) {
+	at := func(hour, second, ms int) time.Time {
+		return time.Date(2026, 12, 29, hour, 5, second, ms*int(time.Millisecond), beijing)
+	}
+	for _, c := range []struct {
+		now      time.Time
+		interval float64
+		want     time.Duration
+	}{
+		{at(11, 30, 0), 1, time.Second},
+		{at(11, 58, 0), 5, 1700 * time.Millisecond},
+		{at(11, 59, 200), 1, 500 * time.Millisecond},
+		{at(11, 59, 700), 1, releaseGap},
+		{at(11, 0, 500), 1, releaseGap},
+		{at(11, 7, 600), 10, releaseGap},
+		{at(11, 8, 0), 1, time.Second},
+		{at(8, 2, 0), 1, time.Second},
+		{at(22, 2, 0), 1, time.Second},
+	} {
+		if got := PollDelay(c.now, c.interval); got != c.want {
+			t.Fatalf("%v 间隔 %v：%v", c.now, c.interval, got)
+		}
 	}
 }
 
@@ -659,6 +840,9 @@ func TestBackoffIsCappedDuringRush(t *testing.T) {
 		{"高峰期登录失效照旧退避", rush, zhjw.ErrUnauthenticated, 2, 4 * time.Second},
 		{"高峰前", before, busy, 8, 30 * time.Second},
 		{"高峰后", after, busy, 8, 30 * time.Second},
+		{"开放时段教务断线", after, zhjw.ErrUnreachable, 8, 5 * time.Second},
+		{"开放前断线", before, zhjw.ErrUnreachable, 8, 30 * time.Second},
+		{"当天关闭后断线", time.Date(2026, 12, 29, 22, 0, 0, 0, beijing), zhjw.ErrUnreachable, 8, 30 * time.Second},
 	} {
 		if got := last(c.at, c.err, c.n); got != c.want {
 			t.Fatalf("%s：%v，应为 %v", c.name, got, c.want)
@@ -714,6 +898,27 @@ func TestClosedWaitResetsAuthFailures(t *testing.T) {
 }
 
 // 夜里（23:00–6:00）教务只对校园网开放：整夜连不上也不能停，早上恢复后接着抢
+// 教务断线后旧的 redisKey 等不到结果（2026-12-29 实测）：恢复后立刻重新提交
+func TestOutageForgetsQueuedSubmission(t *testing.T) {
+	f := newServer()
+	f.queueOnly = true
+	f.classes = []zhjw.OfferedClass{offered("A1", "01", 1)}
+	f.results = make([]zhjw.ResultStatus, 3*zhjw.ResultPolls)
+	e, _, _ := newEngine(t, f)
+	_ = e.Update([]Target{target("A1", "01")}, 1, true)
+	e.Step(context.Background())
+	e.Step(context.Background())
+	if len(f.submitted) != 1 {
+		t.Fatalf("排队时不重复提交：%d", len(f.submitted))
+	}
+	f.errorSequence = []error{fmt.Errorf("%w: EOF", zhjw.ErrUnreachable)}
+	e.Step(context.Background())
+	e.Step(context.Background())
+	if len(f.submitted) != 2 {
+		t.Fatalf("断线恢复后应重新提交：%d", len(f.submitted))
+	}
+}
+
 func TestLoopSurvivesNightWhenZhjwIsUnreachable(t *testing.T) {
 	f := newServer()
 	f.classes = []zhjw.OfferedClass{offered("A1", "01", 1)}

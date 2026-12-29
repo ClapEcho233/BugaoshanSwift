@@ -182,7 +182,7 @@ final class CourseSelectTests: XCTestCase {
         let form = CourseSelectCodec.submitForm(
             courseId: "314003030", classId: "01", term: "2026-2027-2-1", name: "应用密码学",
             planNumber: "202503250895", captcha: "an83", token: "tok")
-        XCTAssertEqual(form, "dealType=5&fajhh=202503250895&kcIds=314003030_01_2026-2027-2-1"
+        XCTAssertEqual(form, "dealType=5&fajhh=202503250895&fj=0&kcIds=314003030_01_2026-2027-2-1"
             + "&kcms=24212%2C29992%2C23494%2C30721%2C23398%2C95%2C48%2C49%2C"
             + "&sj=0_0&kclbdm=&kzh=&xqh=&kclbdm2=&inputCode=an83&tokenValue=tok")
     }
@@ -343,6 +343,7 @@ final class CourseSelectTests: XCTestCase {
 
     func testFailureClassification() {
         XCTAssertEqual(SelectFailureKind.classify("验证码错误！"), .captcha)
+        XCTAssertEqual(SelectFailureKind.classify("校验失败！"), .captcha)
         XCTAssertEqual(SelectFailureKind.classify("对不起，当前为非选课阶段！"), .closed)
         XCTAssertEqual(SelectFailureKind.classify("课余量不足"), .retry)
         XCTAssertEqual(SelectFailureKind.classify("该课堂已选满"), .retry)
